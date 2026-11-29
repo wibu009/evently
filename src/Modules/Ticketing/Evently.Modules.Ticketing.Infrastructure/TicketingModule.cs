@@ -1,5 +1,7 @@
 using System.Reflection;
 using Evently.Common.Application;
+using Evently.Common.Application.Auditing;
+using Evently.Common.Infrastructure.Auditing;
 using Evently.Common.Application.Authorization;
 using Evently.Common.Application.EventBus;
 using Evently.Common.Application.Messaging;
@@ -10,6 +12,7 @@ using Evently.Modules.Events.IntegrationEvents.Events;
 using Evently.Modules.Events.IntegrationEvents.TicketTypes;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
 using Evently.Modules.Ticketing.Application.Abstractions.Notifications;
+using Evently.Modules.Ticketing.Application.Abstractions.Organizations;
 using Evently.Modules.Ticketing.Application.Abstractions.Payments;
 using Evently.Modules.Ticketing.Application.Carts;
 using Evently.Modules.Ticketing.Application.Orders;
@@ -18,6 +21,9 @@ using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Payments;
 using Evently.Modules.Ticketing.Domain.PromoCodes;
+using Evently.Modules.Ticketing.Domain.Revenue;
+using Evently.Modules.Ticketing.Application.Revenue;
+using Evently.Modules.Ticketing.Application.Tickets.Transfers;
 using Evently.Modules.Ticketing.Domain.Tickets;
 using Evently.Modules.Ticketing.Domain.WaitingList;
 using Evently.Modules.Ticketing.Infrastructure.Authorization;
@@ -26,21 +32,24 @@ using Evently.Modules.Ticketing.Infrastructure.Database;
 using Evently.Modules.Ticketing.Infrastructure.Events;
 using Evently.Modules.Ticketing.Infrastructure.Inbox;
 using Evently.Modules.Ticketing.Infrastructure.Orders;
+using Evently.Modules.Ticketing.Infrastructure.Organizations;
 using Evently.Modules.Ticketing.Infrastructure.Outbox;
 using Evently.Modules.Ticketing.Infrastructure.Payments;
 using Evently.Modules.Ticketing.Infrastructure.PromoCodes;
+using Evently.Modules.Ticketing.Infrastructure.Revenue;
 using Evently.Modules.Ticketing.Infrastructure.WaitingList;
 using Evently.Modules.Ticketing.Infrastructure.Notifications;
 using Evently.Modules.Ticketing.Infrastructure.Tickets;
 using Evently.Modules.Users.IntegrationEvents.Users;
+using Evently.Modules.Ticketing.Presentation.Orders.Fulfillment;
 using MassTransit;
+using MediatR;
 using MassTransit.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Stripe;
 
 namespace Evently.Modules.Ticketing.Infrastructure;
 
@@ -101,29 +110,46 @@ public static class TicketingModule
         #region Payments
 
         services.AddScoped<IPaymentRepository, PaymentRepository>();
-
-        // Stripe is used when it is enabled and a secret key is configured.
-        // Otherwise the in-memory fake gateway keeps the local stack self-contained.
-        StripeOptions stripeOptions = configuration
-            .GetSection("Ticketing:Stripe")
-            .Get<StripeOptions>() ?? new StripeOptions();
-
-        if (stripeOptions is { Enabled: true, SecretKey.Length: > 0 })
-        {
-            services.AddSingleton(new StripeClient(stripeOptions.SecretKey));
-            services.AddSingleton(stripeOptions);
-            services.AddSingleton<IPaymentService, StripePaymentService>();
-        }
-        else
-        {
-            services.AddSingleton<IPaymentService, FakePaymentService>();
-        }
+        services.AddPayments(configuration);
 
         #endregion
 
         #region PromoCodes
 
         services.AddScoped<IPromoCodeRepository, PromoCodeRepository>();
+
+        #endregion
+
+        #region Organizations (tenant isolation)
+
+        services.AddScoped<IOrganizationAccessReader, OrganizationAccessReader>();
+        services.AddScoped<IOrganizationMembershipStore, OrganizationMembershipStore>();
+        services.AddScoped<IOrganizationStatusStore, OrganizationStatusStore>();
+        services.AddScoped<ISellerStore, SellerStore>();
+        services.AddAuditLog(AuditLogs.Ticketing, Schemas.Ticketing);
+        services.AddScoped(typeof(IPipelineBehavior<,>), typeof(OrganizationAccessBehavior<,>));
+
+        #endregion
+
+        #region Revenue (platform fee + ledger)
+
+        services.AddScoped<IRevenueLedgerRepository, RevenueLedgerRepository>();
+        services.AddOptions<PlatformFeeOptions>()
+            .Bind(configuration.GetSection("Ticketing:PlatformFees"))
+            .Validate(o => o.FreeRevenueThresholdPerYear >= 0 && o.Rate is >= 0 and < 1 && o.FixedPerPaidTicket >= 0 && o.CapRate is >= 0 and < 1,
+                "Ticketing:PlatformFees is out of range")
+            .ValidateOnStart();
+
+        #endregion
+
+        #region Ticket transfers
+
+        services.AddScoped<ITicketTransferRepository, TicketTransferRepository>();
+        services.Configure<TransferOptions>(configuration.GetSection("Ticketing:Transfers"));
+
+        // Evently's own legal identity on receipts and fee statements (production values come from configuration).
+        services.Configure<Application.Statements.PlatformEntityOptions>(configuration.GetSection("Ticketing:Platform"));
+        services.ConfigureOptions<ConfigureProcessTransferExpirationsJob>();
 
         #endregion
 
@@ -214,6 +240,15 @@ public static class TicketingModule
                 Type consumerType = typeof(IntegrationEventConsumer<>).MakeGenericType(eventType);
                 cfg.AddConsumer(consumerType);
             }
+
+            cfg.AddSagaStateMachine<OrderFulfillmentSaga, OrderFulfillmentState>((_, saga) =>
+                    // Covers optimistic-concurrency conflicts and events that overtake OrderCreated.
+                    saga.UseMessageRetry(retry => retry.Intervals(200, 1_000, 5_000, 15_000, 30_000)))
+                .EntityFrameworkRepository(repository =>
+                {
+                    repository.ConcurrencyMode = ConcurrencyMode.Optimistic;
+                    repository.ExistingDbContext<TicketingDbContext>();
+                });
         });
         
         Type[] integrationEventHandlers = [.. presentationAssembly

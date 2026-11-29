@@ -3,11 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Evently — Live the moment</title>
-    <meta name="description" content="Evently — discover, book, and live the moment." />
+    <meta name="theme-color" content="#121210" />
+    <title>Evently — Tickets for the nights you'll talk about</title>
+    <meta name="description" content="Evently: discover live events, book in seconds, scan in at the door. Ticketing for fans and organizers." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      // Apply the saved theme before first paint (no light/dark flash).
+      try {
+        var t = localStorage.getItem("evently-theme") || "dark";
+        var dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", dark);
+        document.documentElement.style.colorScheme = dark ? "dark" : "light";
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/src/app/main.tsx"></script>
   </body>
 </html>

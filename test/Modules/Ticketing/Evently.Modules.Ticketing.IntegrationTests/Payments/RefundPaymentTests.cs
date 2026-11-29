@@ -1,8 +1,8 @@
 using Evently.Common.Domain;
+using Evently.Common.Domain.Organizations;
 using Evently.Modules.Ticketing.Application.Carts;
 using Evently.Modules.Ticketing.Application.Carts.AddItemToCart;
 using Evently.Modules.Ticketing.Application.Orders.CreateOrder;
-using Evently.Modules.Ticketing.Application.Orders.ProcessPayment;
 using Evently.Modules.Ticketing.Application.Payments.RefundPayment;
 using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Payments;
@@ -18,13 +18,14 @@ public class RefundPaymentTests(IntegrationTestWebAppFactory factory) : BaseInte
     public async Task Should_ReturnFailure_WhenPaymentDoesNotExist()
     {
         //Arrange
-        var command = new RefundPaymentCommand(Guid.CreateVersion7(), null);
+        var command = new RefundPaymentCommand(CommandHelpers.ActorId, Guid.CreateVersion7(), null);
 
         //Act
         Result result = await Sender.Send(command);
 
         //Assert
-        result.Error.Should().Be(PaymentErrors.NotFound(command.PaymentId));
+        // Unknown and foreign payments look the same to an organizer.
+        result.Error.Should().Be(OrganizationAccess.Denied);
     }
 
     [Fact]
@@ -49,7 +50,7 @@ public class RefundPaymentTests(IntegrationTestWebAppFactory factory) : BaseInte
             .SingleAsync(CancellationToken.None);
 
         //Act — refund a payment that is still pending
-        Result result = await Sender.Send(new RefundPaymentCommand(paymentId, null));
+        Result result = await Sender.Send(new RefundPaymentCommand(CommandHelpers.ActorId, paymentId, null));
 
         //Assert
         result.Error.Should().Be(PaymentErrors.NotSucceeded);
@@ -76,10 +77,10 @@ public class RefundPaymentTests(IntegrationTestWebAppFactory factory) : BaseInte
             .Select(p => p.Id)
             .SingleAsync(CancellationToken.None);
 
-        await Sender.Send(new ProcessPaymentCommand(paymentId));
+        await Sender.PayOrderAsync(PaymentSimulator, orderResult.Value, customerId);
 
         //Act
-        Result result = await Sender.Send(new RefundPaymentCommand(paymentId, null));
+        Result result = await Sender.Send(new RefundPaymentCommand(CommandHelpers.ActorId, paymentId, null));
 
         //Assert
         result.IsSuccess.Should().BeTrue();
@@ -113,7 +114,7 @@ public class RefundPaymentTests(IntegrationTestWebAppFactory factory) : BaseInte
             .Select(p => p.Id)
             .SingleAsync(CancellationToken.None);
 
-        await Sender.Send(new ProcessPaymentCommand(paymentId));
+        await Sender.PayOrderAsync(PaymentSimulator, orderResult.Value, customerId);
 
         decimal paidAmount = await DbContext.Set<Payment>()
             .Where(p => p.Id == paymentId)
@@ -121,7 +122,7 @@ public class RefundPaymentTests(IntegrationTestWebAppFactory factory) : BaseInte
             .SingleAsync(CancellationToken.None);
 
         //Act
-        Result result = await Sender.Send(new RefundPaymentCommand(paymentId, paidAmount / 2));
+        Result result = await Sender.Send(new RefundPaymentCommand(CommandHelpers.ActorId, paymentId, paidAmount / 2));
 
         //Assert
         result.IsSuccess.Should().BeTrue();

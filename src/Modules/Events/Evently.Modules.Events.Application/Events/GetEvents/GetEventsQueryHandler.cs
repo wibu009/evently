@@ -1,4 +1,4 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 using Dapper;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
@@ -48,12 +48,16 @@ internal sealed class GetEventsQueryHandler(IDbConnectionFactory dbConnectionFac
                      WHEN 3 THEN 'Canceled'
                  END AS {nameof(EventResponse.Status)},
                  (
-                     SELECT ei.image_url
+                     SELECT CASE ei.kind
+                         WHEN 2 THEN 'https://i.ytimg.com/vi/' || ei.external_id || '/hqdefault.jpg'
+                         ELSE ei.image_url
+                     END
                      FROM events.event_images ei
-                     WHERE ei.event_id = e.id
+                     WHERE ei.event_id = e.id AND ei.kind IN (0, 2)
                      ORDER BY ei.is_cover DESC, ei.display_order
                      LIMIT 1
-                 ) AS {nameof(EventResponse.CoverImageUrl)}
+                 ) AS {nameof(EventResponse.CoverImageUrl)},
+                 e.accent_color AS {nameof(EventResponse.AccentColor)}
              FROM events.events e
              ORDER BY e.start_at_utc
              OFFSET @Skip

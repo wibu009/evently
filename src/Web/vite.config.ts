@@ -4,24 +4,57 @@ import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 
-export default defineConfig({
-  plugins: [react(), tailwindcss()],
-  resolve: {
-    alias: {
-      "@": path.resolve(__dirname, "./src")
-    }
-  },
-  server: {
-    port: 5173
-  },
-  build: {
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          react: ["react", "react-dom", "react-router"],
-          auth: ["oidc-client-ts", "react-oidc-context"],
-          data: ["@tanstack/react-query"],
-          ui: ["lucide-react", "sonner"]
+/**
+ * Three separate apps, three OIDC clients, three bundles — nothing of Studio or Console ever
+ * ships inside the storefront:
+ *
+ *   vite                      storefront  :5173  (evently-public-client)
+ *   vite --mode studio        studio      :5174  (evently-studio, always MFA)
+ *   vite --mode console       console     :5175  (evently-console, staff only, always MFA)
+ *
+ * `--mode` also loads `.env.<mode>`, which sets the client id and `VITE_OIDC_ACR_VALUES`.
+ */
+const apps = {
+  storefront: { root: __dirname, port: 5173 },
+  studio: { root: path.resolve(__dirname, "src/studio"), port: 5174 },
+  console: { root: path.resolve(__dirname, "src/console"), port: 5175 }
+} as const
+
+type AppName = keyof typeof apps
+
+export default defineConfig(({ mode }) => {
+  const name: AppName = mode === "studio" || mode === "console" ? mode : "storefront"
+  const app = apps[name]
+
+  return {
+    root: app.root,
+    envDir: __dirname,
+    publicDir: path.resolve(__dirname, "public"),
+    plugins: [react(), tailwindcss()],
+    resolve: {
+      alias: {
+        "@": path.resolve(__dirname, "./src")
+      }
+    },
+    server: {
+      port: app.port,
+      strictPort: true
+    },
+    preview: {
+      port: app.port,
+      strictPort: true
+    },
+    build: {
+      outDir: path.resolve(__dirname, "dist", name),
+      emptyOutDir: true,
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            react: ["react", "react-dom", "react-router"],
+            auth: ["oidc-client-ts"],
+            data: ["@tanstack/react-query"],
+            ui: ["lucide-react", "sonner"]
+          }
         }
       }
     }

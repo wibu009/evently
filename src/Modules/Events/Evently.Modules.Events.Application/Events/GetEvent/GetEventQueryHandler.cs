@@ -1,4 +1,4 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 using Dapper;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
@@ -20,6 +20,9 @@ internal sealed class GetEventQueryHandler(
             $"""
              SELECT
                  e.id AS {nameof(EventResponse.Id)},
+                 e.organization_id AS {nameof(EventResponse.OrganizationId)},
+                 o.name AS {nameof(EventResponse.OrganizerName)},
+                 o.slug AS {nameof(EventResponse.OrganizerSlug)},
                  e.category_id AS {nameof(EventResponse.CategoryId)},
                  e.title AS {nameof(EventResponse.Title)},
                  e.description AS {nameof(EventResponse.Description)},
@@ -34,21 +37,37 @@ internal sealed class GetEventQueryHandler(
                  END AS {nameof(EventResponse.Status)},
                  e.hero_banner_url AS {nameof(EventResponse.HeroBannerUrl)},
                  e.accent_color AS {nameof(EventResponse.AccentColor)},
+                 CASE e.layout WHEN 1 THEN 'Cinematic' WHEN 2 THEN 'Editorial' WHEN 3 THEN 'Split' ELSE 'Poster' END AS {nameof(EventResponse.Layout)},
+                 CASE e.typeface WHEN 1 THEN 'Serif' WHEN 2 THEN 'Mono' WHEN 3 THEN 'Condensed' ELSE 'Grotesk' END AS {nameof(EventResponse.Typeface)},
+                 CASE e.texture WHEN 1 THEN 'None' WHEN 2 THEN 'Halftone' WHEN 3 THEN 'Grid' ELSE 'Grain' END AS {nameof(EventResponse.Texture)},
+                 e.background_color AS {nameof(EventResponse.BackgroundColor)},
+                 e.foreground_color AS {nameof(EventResponse.ForegroundColor)},
+                 e.tagline AS {nameof(EventResponse.Tagline)},
+                 e.venue_name AS {nameof(EventResponse.VenueName)},
+                 e.latitude AS {nameof(EventResponse.Latitude)},
+                 e.longitude AS {nameof(EventResponse.Longitude)},
+                 e.venue_map_url AS {nameof(EventResponse.VenueMapUrl)},
                  tt.id AS {nameof(TicketTypeResponse.TicketTypeId)},
                  tt.name AS {nameof(TicketTypeResponse.Name)},
                  tt.price AS {nameof(TicketTypeResponse.Price)},
                  tt.currency AS {nameof(TicketTypeResponse.Currency)},
                  tt.quantity AS {nameof(TicketTypeResponse.Quantity)},
                  tt.color AS {nameof(TicketTypeResponse.Color)},
-                 tt.background_image_url AS {nameof(TicketTypeResponse.BackgroundImageUrl)}
+                 tt.background_image_url AS {nameof(TicketTypeResponse.BackgroundImageUrl)},
+                 tt.description AS {nameof(TicketTypeResponse.Description)},
+                 tt.zone AS {nameof(TicketTypeResponse.Zone)},
+                 tt.compare_at_price AS {nameof(TicketTypeResponse.CompareAtPrice)},
+                 tt.max_per_order AS {nameof(TicketTypeResponse.MaxPerOrder)},
+                 tt.perks::text AS PerksJson
              FROM events.events e
+             JOIN events.organizations o ON o.id = e.organization_id
              LEFT JOIN events.ticket_types tt ON tt.event_id = e.id
-             WHERE e.id = @EventId
+             WHERE e.id = @EventId AND (@PublicOnly = FALSE OR e.status <> 0)
              """;
         Dictionary<Guid, EventResponse> eventsDictionary = [];
-        await connection.QueryAsync<EventResponse, TicketTypeResponse?, EventResponse>(
+        await connection.QueryAsync<EventResponse, TicketTypeResponse?, PerksRow?, EventResponse>(
             sql,
-            (@event, ticketType) =>
+            (@event, ticketType, perks) =>
             {
                 if (eventsDictionary.TryGetValue(@event.Id, out EventResponse? existingEvent))
                 {
@@ -61,13 +80,14 @@ internal sealed class GetEventQueryHandler(
 
                 if (ticketType is not null)
                 {
+                    ticketType.Perks.AddRange(TicketPerkJson.Parse(perks?.PerksJson));
                     @event.TicketTypes.Add(ticketType);
                 }
 
                 return @event;
             },
             request,
-            splitOn: nameof(TicketTypeResponse.TicketTypeId));
+            splitOn: $"{nameof(TicketTypeResponse.TicketTypeId)},PerksJson");
 
         if (!eventsDictionary.TryGetValue(request.EventId, out EventResponse eventDictionary))
         {
@@ -80,7 +100,10 @@ internal sealed class GetEventQueryHandler(
                  id AS {nameof(EventImageResponse.ImageId)},
                  image_url AS {nameof(EventImageResponse.ImageUrl)},
                  is_cover AS {nameof(EventImageResponse.IsCover)},
-                 display_order AS {nameof(EventImageResponse.DisplayOrder)}
+                 display_order AS {nameof(EventImageResponse.DisplayOrder)},
+                 CASE kind WHEN 1 THEN 'Video' WHEN 2 THEN 'YouTube' WHEN 3 THEN 'Vimeo' ELSE 'Image' END AS {nameof(EventImageResponse.Kind)},
+                 external_id AS {nameof(EventImageResponse.ExternalId)},
+                 caption AS {nameof(EventImageResponse.Caption)}
              FROM events.event_images
              WHERE event_id = @EventId
              ORDER BY display_order
@@ -94,3 +117,5 @@ internal sealed class GetEventQueryHandler(
         return eventDictionary;
     }
 }
+
+internal sealed record PerksRow(string? PerksJson);

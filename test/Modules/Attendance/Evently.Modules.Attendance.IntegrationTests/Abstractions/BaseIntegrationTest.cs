@@ -1,4 +1,4 @@
-﻿using Bogus;
+using Bogus;
 using Evently.Modules.Attendance.Infrastructure.Database;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -33,6 +33,7 @@ public abstract class BaseIntegrationTest : IDisposable
             DELETE FROM attendance.outbox_messages;
             DELETE FROM attendance.attendees;
             DELETE FROM attendance.events;
+            DELETE FROM attendance.organization_members;
             DELETE FROM attendance.tickets;
             DELETE FROM attendance.event_statistics;
             """);

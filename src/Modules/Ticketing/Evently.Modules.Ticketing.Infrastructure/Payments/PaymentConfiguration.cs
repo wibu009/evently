@@ -1,4 +1,4 @@
-﻿using Evently.Modules.Ticketing.Domain.Orders;
+using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Payments;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -20,9 +20,13 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.Property(p => p.Status).IsRequired();
 
         builder.Property(p => p.FailureReason).HasMaxLength(500);
+        builder.Property(p => p.LastFailedAttemptReference).HasMaxLength(200);
 
-        // The gateway reference is only known after the gateway accepted the charge,
-        // so pending payments have a null transaction reference.
+        // Rows created before gateways were pluggable were charged by the fake gateway.
+        builder.Property(p => p.Provider).HasMaxLength(20).HasDefaultValue("fake").IsRequired();
+        builder.Property(p => p.FailedAttempts).HasDefaultValue(0);
+
+        // Null until the customer opens a gateway session; then the PaymentIntent id.
         builder.HasIndex(p => p.TransactionReference).IsUnique();
     }
 }

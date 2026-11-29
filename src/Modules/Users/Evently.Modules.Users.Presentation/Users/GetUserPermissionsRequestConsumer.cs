@@ -1,4 +1,4 @@
-﻿using Evently.Common.Application.Authorization;
+using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
 using Evently.Modules.Users.IntegrationEvents.Users;
 using MassTransit;
@@ -11,7 +11,8 @@ public sealed class GetUserPermissionsRequestConsumer(IPermissionService permiss
     public async Task Consume(ConsumeContext<GetUserPermissionsRequest> context)
     {
         Result<PermissionsResponse> result =
-            await permissionService.GetUserPermissionsAsync(context.Message.IdentityId);
+            await permissionService.GetUserPermissionsAsync(new IdentityClaims(
+                context.Message.IdentityId, context.Message.Email, context.Message.FirstName, context.Message.LastName));
 
         if (result.IsSuccess)
         {

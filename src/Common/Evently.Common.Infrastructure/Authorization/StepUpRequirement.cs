@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Evently.Common.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Http;
@@ -44,7 +45,9 @@ internal sealed class StepUpAuthorizationHandler(IConfiguration configuration) :
 
     public static bool HasRequiredLoa(ClaimsPrincipal user, StepUpRequirement requirement)
     {
-        return int.TryParse(user.FindFirstValue("acr"), out int loa) && loa >= requirement.MinimumLoa;
+        // Read by JWT name or the name JwtBearer maps `acr` to; reading only "acr" never matched a real
+        // token, so every LoA 2 request (Studio, Console, transfers, refunds) was challenged forever.
+        return int.TryParse(user.FindTokenClaim("acr"), out int loa) && loa >= requirement.MinimumLoa;
     }
 }
 
@@ -63,9 +66,13 @@ internal sealed class StepUpAuthorizationResultHandler : IAuthorizationMiddlewar
         AuthorizationPolicy policy,
         PolicyAuthorizationResult authorizeResult)
     {
-        if (policy.Requirements.OfType<StepUpRequirement>().Any()
-            && context.User.Identity?.IsAuthenticated == true
-            && !authorizeResult.Succeeded)
+        // Only a missing second factor is answered with a step-up challenge. Any other failure (wrong
+        // app, not staff) is a plain 403: re-authenticating cannot fix it, and a challenge would send
+        // the client round the sign-in forever.
+        if (context.User.Identity?.IsAuthenticated == true
+            && !authorizeResult.Succeeded
+            && authorizeResult.AuthorizationFailure?.FailedRequirements.OfType<StepUpRequirement>().Any() == true
+            && !authorizeResult.AuthorizationFailure.FailedRequirements.Any(r => r is not StepUpRequirement))
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             context.Response.Headers[HeaderNames.WWWAuthenticate] =

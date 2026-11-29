@@ -1,3 +1,4 @@
+using Evently.Common.Application.Authentication;
 using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
@@ -14,13 +15,13 @@ internal sealed class RefundPaymentEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapPut("payments/{id:guid}/refund", async (Guid id, Request request, ISender sender) =>
+        app.MapPut("payments/{id:guid}/refund", async (Guid id, Request request, ICurrentActor actor, ISender sender) =>
             {
-                Result result = await sender.Send(new RefundPaymentCommand(id, request.Amount));
+                Result result = await sender.Send(new RefundPaymentCommand(actor.Id, id, request.Amount));
 
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
-            .RequireAuthorization(Permissions.RefundPayments)
+            .RequireAuthorization(AppPolicies.Organizer)
             .RequireAuthorization(StepUpPolicies.SensitiveAction)
             .WithTags(Tags.Payments)
             .WithName("Refund Payment")

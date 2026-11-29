@@ -30,6 +30,12 @@ namespace Evently.Modules.Users.Infrastructure.Database.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int>("Attempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("attempts");
+
                     b.Property<string>("Content")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -39,6 +45,10 @@ namespace Evently.Modules.Users.Infrastructure.Database.Migrations
                     b.Property<string>("Error")
                         .HasColumnType("text")
                         .HasColumnName("error");
+
+                    b.Property<DateTime?>("NextAttemptOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_on_utc");
 
                     b.Property<DateTime>("OccurredOnUtc")
                         .HasColumnType("timestamp with time zone")
@@ -55,6 +65,9 @@ namespace Evently.Modules.Users.Infrastructure.Database.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_inbox_messages");
+
+                    b.HasIndex("ProcessedOnUtc", "NextAttemptOnUtc")
+                        .HasDatabaseName("ix_inbox_messages_processed_on_utc_next_attempt_on_utc");
 
                     b.ToTable("inbox_messages", "users");
                 });
@@ -83,6 +96,12 @@ namespace Evently.Modules.Users.Infrastructure.Database.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int>("Attempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("attempts");
+
                     b.Property<string>("Content")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -92,6 +111,10 @@ namespace Evently.Modules.Users.Infrastructure.Database.Migrations
                     b.Property<string>("Error")
                         .HasColumnType("text")
                         .HasColumnName("error");
+
+                    b.Property<DateTime?>("NextAttemptOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_on_utc");
 
                     b.Property<DateTime>("OccurredOnUtc")
                         .HasColumnType("timestamp with time zone")
@@ -108,6 +131,9 @@ namespace Evently.Modules.Users.Infrastructure.Database.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_outbox_messages");
+
+                    b.HasIndex("ProcessedOnUtc", "NextAttemptOnUtc")
+                        .HasDatabaseName("ix_outbox_messages_processed_on_utc_next_attempt_on_utc");
 
                     b.ToTable("outbox_messages", "users");
                 });
@@ -160,15 +186,7 @@ namespace Evently.Modules.Users.Infrastructure.Database.Migrations
                         },
                         new
                         {
-                            Code = "events:update"
-                        },
-                        new
-                        {
                             Code = "ticket-types:read"
-                        },
-                        new
-                        {
-                            Code = "ticket-types:update"
                         },
                         new
                         {
@@ -208,10 +226,6 @@ namespace Evently.Modules.Users.Infrastructure.Database.Migrations
                         },
                         new
                         {
-                            Code = "payments:refund"
-                        },
-                        new
-                        {
                             Code = "tickets:read"
                         },
                         new
@@ -232,23 +246,7 @@ namespace Evently.Modules.Users.Infrastructure.Database.Migrations
                         },
                         new
                         {
-                            Code = "promo-codes:read"
-                        },
-                        new
-                        {
-                            Code = "promo-codes:create"
-                        },
-                        new
-                        {
-                            Code = "promo-codes:remove"
-                        },
-                        new
-                        {
-                            Code = "tickets:check-in"
-                        },
-                        new
-                        {
-                            Code = "event-statistics:read"
+                            Code = "platform:administer"
                         });
                 });
 
@@ -430,8 +428,8 @@ namespace Evently.Modules.Users.Infrastructure.Database.Migrations
                         },
                         new
                         {
-                            PermissionCode = "tickets:check-in",
-                            RoleName = "Member"
+                            PermissionCode = "platform:administer",
+                            RoleName = "Administrator"
                         },
                         new
                         {
@@ -455,17 +453,7 @@ namespace Evently.Modules.Users.Infrastructure.Database.Migrations
                         },
                         new
                         {
-                            PermissionCode = "events:update",
-                            RoleName = "Administrator"
-                        },
-                        new
-                        {
                             PermissionCode = "ticket-types:read",
-                            RoleName = "Administrator"
-                        },
-                        new
-                        {
-                            PermissionCode = "ticket-types:update",
                             RoleName = "Administrator"
                         },
                         new
@@ -480,92 +468,7 @@ namespace Evently.Modules.Users.Infrastructure.Database.Migrations
                         },
                         new
                         {
-                            PermissionCode = "carts:read",
-                            RoleName = "Administrator"
-                        },
-                        new
-                        {
-                            PermissionCode = "carts:add",
-                            RoleName = "Administrator"
-                        },
-                        new
-                        {
-                            PermissionCode = "carts:remove",
-                            RoleName = "Administrator"
-                        },
-                        new
-                        {
-                            PermissionCode = "orders:read",
-                            RoleName = "Administrator"
-                        },
-                        new
-                        {
-                            PermissionCode = "orders:create",
-                            RoleName = "Administrator"
-                        },
-                        new
-                        {
-                            PermissionCode = "orders:cancel",
-                            RoleName = "Administrator"
-                        },
-                        new
-                        {
                             PermissionCode = "payments:read",
-                            RoleName = "Administrator"
-                        },
-                        new
-                        {
-                            PermissionCode = "payments:refund",
-                            RoleName = "Administrator"
-                        },
-                        new
-                        {
-                            PermissionCode = "tickets:read",
-                            RoleName = "Administrator"
-                        },
-                        new
-                        {
-                            PermissionCode = "tickets:transfer",
-                            RoleName = "Administrator"
-                        },
-                        new
-                        {
-                            PermissionCode = "waiting-lists:read",
-                            RoleName = "Administrator"
-                        },
-                        new
-                        {
-                            PermissionCode = "waiting-lists:join",
-                            RoleName = "Administrator"
-                        },
-                        new
-                        {
-                            PermissionCode = "waiting-lists:remove",
-                            RoleName = "Administrator"
-                        },
-                        new
-                        {
-                            PermissionCode = "promo-codes:read",
-                            RoleName = "Administrator"
-                        },
-                        new
-                        {
-                            PermissionCode = "promo-codes:create",
-                            RoleName = "Administrator"
-                        },
-                        new
-                        {
-                            PermissionCode = "promo-codes:remove",
-                            RoleName = "Administrator"
-                        },
-                        new
-                        {
-                            PermissionCode = "tickets:check-in",
-                            RoleName = "Administrator"
-                        },
-                        new
-                        {
-                            PermissionCode = "event-statistics:read",
                             RoleName = "Administrator"
                         });
                 });

@@ -1,4 +1,4 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 using Evently.Modules.Events.Application.Events.CreateEvent;
 using Evently.Modules.Events.Domain.Categories;
 using Evently.Modules.Events.Domain.Events;
@@ -14,7 +14,9 @@ public class CreateEventTests(IntegrationTestWebAppFactory factory) : BaseIntegr
     {
         // Arrange
         var command = new CreateEventCommand(
-            Guid.CreateVersion7(),
+                CommandHelpers.ActorId,
+                await Sender.CreateOrganizationAsync(),
+                Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
@@ -35,7 +37,9 @@ public class CreateEventTests(IntegrationTestWebAppFactory factory) : BaseIntegr
         var categoryId = Guid.CreateVersion7();
 
         var command = new CreateEventCommand(
-            categoryId,
+                CommandHelpers.ActorId,
+                await Sender.CreateOrganizationAsync(),
+                categoryId,
             Faker.Music.Genre(),
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
@@ -59,7 +63,9 @@ public class CreateEventTests(IntegrationTestWebAppFactory factory) : BaseIntegr
         DateTime endsAtUtc = startsAtUtc.AddMinutes(-5);
 
         var command = new CreateEventCommand(
-            categoryId,
+                CommandHelpers.ActorId,
+                await Sender.CreateOrganizationAsync(),
+                categoryId,
             Faker.Music.Genre(),
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
@@ -81,7 +87,9 @@ public class CreateEventTests(IntegrationTestWebAppFactory factory) : BaseIntegr
         Guid categoryId = await Sender.CreateCategoryAsync(Faker.Music.Genre());
 
         var command = new CreateEventCommand(
-            categoryId,
+                CommandHelpers.ActorId,
+                await Sender.CreateOrganizationAsync(),
+                categoryId,
             Faker.Music.Genre(),
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),

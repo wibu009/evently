@@ -30,7 +30,7 @@ internal sealed class UpdateTicketOwnerCommandHandler(
             return Result.Failure(AttendeeErrors.NotFound(request.AttendeeId));
         }
 
-        Result result = ticket.TransferTo(request.AttendeeId);
+        Result result = ticket.TransferTo(request.AttendeeId, request.Code);
         if (result.IsFailure)
         {
             return Result.Failure(result.Error);

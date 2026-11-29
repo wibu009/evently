@@ -1,4 +1,5 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Application.Authorization;
+using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
 using Evently.Modules.Events.Application.Categories.UpdateCategory;
@@ -18,7 +19,7 @@ internal sealed class UpdateCategoryEndpoint : IEndpoint
                 Result result = await sender.Send(new UpdateCategoryCommand(id, request.Name));
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
-            .RequireAuthorization(Permissions.ModifyCategories)
+            .RequireAuthorization(AppPolicies.PlatformAdmin)
             .WithTags(Tags.Categories)
             .WithName("Update Category")
             .Produces(StatusCodes.Status204NoContent)

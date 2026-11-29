@@ -1,3 +1,5 @@
+using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
@@ -13,13 +15,13 @@ internal sealed class SetCoverImageEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapPut("events/{id:guid}/images/{imageId:guid}/cover", async (Guid id, Guid imageId, ISender sender) =>
+        app.MapPut("events/{id:guid}/images/{imageId:guid}/cover", async (Guid id, Guid imageId, ICurrentActor actor, ISender sender) =>
             {
-                Result result = await sender.Send(new SetCoverImageCommand(id, imageId));
+                Result result = await sender.Send(new SetCoverImageCommand(actor.Id, id, imageId));
 
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
-            .RequireAuthorization(Permissions.ModifyEvents)
+            .RequireAuthorization(AppPolicies.Organizer)
             .WithTags(Tags.Events)
             .WithName("Set Cover Image")
             .Produces(StatusCodes.Status204NoContent)

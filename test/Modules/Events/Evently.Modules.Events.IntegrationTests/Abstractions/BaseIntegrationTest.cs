@@ -1,4 +1,4 @@
-﻿using Bogus;
+using Bogus;
 using Evently.Common.Application.Caching;
 using Evently.Modules.Events.Infrastructure.Database;
 using MediatR;
@@ -35,7 +35,12 @@ public abstract class BaseIntegrationTest : IDisposable
             DELETE FROM events.outbox_message_consumers;
             DELETE FROM events.outbox_messages;
             DELETE FROM events.ticket_types;
+            DELETE FROM events.event_images;
             DELETE FROM events.events;
+            DELETE FROM events.organization_members;
+            DELETE FROM events.organizations;
+            DELETE FROM events.audit_log;
+            DELETE FROM events.event_sales_days;
             DELETE FROM events.categories;
             """);
     }

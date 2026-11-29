@@ -1,4 +1,4 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 
 namespace Evently.Modules.Ticketing.Domain.Events;
 
@@ -7,6 +7,9 @@ public sealed class Event : Entity
     private Event() { }
     
     public Guid Id { get; private set; }
+
+    /// <summary>Tenant (organizer) owning the event, replicated from the Events module.</summary>
+    public Guid OrganizationId { get; private set; }
     public string Title { get; private set; }
     public string Description { get; private set; }
     public string Location { get; private set; }
@@ -16,6 +19,7 @@ public sealed class Event : Entity
     
     public static Event Create(
         Guid id,
+        Guid organizationId,
         string title,
         string description,
         string location,
@@ -25,6 +29,7 @@ public sealed class Event : Entity
         var @event = new Event
         {
             Id = id,
+            OrganizationId = organizationId,
             Title = title,
             Description = description,
             Location = location,

@@ -1,4 +1,4 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 using Evently.Modules.Attendance.Domain.Events;
 using Evently.Modules.Attendance.Domain.UnitTests.Abstractions;
 using FluentAssertions;
@@ -17,6 +17,7 @@ public class EventTests : BaseTest
         //Act
         Result<Event> result = Event.Create(
             eventId,
+            Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),

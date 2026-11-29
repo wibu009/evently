@@ -1,4 +1,4 @@
-﻿using Evently.Common.Application.EventBus;
+using Evently.Common.Application.EventBus;
 using Evently.Common.Application.Exceptions;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
@@ -30,6 +30,8 @@ internal sealed class OrderCreatedDomainEventHandler(ISender sender, IEventBus e
                 result.Value.TotalPrice,
                 result.Value.DiscountAmount,
                 result.Value.CreatedAtUtc,
+                result.Value.PaymentDueUtc,
+                result.Value.Status == "Paid",
                 result.Value.OrderItems.Select(oi => new OrderItemModel
                 {
                     Id = oi.OrderItemId,

@@ -26,14 +26,17 @@ internal sealed class GetPaymentQueryHandler(IDbConnectionFactory dbConnectionFa
                      WHEN 0 THEN 'Pending'
                      WHEN 1 THEN 'Succeeded'
                      WHEN 2 THEN 'Failed'
+                     WHEN 3 THEN 'Canceled'
                  END AS {nameof(PaymentResponse.Status)},
                  amount_refunded AS {nameof(PaymentResponse.AmountRefunded)},
                  failure_reason AS {nameof(PaymentResponse.FailureReason)},
                  created_at_utc AS {nameof(PaymentResponse.CreatedAtUtc)},
                  paid_at_utc AS {nameof(PaymentResponse.PaidAtUtc)},
                  refunded_at_utc AS {nameof(PaymentResponse.RefundedAtUtc)}
-             FROM ticketing.payments
-             WHERE id = @PaymentId
+             FROM ticketing.payments p
+             WHERE p.id = @PaymentId
+               AND (@CustomerId::uuid IS NULL OR EXISTS (
+                    SELECT 1 FROM ticketing.orders o WHERE o.id = p.order_id AND o.customer_id = @CustomerId))
              """;
 
         PaymentResponse? payment = await connection.QuerySingleOrDefaultAsync<PaymentResponse>(

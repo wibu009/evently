@@ -1,4 +1,5 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
+using Evently.Common.Application.Authorization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Configuration;
@@ -25,6 +26,15 @@ internal sealed class JwtBearerConfigureOptions(IConfiguration configuration) : 
             return;
         }
 
+        // Studio and Console are separate clients. Their tokens are accepted here; each endpoint
+        // then accepts only its own app (AppPolicies.Customer / Organizer / PlatformAdmin).
+        string[] authorizedParties =
+        [
+            authorizedParty,
+            configuration["Authentication:Clients:Studio"] is { Length: > 0 } studio ? studio : AppClients.Studio,
+            configuration["Authentication:Clients:Console"] is { Length: > 0 } console ? console : AppClients.Console
+        ];
+
         Func<TokenValidatedContext, Task>? originalOnTokenValidated = options.Events.OnTokenValidated;
 
         options.Events.OnTokenValidated = async context =>
@@ -34,7 +44,7 @@ internal sealed class JwtBearerConfigureOptions(IConfiguration configuration) : 
                 await originalOnTokenValidated(context);
             }
 
-            EnforceAuthorizedParty(context.Principal!, authorizedParty);
+            EnforceAuthorizedParty(context.Principal!, authorizedParties);
         };
     }
 
@@ -43,7 +53,7 @@ internal sealed class JwtBearerConfigureOptions(IConfiguration configuration) : 
         Configure(options);
     }
 
-    private static void EnforceAuthorizedParty(ClaimsPrincipal principal, string authorizedParty)
+    private static void EnforceAuthorizedParty(ClaimsPrincipal principal, string[] authorizedParties)
     {
         Claim? azpClaim = principal.FindFirst(AzpClaimType);
         if (azpClaim is null)
@@ -55,9 +65,9 @@ internal sealed class JwtBearerConfigureOptions(IConfiguration configuration) : 
             ' ',
             StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-        if (!azpValues.Contains(authorizedParty, StringComparer.Ordinal))
+        if (!azpValues.Intersect(authorizedParties, StringComparer.Ordinal).Any())
         {
-            throw new AuthenticationFailureException($"The access token was not issued for the client '{authorizedParty}'.");
+            throw new AuthenticationFailureException("The access token was not issued for an Evently client.");
         }
     }
 }

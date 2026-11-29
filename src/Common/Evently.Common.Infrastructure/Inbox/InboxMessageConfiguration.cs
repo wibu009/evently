@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Evently.Common.Infrastructure.Inbox;
@@ -12,5 +12,9 @@ public sealed class InboxMessageConfiguration : IEntityTypeConfiguration<InboxMe
         builder.HasKey(o => o.Id);
         
         builder.Property(o => o.Content).HasMaxLength(2000).HasColumnType("jsonb");
+
+        builder.Property(o => o.Attempts).HasDefaultValue(0);
+
+        builder.HasIndex(o => new { o.ProcessedOnUtc, o.NextAttemptOnUtc });
     }
 }

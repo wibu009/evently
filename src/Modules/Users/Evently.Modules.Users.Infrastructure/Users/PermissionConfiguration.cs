@@ -1,4 +1,4 @@
-﻿using Evently.Modules.Users.Domain.Users;
+using Evently.Modules.Users.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -19,9 +19,7 @@ internal sealed class PermissionConfiguration : IEntityTypeConfiguration<Permiss
             Permission.ModifyUser,
             Permission.GetEvents,
             Permission.SearchEvents,
-            Permission.ModifyEvents,
             Permission.GetTicketTypes,
-            Permission.ModifyTicketTypes,
             Permission.GetCategories,
             Permission.ModifyCategories,
             Permission.GetCart,
@@ -31,17 +29,12 @@ internal sealed class PermissionConfiguration : IEntityTypeConfiguration<Permiss
             Permission.CreateOrder,
             Permission.CancelOrder,
             Permission.GetPayments,
-            Permission.RefundPayments,
             Permission.GetTickets,
             Permission.TransferTicket,
             Permission.GetWaitingList,
             Permission.JoinWaitingList,
             Permission.LeaveWaitingList,
-            Permission.GetPromoCodes,
-            Permission.CreatePromoCode,
-            Permission.RemovePromoCode,
-            Permission.CheckInTicket,
-            Permission.GetEventStatistics);
+            Permission.AdministerPlatform);
         
         builder
             .HasMany<Role>()
@@ -70,35 +63,17 @@ internal sealed class PermissionConfiguration : IEntityTypeConfiguration<Permiss
                     CreateRolePermission(Role.Member, Permission.GetWaitingList),
                     CreateRolePermission(Role.Member, Permission.JoinWaitingList),
                     CreateRolePermission(Role.Member, Permission.LeaveWaitingList),
-                    CreateRolePermission(Role.Member, Permission.CheckInTicket),
-                    // Admin permissions
+                    // Administrator = Evently staff (Console only). No shopping permissions: staff accounts
+                    // cannot buy, hold or transfer tickets, and organizer rights come from organizations.
+                    CreateRolePermission(Role.Administrator, Permission.AdministerPlatform),
                     CreateRolePermission(Role.Administrator, Permission.GetUser),
                     CreateRolePermission(Role.Administrator, Permission.ModifyUser),
                     CreateRolePermission(Role.Administrator, Permission.GetEvents),
                     CreateRolePermission(Role.Administrator, Permission.SearchEvents),
-                    CreateRolePermission(Role.Administrator, Permission.ModifyEvents),
                     CreateRolePermission(Role.Administrator, Permission.GetTicketTypes),
-                    CreateRolePermission(Role.Administrator, Permission.ModifyTicketTypes),
                     CreateRolePermission(Role.Administrator, Permission.GetCategories),
                     CreateRolePermission(Role.Administrator, Permission.ModifyCategories),
-                    CreateRolePermission(Role.Administrator, Permission.GetCart),
-                    CreateRolePermission(Role.Administrator, Permission.AddToCart),
-                    CreateRolePermission(Role.Administrator, Permission.RemoveFromCart),
-                    CreateRolePermission(Role.Administrator, Permission.GetOrders),
-                    CreateRolePermission(Role.Administrator, Permission.CreateOrder),
-                    CreateRolePermission(Role.Administrator, Permission.CancelOrder),
-                    CreateRolePermission(Role.Administrator, Permission.GetPayments),
-                    CreateRolePermission(Role.Administrator, Permission.RefundPayments),
-                    CreateRolePermission(Role.Administrator, Permission.GetTickets),
-                    CreateRolePermission(Role.Administrator, Permission.TransferTicket),
-                    CreateRolePermission(Role.Administrator, Permission.GetWaitingList),
-                    CreateRolePermission(Role.Administrator, Permission.JoinWaitingList),
-                    CreateRolePermission(Role.Administrator, Permission.LeaveWaitingList),
-                    CreateRolePermission(Role.Administrator, Permission.GetPromoCodes),
-                    CreateRolePermission(Role.Administrator, Permission.CreatePromoCode),
-                    CreateRolePermission(Role.Administrator, Permission.RemovePromoCode),
-                    CreateRolePermission(Role.Administrator, Permission.CheckInTicket),
-                    CreateRolePermission(Role.Administrator, Permission.GetEventStatistics));
+                    CreateRolePermission(Role.Administrator, Permission.GetPayments));
             });
     }
     

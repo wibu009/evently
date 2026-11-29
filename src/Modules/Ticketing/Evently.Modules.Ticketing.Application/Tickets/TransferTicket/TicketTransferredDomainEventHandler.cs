@@ -15,6 +15,7 @@ internal sealed class TicketTransferredDomainEventHandler(IEventBus eventBus)
                 domainEvent.Id,
                 domainEvent.OccurredOnUtc,
                 domainEvent.TicketId,
+                domainEvent.PreviousCode,
                 domainEvent.Code,
                 domainEvent.FromCustomerId,
                 domainEvent.ToCustomerId),

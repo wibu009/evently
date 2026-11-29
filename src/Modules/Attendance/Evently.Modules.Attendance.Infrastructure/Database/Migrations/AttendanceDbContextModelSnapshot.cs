@@ -30,6 +30,12 @@ namespace Evently.Modules.Attendance.Infrastructure.Database.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int>("Attempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("attempts");
+
                     b.Property<string>("Content")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -39,6 +45,10 @@ namespace Evently.Modules.Attendance.Infrastructure.Database.Migrations
                     b.Property<string>("Error")
                         .HasColumnType("text")
                         .HasColumnName("error");
+
+                    b.Property<DateTime?>("NextAttemptOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_on_utc");
 
                     b.Property<DateTime>("OccurredOnUtc")
                         .HasColumnType("timestamp with time zone")
@@ -55,6 +65,9 @@ namespace Evently.Modules.Attendance.Infrastructure.Database.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_inbox_messages");
+
+                    b.HasIndex("ProcessedOnUtc", "NextAttemptOnUtc")
+                        .HasDatabaseName("ix_inbox_messages_processed_on_utc_next_attempt_on_utc");
 
                     b.ToTable("inbox_messages", "attendance");
                 });
@@ -83,6 +96,12 @@ namespace Evently.Modules.Attendance.Infrastructure.Database.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int>("Attempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("attempts");
+
                     b.Property<string>("Content")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -92,6 +111,10 @@ namespace Evently.Modules.Attendance.Infrastructure.Database.Migrations
                     b.Property<string>("Error")
                         .HasColumnType("text")
                         .HasColumnName("error");
+
+                    b.Property<DateTime?>("NextAttemptOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_on_utc");
 
                     b.Property<DateTime>("OccurredOnUtc")
                         .HasColumnType("timestamp with time zone")
@@ -108,6 +131,9 @@ namespace Evently.Modules.Attendance.Infrastructure.Database.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_outbox_messages");
+
+                    b.HasIndex("ProcessedOnUtc", "NextAttemptOnUtc")
+                        .HasDatabaseName("ix_outbox_messages_processed_on_utc_next_attempt_on_utc");
 
                     b.ToTable("outbox_messages", "attendance");
                 });
@@ -181,6 +207,10 @@ namespace Evently.Modules.Attendance.Infrastructure.Database.Migrations
                         .HasColumnType("text")
                         .HasColumnName("location");
 
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
                     b.Property<DateTime>("StartAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("start_at_utc");
@@ -193,7 +223,38 @@ namespace Evently.Modules.Attendance.Infrastructure.Database.Migrations
                     b.HasKey("Id")
                         .HasName("pk_events");
 
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_events_organization_id");
+
                     b.ToTable("events", "attendance");
+                });
+
+            modelBuilder.Entity("Evently.Modules.Attendance.Domain.Organizations.OrganizationMembership", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<DateTime>("ChangedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at_utc");
+
+                    b.Property<bool>("IsMember")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_member");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("integer")
+                        .HasColumnName("role");
+
+                    b.HasKey("UserId", "OrganizationId")
+                        .HasName("pk_organization_members");
+
+                    b.ToTable("organization_members", "attendance");
                 });
 
             modelBuilder.Entity("Evently.Modules.Attendance.Domain.Tickets.Ticket", b =>

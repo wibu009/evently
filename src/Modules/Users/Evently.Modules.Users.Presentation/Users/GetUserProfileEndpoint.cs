@@ -1,4 +1,5 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Application.Authorization;
+using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
 using Evently.Modules.Users.Application.Users.GetUser;
@@ -18,7 +19,7 @@ internal sealed class GetUserProfileEndpoint : IEndpoint
                 Result<UserResponse> result = await sender.Send(new GetUserQuery(id));
                 return result.Match(Results.Ok, ApiResults.Problem);
             })
-            .RequireAuthorization(Permissions.GetUser)
+            .RequireAuthorization(AppPolicies.PlatformAdmin)
             .WithTags(Tags.Users) .WithName("Get User Profile")
             .Produces<UserResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)

@@ -1,47 +1,269 @@
+/*
+ * Evently sign-in — the same "gig poster" language as the web apps (src/Web/src/index.css):
+ * ink & paper, one loud signal colour (volt), hot secondary (flare), Bricolage display type,
+ * JetBrains Mono for data, hard offset shadows, ticket notches, grain.
+ * Layered over Keycloak's default (PatternFly) CSS so every page and required action stays usable.
+ */
+
+@font-face { font-family: "Bricolage Grotesque Variable"; font-style: normal; font-display: swap; font-weight: 200 800; src: url("./fonts/bricolage-grotesque-vietnamese-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; }
+@font-face { font-family: "Bricolage Grotesque Variable"; font-style: normal; font-display: swap; font-weight: 200 800; src: url("./fonts/bricolage-grotesque-latin-ext-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "Bricolage Grotesque Variable"; font-style: normal; font-display: swap; font-weight: 200 800; src: url("./fonts/bricolage-grotesque-latin-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "Geist Variable"; font-style: normal; font-display: swap; font-weight: 100 900; src: url("./fonts/geist-vietnamese-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; }
+@font-face { font-family: "Geist Variable"; font-style: normal; font-display: swap; font-weight: 100 900; src: url("./fonts/geist-latin-ext-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "Geist Variable"; font-style: normal; font-display: swap; font-weight: 100 900; src: url("./fonts/geist-latin-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "JetBrains Mono Variable"; font-style: normal; font-display: swap; font-weight: 100 800; src: url("./fonts/jetbrains-mono-vietnamese-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; }
+@font-face { font-family: "JetBrains Mono Variable"; font-style: normal; font-display: swap; font-weight: 100 800; src: url("./fonts/jetbrains-mono-latin-ext-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "JetBrains Mono Variable"; font-style: normal; font-display: swap; font-weight: 100 800; src: url("./fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+
 :root {
-  --evently-background: #0b0612;
-  --evently-card: rgba(24, 14, 34, 0.86);
-  --evently-primary: #a855f7;
-  --evently-primary-strong: #7e22ce;
-  --evently-accent: #f97316;
-  --evently-text: #faf5ff;
-  --evently-muted: rgba(250, 245, 255, 0.72);
-  --evently-border: rgba(168, 85, 247, 0.28);
+  --ink: #121210;
+  --paper: #f4efe4;
+  --card: #fbf8f1;
+  --muted: #6b675e;
+  --line: #d8d1c2;
+  --volt: #d7ff3c;
+  --volt-ink: #20290a;
+  --flare: #ff5a36;
+  --sky: #7aa7ff;
+  --danger: #c8321f;
+  --app-accent: var(--volt);
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", var(--font-sans);
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  /* PatternFly tokens Keycloak's default CSS reads */
+  --pf-v5-global--FontFamily--text: var(--font-sans);
+  --pf-v5-global--FontFamily--heading: var(--font-display);
+  --pf-v5-global--primary-color--100: var(--ink);
+  --pf-v5-global--primary-color--200: var(--ink);
+  --pf-v5-global--link--Color: var(--ink);
+  --pf-v5-global--link--Color--hover: var(--flare);
+  --pf-v5-global--BorderRadius--sm: 0.5rem;
 }
 
-body.evently-keycloak {
-  background:
-    radial-gradient(ellipse 75% 55% at 50% 0%, rgba(168, 85, 247, 0.28), transparent),
-    var(--evently-background);
-  color: var(--evently-text);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+/* Studio wears volt, Console wears sky — the sign-in already tells you where you are going. */
+body.evently-app-studio { --app-accent: var(--volt); }
+body.evently-app-console { --app-accent: var(--sky); }
+
+html.evently-keycloak, body.evently-keycloak {
+  background: var(--paper) !important;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  min-height: 100svh;
 }
 
-.evently-keycloak .card-pf,
-.evently-keycloak .login-pf-page .card-pf {
-  background: var(--evently-card);
-  border: 1px solid var(--evently-border);
-  border-radius: 1.25rem;
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(12px);
+body.evently-keycloak * { box-sizing: border-box; }
+
+/* ---------- layout: poster panel + form ---------- */
+.ev-shell {
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 960px) {
+  .ev-shell { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
 }
 
-.evently-keycloak a {
-  color: #d8b4fe;
+.ev-poster {
+  position: relative;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 2rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2rem;
+  isolation: isolate;
 }
-
-.evently-keycloak .btn-primary,
-.evently-keycloak button[type="submit"].btn-primary,
-.evently-keycloak input[type="submit"].btn-primary {
-  background: linear-gradient(135deg, var(--evently-primary), var(--evently-accent));
-  border: none;
-  border-radius: 0.9rem;
-  font-weight: 700;
+@media (min-width: 960px) { .ev-poster { padding: 3rem; min-height: 100svh; position: sticky; top: 0; } }
+.ev-poster::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(color-mix(in srgb, var(--paper) 18%, transparent) 1px, transparent 1.4px);
+  background-size: 18px 18px;
+  opacity: 0.25;
 }
+.ev-poster::after {
+  content: "";
+  position: absolute;
+  right: -18%;
+  bottom: -22%;
+  width: 70%;
+  aspect-ratio: 1;
+  z-index: -1;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, var(--app-accent) 0 14px, transparent 14px 32px);
+  opacity: 0.9;
+}
+.ev-brand { display: flex; align-items: center; gap: 0.75rem; }
+.ev-brand-mark { width: 2.25rem; height: 2.25rem; border-radius: 0.5rem; background: var(--app-accent); color: var(--ink); display: grid; place-items: center; font: 800 1.1rem/1 var(--font-display); border: 2px solid var(--paper); }
+.ev-brand-name { font: 800 1.4rem/1 var(--font-display); letter-spacing: -0.03em; }
+.ev-brand-app { display: block; margin-top: 0.2rem; font: 600 0.62rem/1 var(--font-mono); letter-spacing: 0.3em; text-transform: uppercase; color: var(--app-accent); }
+.ev-headline { font: 800 clamp(2.8rem, 7vw, 6rem)/0.86 var(--font-display); letter-spacing: -0.05em; text-transform: uppercase; margin: 0; max-width: 11ch; }
+.ev-sub { margin-top: 1.25rem; max-width: 28rem; font-size: 1.05rem; line-height: 1.5; color: color-mix(in srgb, var(--paper) 78%, transparent); }
+.ev-points { list-style: none; padding: 0; margin: 1.75rem 0 0; display: grid; gap: 0.6rem; font: 500 0.8rem/1.4 var(--font-mono); letter-spacing: 0.04em; }
+.ev-points li::before { content: "→ "; color: var(--app-accent); }
+.ev-footer { font: 500 0.7rem/1.4 var(--font-mono); color: color-mix(in srgb, var(--paper) 55%, transparent); }
+@media (max-width: 959px) { .ev-points, .ev-footer, .ev-sub { display: none; } .ev-headline { font-size: 2.6rem; } }
 
-.evently-keycloak .form-control {
+.ev-main { display: flex; align-items: center; justify-content: center; padding: 2rem 1.25rem 3rem; }
+.ev-card {
+  width: 100%;
+  max-width: 30rem;
+  background: var(--card);
+  border: 2px solid var(--ink);
   border-radius: 0.75rem;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--evently-border);
-  color: var(--evently-text);
+  box-shadow: 6px 6px 0 0 var(--ink);
+  padding: 2rem 1.5rem;
+  position: relative;
 }
+@media (min-width: 560px) { .ev-card { padding: 2.25rem 2.25rem 2rem; } }
+/* ticket notches */
+.ev-card::before, .ev-card::after {
+  content: "";
+  position: absolute;
+  top: 5.25rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+}
+.ev-card::before { left: -0.6rem; clip-path: inset(0 0 0 50%); }
+.ev-card::after { right: -0.6rem; clip-path: inset(0 50% 0 0); }
+
+.ev-card #kc-page-title {
+  font: 800 2.1rem/0.95 var(--font-display);
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+  margin: 0 0 1.75rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 2px dashed var(--line);
+}
+.ev-eyebrow { font: 600 0.65rem/1 var(--font-mono); letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem; }
+.ev-eyebrow::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--flare); }
+
+/* ---------- form controls (beat PatternFly) ---------- */
+.evently-keycloak label, .evently-keycloak .pf-v5-c-form__label-text {
+  font: 600 0.72rem/1.2 var(--font-mono) !important;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink) !important;
+}
+.evently-keycloak input[type="text"],
+.evently-keycloak input[type="email"],
+.evently-keycloak input[type="password"],
+.evently-keycloak input[type="tel"],
+.evently-keycloak input:not([type]),
+.evently-keycloak select,
+.evently-keycloak .pf-v5-c-form-control,
+.evently-keycloak .pf-v5-c-form-control > input {
+  font: 500 1rem/1.4 var(--font-sans) !important;
+  color: var(--ink) !important;
+  background: #fff !important;
+  border: 2px solid var(--line) !important;
+  border-radius: 0.5rem !important;
+  min-height: 2.9rem;
+  padding: 0.6rem 0.8rem !important;
+  box-shadow: none !important;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.evently-keycloak .pf-v5-c-form-control { padding: 0 !important; overflow: hidden; }
+.evently-keycloak .pf-v5-c-form-control > input { border: 0 !important; min-height: 2.7rem; }
+.evently-keycloak .pf-v5-c-form-control::after, .evently-keycloak .pf-v5-c-form-control::before { display: none !important; }
+.evently-keycloak input:focus, .evently-keycloak select:focus, .evently-keycloak .pf-v5-c-form-control:focus-within {
+  border-color: var(--ink) !important;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--flare) 35%, transparent) !important;
+}
+.evently-keycloak .pf-v5-c-form-control.pf-m-error, .evently-keycloak [aria-invalid="true"] { border-color: var(--danger) !important; }
+.evently-keycloak .pf-v5-c-helper-text__item-text, .evently-keycloak .kc-feedback-text, .evently-keycloak #input-error, .evently-keycloak [id^="input-error"] {
+  color: var(--danger) !important;
+  font-size: 0.82rem;
+}
+.evently-keycloak .pf-v5-c-form__group, .evently-keycloak .form-group { margin-bottom: 1.1rem; }
+
+.evently-keycloak .pf-v5-c-button.pf-m-primary,
+.evently-keycloak input[type="submit"],
+.evently-keycloak button[type="submit"],
+.evently-keycloak #kc-login {
+  font: 700 0.95rem/1 var(--font-sans) !important;
+  letter-spacing: 0.01em;
+  background: var(--app-accent) !important;
+  color: var(--ink) !important;
+  border: 2px solid var(--ink) !important;
+  border-radius: 0.5rem !important;
+  min-height: 3rem;
+  box-shadow: 3px 3px 0 0 var(--ink) !important;
+  transition: transform 0.12s, box-shadow 0.12s;
+  cursor: pointer;
+}
+.evently-keycloak a.pf-v5-c-button { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.evently-keycloak .ev-error-actions { margin-top: 1.5rem; }
+.evently-keycloak .pf-v5-c-button.pf-m-primary:hover,
+.evently-keycloak input[type="submit"]:hover,
+.evently-keycloak button[type="submit"]:hover { box-shadow: 5px 5px 0 0 var(--ink) !important; transform: translate(-1px, -1px); }
+.evently-keycloak .pf-v5-c-button.pf-m-primary:active,
+.evently-keycloak input[type="submit"]:active,
+.evently-keycloak button[type="submit"]:active { box-shadow: 0 0 0 0 var(--ink) !important; transform: translate(3px, 3px); }
+.evently-keycloak .pf-v5-c-button.pf-m-secondary, .evently-keycloak .pf-v5-c-button.pf-m-link, .evently-keycloak .pf-v5-c-button.pf-m-control {
+  background: transparent !important;
+  color: var(--ink) !important;
+  border: 2px solid var(--ink) !important;
+  border-radius: 0.5rem !important;
+}
+.evently-keycloak .pf-v5-c-button.pf-m-control { border-width: 0 0 0 2px !important; border-radius: 0 !important; border-color: var(--line) !important; }
+.evently-keycloak .pf-v5-c-button::after { display: none !important; }
+
+.evently-keycloak a { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--flare) 70%, transparent); }
+.evently-keycloak a:hover { color: var(--flare); }
+
+.evently-keycloak .pf-v5-c-check__input, .evently-keycloak input[type="checkbox"] { accent-color: var(--ink); width: 1rem; height: 1rem; }
+.evently-keycloak .pf-v5-c-check__label { font: 500 0.9rem/1.4 var(--font-sans) !important; letter-spacing: 0; text-transform: none; }
+
+/* alerts */
+.evently-keycloak .pf-v5-c-alert, .evently-keycloak .alert-error, .evently-keycloak .alert-warning, .evently-keycloak .alert-success, .evently-keycloak .alert-info {
+  border: 2px solid var(--ink) !important;
+  border-radius: 0.5rem !important;
+  background: #fff !important;
+  box-shadow: none !important;
+  margin-bottom: 1.25rem;
+  padding: 0.8rem 1rem !important;
+  font-size: 0.92rem;
+}
+.evently-keycloak .pf-v5-c-alert.pf-m-danger, .evently-keycloak .alert-error { background: color-mix(in srgb, var(--danger) 8%, #fff) !important; border-color: var(--danger) !important; }
+.evently-keycloak .pf-v5-c-alert.pf-m-warning, .evently-keycloak .alert-warning { background: color-mix(in srgb, #f0a52a 14%, #fff) !important; }
+.evently-keycloak .pf-v5-c-alert.pf-m-success, .evently-keycloak .alert-success { background: color-mix(in srgb, var(--volt) 30%, #fff) !important; }
+.evently-keycloak .pf-v5-c-alert::before { display: none !important; }
+
+/* info / sign-up footer inside the card */
+.evently-keycloak #kc-info { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 2px dashed var(--line); background: transparent !important; text-align: center; font-size: 0.92rem; }
+.evently-keycloak #kc-info-wrapper { padding: 0 !important; background: transparent !important; }
+.evently-keycloak #kc-form-options, .evently-keycloak .kc-form-options { font-size: 0.9rem; }
+
+/* OTP setup: the QR sits on a perforated ticket stub */
+.evently-keycloak #kc-totp-secret-qr-code { border: 2px solid var(--ink); border-radius: 0.5rem; padding: 0.5rem; background: #fff; }
+.evently-keycloak #kc-totp-settings, .evently-keycloak ol, .evently-keycloak ul { line-height: 1.55; }
+.evently-keycloak code, .evently-keycloak #kc-totp-secret-key { font-family: var(--font-mono); background: var(--paper); padding: 0.1rem 0.35rem; border-radius: 0.25rem; }
+
+/* language menu */
+.evently-keycloak #kc-locale { position: absolute; top: 1rem; right: 1.25rem; }
+.evently-keycloak #kc-current-locale-link { font: 600 0.7rem/1 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; background: transparent; border: 0; color: var(--muted); cursor: pointer; }
+
+/* Keycloak's own header is replaced by the poster panel */
+.evently-keycloak #kc-header { display: none !important; }
+.evently-keycloak .ev-card .login-pf-header { display: block !important; background: transparent !important; padding: 0 !important; border: 0 !important; }
+.evently-keycloak .pf-v5-c-login, .evently-keycloak .login-pf-page { background: transparent !important; padding: 0 !important; min-height: 0 !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .evently-keycloak * { transition: none !important; }
+}
+
+/* error / info pages: the message is the content */
+.evently-keycloak #kc-error-message .instruction,
+.evently-keycloak #kc-info-message .instruction { font-size: 1.05rem; line-height: 1.55; margin: 0; }
+.evently-keycloak #kc-error-message, .evently-keycloak #kc-info-message { padding: 0.25rem 0 0.5rem; }

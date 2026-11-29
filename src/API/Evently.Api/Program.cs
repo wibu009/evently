@@ -32,7 +32,12 @@ builder.Services.AddAttendanceModule(builder.Configuration);
 
 builder.Services.AddInfrastructure(DiagnosticsConfig.ServiceName, builder.Configuration);
 
-builder.Services.AddHostedService<SampleDataSeeder>();
+// Sample data is a development convenience only: never registered outside Development
+// (the seeder also checks the environment and SampleData:Enabled itself).
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddHostedService<SampleDataSeeder>();
+}
 
 // Other Setup
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -54,6 +59,13 @@ builder.Services
     .AddUrlGroup(new Uri(builder.Configuration.GetValueOrThrow<string>("KeyCloak:HealthUrl")), HttpMethod.Get, "keycloak");
 
 WebApplication app = builder.Build();
+
+// Production: only the three front ends (Storefront, Studio, Console) may call the API from a browser.
+string[] allowedOrigins = app.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+if (!app.Environment.IsDevelopment() && allowedOrigins.Length > 0)
+{
+    app.UseCors(cors => cors.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod());
+}
 
 if (app.Environment.IsDevelopment())
 {

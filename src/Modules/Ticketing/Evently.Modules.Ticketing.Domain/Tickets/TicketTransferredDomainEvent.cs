@@ -2,9 +2,11 @@ using Evently.Common.Domain;
 
 namespace Evently.Modules.Ticketing.Domain.Tickets;
 
-public sealed class TicketTransferredDomainEvent(Guid ticketId, string code, Guid fromCustomerId, Guid toCustomerId) : DomainEvent
+public sealed class TicketTransferredDomainEvent(Guid ticketId, string previousCode, string code, Guid fromCustomerId, Guid toCustomerId) : DomainEvent
 {
     public Guid TicketId { get; init; } = ticketId;
+
+    public string PreviousCode { get; init; } = previousCode;
 
     public string Code { get; init; } = code;
 

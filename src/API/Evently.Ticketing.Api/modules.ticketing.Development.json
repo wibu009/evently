@@ -1,22 +1,33 @@
-﻿{
-    "Ticketing": {
-        "Outbox": {
-            "IntervalInSeconds": 15,
-            "BatchSize": 20
-        },
-        "Inbox": {
-            "IntervalInSeconds": 15,
-            "BatchSize": 20
-        },
-        "Orders": {
-            "PaymentTimeoutMinutes": 15,
-            "ExpirationIntervalInSeconds": 15,
-            "ExpirationBatchSize": 50
-        },
-        "Stripe": {
-            "Enabled": false,
-            "SecretKey": "",
-            "DefaultPaymentMethod": "pm_card_visa"
-        }
+{
+  "Ticketing": {
+    "Platform": {
+      "LegalName": "Evently Demo Co., Ltd. (development placeholder)",
+      "CountryCode": "VN",
+      "TaxId": "0000000000",
+      "Address": "Development only, not a real address, Ho Chi Minh City, Vietnam",
+      "Email": "billing@evently.local"
+    },
+    "Outbox": {
+      "IntervalInSeconds": 2,
+      "BatchSize": 20
+    },
+    "Inbox": {
+      "IntervalInSeconds": 2,
+      "BatchSize": 20
+    },
+    "Orders": {
+      "PaymentTimeoutMinutes": 15,
+      "ExpirationIntervalInSeconds": 15,
+      "ExpirationBatchSize": 50
+    },
+    "Payments": {
+      "Provider": "Fake",
+      "Stripe": {
+        "SecretKey": "",
+        "PublishableKey": "",
+        "WebhookSecret": "",
+        "AllowTestKeysOutsideDevelopment": false
+      }
     }
+  }
 }

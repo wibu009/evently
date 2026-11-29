@@ -57,7 +57,8 @@ public class IntegrationTestWebAppFactory : WebApplicationFactory<Program>, IAsy
             {
                 ["SampleData:Enabled"] = "false",
                 // No `acr` claims in the test auth flow — disable step-up (unit-tested).
-                ["Authentication:StepUp:Enforced"] = "false"
+                ["Authentication:StepUp:Enforced"] = "false",
+                ["Authentication:EnforceClientApps"] = "false"
             });
         });
         

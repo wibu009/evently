@@ -1,4 +1,4 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.PromoCodes;
@@ -13,6 +13,9 @@ public sealed class Order : Entity
 
     public Guid Id { get; private set; }
     public Guid CustomerId { get; private set; }
+
+    /// <summary>The organizer selling every item of this order (one organizer per order).</summary>
+    public Guid OrganizationId { get; private set; }
     public OrderStatus Status { get; private set; }
     public decimal TotalPrice { get; private set; }
     public decimal DiscountAmount { get; private set; }
@@ -32,14 +35,15 @@ public sealed class Order : Entity
 
     public IReadOnlyCollection<OrderItem> OrderItems => [.. _orderItems];
 
-    public static Order Create(Customer customer, DateTime? paymentDueUtc = null)
+    public static Order Create(Customer customer, Guid organizationId, DateTime createdAtUtc, DateTime? paymentDueUtc = null)
     {
         var order = new Order
         {
             Id = Guid.CreateVersion7(),
             CustomerId = customer.Id,
+            OrganizationId = organizationId,
             Status = OrderStatus.Pending,
-            CreatedAtUtc = DateTime.UtcNow,
+            CreatedAtUtc = createdAtUtc,
             PaymentDueUtc = paymentDueUtc
         };
 

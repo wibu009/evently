@@ -1,4 +1,4 @@
-﻿using System.Net.Http.Json;
+using System.Net.Http.Json;
 
 namespace Evently.Modules.Users.Infrastructure.Identity;
 
@@ -25,6 +25,29 @@ internal sealed class KeyCloakClient(HttpClient httpClient)
         List<UserSummaryRepresentation>? users = await response.Content.ReadFromJsonAsync<List<UserSummaryRepresentation>>(cancellationToken);
 
         return users ?? [];
+    }
+
+    // Uses only what the service account's manage-users role allows (no realm read access):
+    // GET users/{id}/role-mappings/realm/available, then POST users/{id}/role-mappings/realm.
+    internal async Task AssignRealmRoleAsync(string identityId, string roleName, CancellationToken cancellationToken = default)
+    {
+        string mappings = $"users/{Uri.EscapeDataString(identityId)}/role-mappings/realm";
+
+        List<RoleRepresentation> assigned =
+            await httpClient.GetFromJsonAsync<List<RoleRepresentation>>(mappings, cancellationToken) ?? [];
+        if (assigned.Exists(r => r.Name == roleName))
+        {
+            return;
+        }
+
+        List<RoleRepresentation> available =
+            await httpClient.GetFromJsonAsync<List<RoleRepresentation>>($"{mappings}/available", cancellationToken) ?? [];
+        RoleRepresentation role = available.Find(r => r.Name == roleName)
+            ?? throw new InvalidOperationException($"The realm role '{roleName}' does not exist or cannot be assigned.");
+
+        HttpResponseMessage response = await httpClient.PostAsJsonAsync(mappings, new[] { role }, cancellationToken);
+
+        response.EnsureSuccessStatusCode();
     }
 
     private static string ExtractIdentityIdFromLocationHeader(HttpResponseMessage httpResponseMessage)

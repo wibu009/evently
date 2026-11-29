@@ -34,6 +34,14 @@ internal sealed class CheckInTicketByCodeCommandHandler(
             return new CheckInTicketByCodeResponse("NotFound", null, null);
         }
 
+        // A ticket for another show must not open this door (and must not be marked used).
+        if (ticket.EventId != request.EventId)
+        {
+            logger.LogWarning("Check in refused: ticket {TicketId} is for event {TicketEvent}, not {DoorEvent}", ticket.Id, ticket.EventId, request.EventId);
+
+            return new CheckInTicketByCodeResponse("WrongEvent", null, ticket.EventId);
+        }
+
         Attendee? attendee = await attendeeRepository.GetAsync(ticket.AttendeeId, cancellationToken);
         if (attendee is null)
         {

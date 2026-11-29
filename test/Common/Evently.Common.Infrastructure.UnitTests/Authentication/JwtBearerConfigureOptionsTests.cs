@@ -81,7 +81,22 @@ public sealed class JwtBearerConfigureOptionsTests
 
         // Assert
         (await act.Should().ThrowAsync<AuthenticationFailureException>())
-            .WithMessage($"*not issued for the client '{ClientId}'*");
+            .WithMessage("*not issued for an Evently client*");
+    }
+
+    [Theory]
+    [InlineData("evently-studio")]
+    [InlineData("evently-console")]
+    public async Task Configure_AcceptsTokensOfTheStudioAndConsoleClients(string azp)
+    {
+        // Arrange — each endpoint then accepts only its own app (AppPolicies.*).
+        ClaimsPrincipal principal = Principal([new Claim("azp", azp)]);
+        Func<Task> act = async () => await ConfigureAndValidate(
+            new Dictionary<string, string?> { ["Authentication:AuthorizedParty"] = ClientId },
+            principal);
+
+        // Assert
+        await act.Should().NotThrowAsync();
     }
 
     [Fact]

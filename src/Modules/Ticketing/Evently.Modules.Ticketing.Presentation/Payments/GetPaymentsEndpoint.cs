@@ -1,9 +1,10 @@
 using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
-using Evently.Modules.Ticketing.Application.Payments;
 using Evently.Modules.Ticketing.Application.Payments.GetPayments;
+using Evently.Modules.Ticketing.Application.Payments;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -22,6 +23,7 @@ internal sealed class GetPaymentsEndpoint : IEndpoint
                 return result.Match(Results.Ok, ApiResults.Problem);
             })
             .RequireAuthorization(Permissions.GetPayments)
+            .RequireAuthorization(AppPolicies.Customer)
             .WithTags(Tags.Payments)
             .WithName("Get Payments")
             .Produces<GetPaymentsResponse>(StatusCodes.Status200OK)

@@ -1,4 +1,6 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authorization;
+using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
 using Evently.Modules.Events.Application.Events.CancelEvent;
@@ -13,12 +15,12 @@ internal sealed class CancelEventEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapDelete("events/{id:guid}/cancel", async (Guid id, ISender sender) =>
+        app.MapDelete("events/{id:guid}/cancel", async (Guid id, ICurrentActor actor, ISender sender) =>
             {
-                Result result = await sender.Send(new CancelEventCommand(id));
+                Result result = await sender.Send(new CancelEventCommand(actor.Id, id));
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
-            .RequireAuthorization(Permissions.ModifyEvents)
+            .RequireAuthorization(AppPolicies.Organizer)
             .WithTags(Tags.Events)
             .WithName("Cancel Event")
             .Produces(StatusCodes.Status204NoContent)

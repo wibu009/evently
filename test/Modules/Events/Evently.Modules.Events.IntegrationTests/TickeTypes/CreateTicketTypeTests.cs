@@ -1,7 +1,8 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 using Evently.Modules.Events.Application.TicketTypes.CreateTicketType;
 using Evently.Modules.Events.Domain.Events;
 using Evently.Modules.Events.IntegrationTests.Abstractions;
+using Evently.Modules.Events.Domain.Organizations;
 using FluentAssertions;
 
 namespace Evently.Modules.Events.IntegrationTests.TickeTypes;
@@ -13,7 +14,8 @@ public class CreateTicketTypeTests(IntegrationTestWebAppFactory factory) : BaseI
     {
         // Arrange
         var command = new CreateTicketTypeCommand(
-            Guid.CreateVersion7(),
+                CommandHelpers.ActorId,
+                Guid.CreateVersion7(),
             Faker.Commerce.ProductName(),
             Faker.Random.Decimal(),
             "USD",
@@ -23,7 +25,7 @@ public class CreateTicketTypeTests(IntegrationTestWebAppFactory factory) : BaseI
         Result<Guid> result = await Sender.Send(command);
 
         // Assert
-        result.Error.Should().Be(EventErrors.NotFound(command.EventId));
+        result.Error.Should().Be(OrganizationErrors.AccessDenied);
     }
 
     [Fact]
@@ -34,7 +36,8 @@ public class CreateTicketTypeTests(IntegrationTestWebAppFactory factory) : BaseI
         Guid eventId = await Sender.CreateEventAsync(categoryId);
 
         var command = new CreateTicketTypeCommand(
-            eventId,
+                CommandHelpers.ActorId,
+                eventId,
             Faker.Commerce.ProductName(),
             Faker.Random.Decimal(),
             "USD",

@@ -6,5 +6,8 @@ public sealed record EventImageResponse(
     Guid ImageId,
     string ImageUrl,
     bool IsCover,
-    int DisplayOrder);
+    int DisplayOrder,
+    string Kind,
+    string? ExternalId,
+    string? Caption);
 

@@ -15,29 +15,39 @@ public sealed class EventImage : Entity
 
     public Guid Id { get; private init; }
     public Guid EventId { get; private init; }
+    /// <summary>Image or video URL (canonical watch URL for YouTube / Vimeo).</summary>
     public string ImageUrl { get; private set; }
+
+    public EventMediaKind Kind { get; private set; }
+
+    /// <summary>YouTube / Vimeo video id; the page builds the embed URL from it.</summary>
+    public string? ExternalId { get; private set; }
+
+    public string? Caption { get; private set; }
     public bool IsCover { get; private set; }
     public int DisplayOrder { get; private set; }
     public DateTime CreatedAtUtc { get; private init; }
 
-    internal static Result<EventImage> Create(Event @event, string imageUrl, bool isCover, int displayOrder)
+    internal static Result<EventImage> Create(Event @event, MediaSource source, string? caption, bool isCover, int displayOrder, DateTime utcNow)
     {
-        if (string.IsNullOrWhiteSpace(imageUrl) || imageUrl.Length > 500)
+        string? normalizedCaption = string.IsNullOrWhiteSpace(caption) ? null : caption.Trim();
+        if (normalizedCaption is { Length: > EventMedia.MaxCaptionLength })
         {
-            return Result.Failure<EventImage>(EventErrors.InvalidImageUrl);
+            return Result.Failure<EventImage>(EventErrors.CaptionTooLong(EventMedia.MaxCaptionLength));
         }
 
-        var image = new EventImage
+        return new EventImage
         {
             Id = Guid.CreateVersion7(),
             EventId = @event.Id,
-            ImageUrl = imageUrl.Trim(),
+            ImageUrl = source.Url,
+            Kind = source.Kind,
+            ExternalId = source.ExternalId,
+            Caption = normalizedCaption,
             IsCover = isCover,
             DisplayOrder = displayOrder,
-            CreatedAtUtc = DateTime.UtcNow
+            CreatedAtUtc = utcNow
         };
-
-        return image;
     }
 
     internal void PromoteToCover()

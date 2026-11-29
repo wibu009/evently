@@ -1,4 +1,4 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 using Evently.Modules.Attendance.Domain.Attendees;
 using Evently.Modules.Attendance.Domain.Events;
 
@@ -40,7 +40,7 @@ public sealed class Ticket : Entity
     /// Hands the ticket over to another attendee after a ticket transfer.
     /// Tickets that were already used cannot change owners.
     /// </summary>
-    public Result TransferTo(Guid attendeeId)
+    public Result TransferTo(Guid attendeeId, string code)
     {
         if (UsedAtUtc.HasValue)
         {
@@ -48,6 +48,9 @@ public sealed class Ticket : Entity
         }
 
         AttendeeId = attendeeId;
+
+        // The code rotates on transfer; the old one must no longer admit anyone.
+        Code = code;
 
         return Result.Success();
     }

@@ -1,4 +1,4 @@
-﻿using Evently.Common.Application.Messaging;
+using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Attendance.Application.Abstractions.Data;
 using Evently.Modules.Attendance.Domain.Events;
@@ -14,6 +14,7 @@ internal sealed class CreateEventCommandHandler(
     {
         var @event = Event.Create(
             request.EventId,
+            request.OrganizationId,
             request.Title,
             request.Description,
             request.Location,

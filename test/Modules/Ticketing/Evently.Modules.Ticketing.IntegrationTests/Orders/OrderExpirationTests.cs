@@ -1,9 +1,8 @@
 using Evently.Common.Domain;
-using Evently.Modules.Ticketing.Application.Carts;
 using Evently.Modules.Ticketing.Application.Carts.AddItemToCart;
 using Evently.Modules.Ticketing.Application.Orders.CreateOrder;
-using Evently.Modules.Ticketing.Application.Orders.ExpireOrder;
-using Evently.Modules.Ticketing.Application.Orders.ProcessPayment;
+using Evently.Modules.Ticketing.Application.Orders.ReleaseOrder;
+using Evently.Modules.Ticketing.Application.Payments.StartPayment;
 using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Payments;
 using Evently.Modules.Ticketing.IntegrationTests.Abstractions;
@@ -14,10 +13,8 @@ namespace Evently.Modules.Ticketing.IntegrationTests.Orders;
 
 public class OrderExpirationTests(IntegrationTestWebAppFactory factory) : BaseIntegrationTest(factory)
 {
-    [Fact]
-    public async Task Should_ExpirePendingOrder_AndFailItsPayment_WhenDeadlinePassed()
+    private async Task<(Guid CustomerId, Guid OrderId)> PlaceOrderAsync()
     {
-        //Arrange
         await CleanDatabaseAsync();
 
         Guid customerId = await Sender.CreateCustomerAsync(Guid.CreateVersion7());
@@ -25,104 +22,87 @@ public class OrderExpirationTests(IntegrationTestWebAppFactory factory) : BaseIn
         var ticketTypeId = Guid.CreateVersion7();
 
         await Sender.CreateEventWithTicketTypeAsync(eventId, ticketTypeId, 5m);
-
         await Sender.Send(new AddItemToCartCommand(customerId, ticketTypeId, 2m));
 
         Result<Guid> orderResult = await Sender.Send(new CreateOrderCommand(customerId));
         orderResult.IsSuccess.Should().BeTrue();
 
-        Guid paymentId = await DbContext.Set<Payment>()
-            .Where(p => p.OrderId == orderResult.Value)
-            .Select(p => p.Id)
-            .SingleAsync(CancellationToken.None);
-
-        var command = new ExpireOrderCommand(orderResult.Value);
-
-        //Act
-        Result result = await Sender.Send(command);
-
-        //Assert
-        result.IsSuccess.Should().BeTrue();
-
-        Order? order = await DbContext.Set<Order>().SingleOrDefaultAsync(o => o.Id == orderResult.Value, CancellationToken.None);
-        order!.Status.Should().Be(OrderStatus.Expired);
-
-        Payment? payment = await DbContext.Set<Payment>().SingleOrDefaultAsync(p => p.Id == paymentId, CancellationToken.None);
-        payment!.Status.Should().Be(PaymentStatus.Failed);
-        payment.FailureReason.Should().NotBeNull();
+        return (customerId, orderResult.Value);
     }
 
     [Fact]
-    public async Task Should_BeIdempotent_WhenOrderIsExpiredTwice()
+    public async Task Release_ShouldExpireOrder_AndCancelItsPayment()
     {
-        //Arrange
-        await CleanDatabaseAsync();
+        (Guid customerId, Guid orderId) = await PlaceOrderAsync();
+        await Sender.Send(new StartPaymentCommand(orderId, customerId));
 
-        Guid customerId = await Sender.CreateCustomerAsync(Guid.CreateVersion7());
-        var eventId = Guid.CreateVersion7();
-        var ticketTypeId = Guid.CreateVersion7();
+        Result<ReleaseOutcome> result = await Sender.Send(new ReleaseOrderCommand(orderId, ReleaseKind.Expire, null));
 
-        await Sender.CreateEventWithTicketTypeAsync(eventId, ticketTypeId, 5m);
+        result.Value.Should().Be(ReleaseOutcome.Released);
 
-        await Sender.Send(new AddItemToCartCommand(customerId, ticketTypeId, 1m));
+        Order order = await DbContext.Set<Order>().AsNoTracking().SingleAsync(o => o.Id == orderId, CancellationToken.None);
+        order.Status.Should().Be(OrderStatus.Expired);
 
-        Result<Guid> orderResult = await Sender.Send(new CreateOrderCommand(customerId));
-
-        await Sender.Send(new ExpireOrderCommand(orderResult.Value));
-
-        //Act
-        Result result = await Sender.Send(new ExpireOrderCommand(orderResult.Value));
-
-        //Assert
-        result.IsSuccess.Should().BeTrue();
-
-        Order? order = await DbContext.Set<Order>().SingleOrDefaultAsync(o => o.Id == orderResult.Value, CancellationToken.None);
-        order!.Status.Should().Be(OrderStatus.Expired);
+        Payment payment = await DbContext.Set<Payment>().AsNoTracking().SingleAsync(p => p.OrderId == orderId, CancellationToken.None);
+        payment.Status.Should().Be(PaymentStatus.Canceled);
     }
 
     [Fact]
-    public async Task Should_ReturnFailure_WhenOrderDoesNotExist()
+    public async Task Release_ShouldCloseTheGatewaySession_SoTheCustomerCanNoLongerPay()
     {
-        //Arrange
-        var command = new ExpireOrderCommand(Guid.CreateVersion7());
+        (Guid customerId, Guid orderId) = await PlaceOrderAsync();
+        Result<PaymentSessionResponse> session = await Sender.Send(new StartPaymentCommand(orderId, customerId));
 
-        //Act
-        Result result = await Sender.Send(command);
+        await Sender.Send(new ReleaseOrderCommand(orderId, ReleaseKind.Expire, null));
 
-        //Assert
-        result.Error.Should().Be(OrderErrors.NotFound(command.OrderId));
+        (await PaymentSimulator.CompleteAsync(session.Value.ClientSecret, approve: true)).Should().BeFalse();
     }
 
     [Fact]
-    public async Task Should_IgnorePaidOrder_WhenExpirationRuns()
+    public async Task Release_ShouldRecordThePayment_InsteadOfExpiring_WhenTheCustomerAlreadyPaid()
     {
-        //Arrange
-        await CleanDatabaseAsync();
+        (Guid customerId, Guid orderId) = await PlaceOrderAsync();
+        Result<PaymentSessionResponse> session = await Sender.Send(new StartPaymentCommand(orderId, customerId));
 
-        Guid customerId = await Sender.CreateCustomerAsync(Guid.CreateVersion7());
-        var eventId = Guid.CreateVersion7();
-        var ticketTypeId = Guid.CreateVersion7();
+        // Paid at the gateway, but the confirmation never reached Evently (closed tab, no webhook).
+        await PaymentSimulator.CompleteAsync(session.Value.ClientSecret, approve: true);
 
-        await Sender.CreateEventWithTicketTypeAsync(eventId, ticketTypeId, 5m);
+        Result<ReleaseOutcome> result = await Sender.Send(new ReleaseOrderCommand(orderId, ReleaseKind.Expire, null));
 
-        await Sender.Send(new AddItemToCartCommand(customerId, ticketTypeId, 1m));
+        result.Value.Should().Be(ReleaseOutcome.PaidInstead);
+        Order order = await DbContext.Set<Order>().AsNoTracking().SingleAsync(o => o.Id == orderId, CancellationToken.None);
+        order.Status.Should().Be(OrderStatus.Paid);
+    }
 
-        Result<Guid> orderResult = await Sender.Send(new CreateOrderCommand(customerId));
+    [Fact]
+    public async Task Release_ShouldBeIdempotent()
+    {
+        (_, Guid orderId) = await PlaceOrderAsync();
+        await Sender.Send(new ReleaseOrderCommand(orderId, ReleaseKind.Expire, null));
 
-        Guid paymentId = await DbContext.Set<Payment>()
-            .Where(p => p.OrderId == orderResult.Value)
-            .Select(p => p.Id)
-            .SingleAsync(CancellationToken.None);
+        Result<ReleaseOutcome> result = await Sender.Send(new ReleaseOrderCommand(orderId, ReleaseKind.Expire, null));
 
-        await Sender.Send(new ProcessPaymentCommand(paymentId));
+        result.Value.Should().Be(ReleaseOutcome.AlreadyReleased);
+    }
 
-        //Act
-        Result result = await Sender.Send(new ExpireOrderCommand(orderResult.Value));
+    [Fact]
+    public async Task Release_ShouldNotApply_ToPaidOrders()
+    {
+        (Guid customerId, Guid orderId) = await PlaceOrderAsync();
+        await Sender.PayOrderAsync(PaymentSimulator, orderId, customerId);
 
-        //Assert
-        result.IsSuccess.Should().BeTrue();
+        Result<ReleaseOutcome> result = await Sender.Send(new ReleaseOrderCommand(orderId, ReleaseKind.Expire, null));
 
-        Order? order = await DbContext.Set<Order>().SingleOrDefaultAsync(o => o.Id == orderResult.Value, CancellationToken.None);
-        order!.Status.Should().Be(OrderStatus.Paid);
+        result.Value.Should().Be(ReleaseOutcome.NotApplicable);
+    }
+
+    [Fact]
+    public async Task Release_ShouldReturnFailure_WhenOrderDoesNotExist()
+    {
+        var orderId = Guid.CreateVersion7();
+
+        Result<ReleaseOutcome> result = await Sender.Send(new ReleaseOrderCommand(orderId, ReleaseKind.Expire, null));
+
+        result.Error.Should().Be(OrderErrors.NotFound(orderId));
     }
 }

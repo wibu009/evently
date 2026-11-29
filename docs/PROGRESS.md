@@ -1,0 +1,350 @@
+# Evently — progress log (handoff)
+
+> Living log so any agent can pick up the work. Update after every meaningful step.
+> Product direction: `docs/marketplace-plan.md` (Vietnamese). Nothing is committed yet — the whole
+> working tree is uncommitted on branch `develop` (some of `src/Web/src` is `git add`-staged from file moves).
+
+## How to build / test
+
+```powershell
+dotnet build Evently.sln -v q            # analyzers are strict: warnings = errors (Sonar + AnalysisMode All)
+dotnet test test/Modules/Ticketing/Evently.Modules.Ticketing.Saga.UnitTests      # fast, in-memory
+dotnet test test/Modules/Ticketing/Evently.Modules.Ticketing.Domain.UnitTests
+dotnet test test/Modules/Ticketing/Evently.Modules.Ticketing.IntegrationTests   # Testcontainers (Docker), ~1 min
+cd src/Web; npx tsc -p tsconfig.app.json --noEmit; npx vite build
+docker compose up -d --build            # full stack; Keycloak realm imports only on a fresh .containers/identity
+```
+
+Gotchas:
+- Migration files must use file-scoped namespace + `#pragma warning disable CA1861` (copy the header of an existing one).
+- EF generated an `xmin` column for the saga row-version — it was removed by hand from the migration (Postgres has it built in).
+- Bash heredocs with quotes sometimes break in this environment; write scripts to files instead.
+
+## Done (verified: solution builds, tests listed below pass)
+
+### Earlier sessions (this agent)
+- Frontend rebuilt: design system ("gig poster": ink/paper/volt/flare, Bricolage + Geist + JetBrains Mono),
+  feature-first structure `src/Web/src/{app,shared,features/*,backstage}`; storefront pages rewritten.
+- Auth/session fixes (guest cache wipes, missing Toaster, wrong `cn` import, /login 404, permission flash).
+- Ticketing: customer-driven **Stripe PaymentIntents** (Payment Element) + fake gateway for Development,
+  verified webhooks, reconcile-from-gateway, startup config validation, `.env.example`.
+- **OrderFulfillmentSaga** (MassTransit state machine, Postgres `ticketing.order_fulfillments`).
+  Tests: Saga.UnitTests 10/10, Ticketing.IntegrationTests 59/59, Ticketing.Domain.UnitTests 62/62.
+- Security: IDOR fixes (orders/tickets/payments/transfer/profile), ticket code rotates on transfer,
+  check-in bound to event (`WrongEvent`), drafts hidden from public `GET /events/{id}`,
+  Backstage policy (`azp=evently-backstage` + acr≥2) on organizer endpoints.
+- Outbox/inbox retry with backoff + dead-letter in all modules (+ migrations).
+- Fixed integration events that could not deserialize (`occuredOnUtc` typo).
+- Keycloak realm: `administrator` role, `evently-backstage` client + browser flow (deny non-operators, OTP).
+- Users: `GrantRoleCommand` (Evently role + Keycloak realm role); seeder grants admin.
+- Events: page design model (`EventPageDesign`: layout/typeface/texture/palette with WCAG contrast,
+  tagline, hero), media gallery (`EventMedia.Parse`: image/mp4/YouTube/Vimeo, safe ids).
+
+### Current session — marketplace pivot (see plan)
+- `docs/marketplace-plan.md` written.
+- Events domain: `Organization` aggregate (`Domain/Organizations/*`: roles Owner/Manager/Finance/DoorStaff,
+  capability matrix, invitations by email, last-owner guard, domain events).
+- `Event`: `OrganizationId`, `PublishedAtUtc` (`Publish(utcNow)`), venue (`VenueName`, `Latitude`,
+  `Longitude`, `VenueMapUrl`, `UpdateVenue`).
+- `TicketType`: `Description`, `Zone`, `CompareAtPrice`, `MaxPerOrder`, `Perks` (`TicketPerk`: Perk/Gift,
+  title, detail, image) via `UpdateDetails`.
+- `ICurrentActor.VerifiedEmail` (email claim only when `email_verified`).
+- Events.Application: `Abstractions/Organizations/OrganizationScope.cs` (IOrganizationRequest +
+  IOrganizationScoped/IEventScoped/ITicketTypeScoped, IOrganizationAccessReader) and
+  `OrganizationAccessBehavior` (tenant isolation, 404 on foreign targets).
+- All event / ticket-type commands now carry `ActorId` (+ `OrganizationId` for CreateEvent) and declare
+  `RequiredCapability` — **callers not updated yet** (see In progress).
+- Events.Application compiles. New use cases in `Application/Organizations/*` (Create, Update, Invite,
+  ChangeMemberRole, RemoveMember, AcceptInvitations, GetMyOrganizations, GetOrganization,
+  GetOrganizationEvents), `Events/UpdateEventVenue`, `TicketTypes/UpdateTicketTypeDetails`.
+
+## Done this session (verified)
+- Events module multi-tenant core: domain + Application use cases + Infrastructure
+  (`Infrastructure/Organizations/*`: repository, EF configs, Dapper `OrganizationAccessReader`),
+  `OrganizationAccessBehavior` registered as open-generic pipeline behavior in `EventsModule`.
+- Studio endpoints (`Presentation/Organizations/*`): `POST /organizations`, `GET /organizations/mine`
+  (also accepts pending invites for the verified email), `GET|PUT /organizations/{id}`,
+  `POST /organizations/{id}/members`, `PUT|DELETE /organizations/{id}/members/{memberId}`,
+  `GET /organizations/{id}/events`, `PUT /events/{id}/venue`, `PUT /ticket-types/{id}/details`,
+  `GET /events/{id}/manage` (now org-scoped via `GetManagedEventQuery`).
+- Event endpoints no longer use the global `events:update` permission — org role decides.
+  `GET /events` (all orgs, drafts) restricted to platform staff (was anonymous!).
+- Seeder: users admin@ (platform staff), organizer@ (owns org "Evently Demo Promotions", slug
+  `evently-demo`, owns all sample events), member@ (fan). Password `Evently123!`.
+- Migration `Organizations_Venue_Tiers_And_Page_Design` (Events). All 4 modules: no pending model changes.
+- Tests: Events.Domain.UnitTests 13/13, Events.IntegrationTests 49/49 (incl. new
+  `Organizations/OrganizationIsolationTests`: foreign org denied, door staff can't edit, only owners invite).
+- Solution builds clean.
+
+## Known gaps / TODO right now
+- Keycloak `evently-backstage` flow still DENIES users without realm role `administrator` → the organizer
+  can't log in to Studio yet. Must be replaced by the Studio client (see Next).
+- `BackstagePolicies.Operator` is still the gate name for Studio endpoints (rename to Studio policies).
+- Frontend calls that changed shape (FE not updated yet):
+  `POST|GET /organizations/{orgId}/promo-codes` (was `/promo-codes`), `PUT promo-codes/{id}/deactivate` (org-scoped),
+  `PUT attendees/check-in-by-code` body `{ ticketCode, eventId }` (eventId now REQUIRED),
+  `PUT attendees/check-in` body `{ eventId, ticketId }` (manual guest-list check-in by door staff),
+  `GET event-statistics/{eventId}` (org members only), `PUT payments/{id}/refund` (org Finance/Owner + step-up).
+  `GET events/{id}` now also returns organizationId/organizerName/organizerSlug, venue fields and per-tier
+  description/zone/compareAtPrice/maxPerOrder/perks[].
+- Organization suspension is not replicated to Ticketing/Attendance yet (only memberships are).
+
+## Done: multi-tenancy across modules (verified, all tests green)
+- Shared kernel `Common.Domain/Organizations`: `OrganizationRole`, `OrganizationCapability`, role matrix
+  (`OrganizationRoles.Allows`), `OrganizationAccess` (`Denied` = 404 "Organizations.NotFound", `Grants`, `Failure<T>`).
+- Events publishes `OrganizationMembershipChangedIntegrationEvent` (Events.IntegrationEvents/Organizations) on
+  create/accept/role change/remove, and `EventPublishedIntegrationEvent.OrganizationId`.
+- Ticketing + Attendance keep a replica table `<schema>.organization_members` (PK user_id+organization_id,
+  `is_member` tombstones, last-writer-wins on `changed_at_utc` so late/duplicate messages can't resurrect access).
+  Each module has its own `OrganizationAccessBehavior` + Dapper `OrganizationAccessReader` (module-local
+  interfaces on purpose: Events and Attendance share one MediatR container in Evently.Api).
+- Ticketing: `events.organization_id`, `orders.organization_id`, `promo_codes.organization_id` (unique per org+code).
+  **One organizer per cart/order** (`Carts.DifferentOrganizer`, `Orders.MixedOrganizers`) — needed for per-org
+  revenue ledger, refunds and later Stripe Connect destination charges. Promo codes only apply to their org's orders.
+  Organizer ops scoped: create/list promo codes (ManagePromotions), deactivate (by promo → org), refund (ManageFinance, by payment → order → org).
+- Attendance: `events.organization_id`; check-in by code/manual + event statistics scoped by event → org
+  (DoorStaff/Manager/Owner can scan; Finance cannot).
+- Migrations: Ticketing + Attendance `Organizations_Tenant_Scope`.
+- Fixed pre-existing bug: `GET promo-codes` crashed (int discount_type mapped to string DTO).
+- Tests: Ticketing IT 66/66 (new `Organizations/OrganizationIsolationTests`), Attendance IT 22/22 (new
+  `Organizations/DoorIsolationTests`), Events IT 49/49, Users IT 18/18, distributed IT 3/3, all unit + architecture tests.
+- Gotcha: the Bash tool mangles backslashes inside heredocs — write Python helper scripts to a file instead.
+  Migration helper: convert to file-scoped namespace + CA1861 pragma, replace `new Guid("000…")` with `Guid.Empty` (S4581).
+
+## Done: app split (server side) — Storefront / Studio / Console
+- `Common.Application/Authorization/AppPolicies.cs`: `AppPolicies.Customer` (azp `evently-public-client`, not staff),
+  `AppPolicies.Organizer` (azp `evently-studio`, acr>=2, not staff), `AppPolicies.PlatformAdmin` (azp `evently-console`,
+  acr>=2, staff). Staff = permission `platform:administer` (Administrator role only). Handler:
+  `Common.Infrastructure/Authorization/ClientAppRequirement.cs`. Relax only the azp check in test hosts with
+  `Authentication:EnforceClientApps=false` (was `Authentication:Backstage:Enforced`); the staff rule always applies.
+- All customer endpoints (carts, orders, payments, tickets, transfer, waiting lists) = Customer; all organizer endpoints =
+  Organizer; categories CRUD, `GET /events` (all), `users/{id}/profile` = PlatformAdmin. `BackstagePolicies` deleted.
+- Users: Administrator role trimmed to platform permissions (no shopping); dead global organizer permissions removed
+  (migration `Platform_Staff_And_Org_Scoped_Permissions`).
+- Keycloak: generator `tools/keycloak/configure_apps.py` rewrites `.files/evently-realm-export.json` (idempotent):
+  clients `evently-public-client` (5173/3000), `evently-studio` (5174/3001, LoA2 always), `evently-console`
+  (5175/3002, LoA2, short sessions); flows "<App> browser" = identify(cookie|forms[LoA1 password, LoA2 OTP]) REQUIRED
+  + staff gate CONDITIONAL (deny staff on storefront/studio, deny non-staff on console). The gate runs after the
+  cookie too, so an SSO session can't slip into the wrong app. Realm role `administrator` = Evently staff.
+  **Reset the Keycloak volume** (`.containers/identity` for compose, `evently-keycloak-data` for Aspire) to re-import.
+
+## Done: multi-tenancy follow-ups
+- `OrganizationStatus` + `UnverifiedOrganizationLimits` (3 live events, 500 tickets/event) in Common.Domain.
+- Console (Events): `GET console/organizations?status=&search=`, `PUT console/organizations/{id}/verify|suspend|reinstate`
+  (suspend needs a reason). `OrganizationStatusChangedIntegrationEvent` → Ticketing replica `ticketing.organizations`
+  → add-to-cart and checkout refused while suspended (`Carts.OrganizerSuspended`); sold tickets stay valid at the door.
+- Limits enforced on publish and on adding tiers (`OrganizationSalesLimits`).
+- Audit log: `Common.Application/Auditing` + `Common.Infrastructure/Auditing` (keyed `IAuditLog`, table `<schema>.audit_log`).
+  Every organizer COMMAND is recorded by the access behaviors (Succeeded/Failed/Denied; denied attempts are filed under
+  the target's owner org so probing is visible). Staff status changes recorded too. Read: Events
+  `GET organizations/{id}/audit-log`, Ticketing `GET organizations/{id}/sales-audit-log` (owners).
+- RLS decision: NOT enabled. Pooled connections + legitimate cross-tenant reads (storefront, jobs) would make it opt-in
+  per request (set GUC on the same connection) = weak and fragile. Defense is: one enforcement point per module,
+  isolation tests per resource type, audit of every organizer command. Revisit if a tenant ever needs a hard DB boundary.
+- Tests: Events IT 55, Ticketing IT 69, Attendance 22, Users 18, Common unit 30.
+
+## Done: platform fee + revenue ledger (Ticketing)
+- Domain `Ticketing.Domain/Revenue`: `PlatformFeePolicy` (default free until 10 000/yr per org per currency, then
+  2% + 0.25 per paid ticket, cap 5%; organizer pays), `PlatformFeeCalculator` (crossing order pays only on its share
+  above the threshold; discount spread over items; refunds return gross AND fee pro rata), `RevenueEntry`
+  (table `ticketing.revenue_ledger`, one line per order item per sale/refund, unique (source_id, order_item_id)).
+- Booking: `OrderPaidDomainEvent` → `RecordSaleCommand`; `PaymentRefunded/PartiallyRefunded` → `RecordRefundCommand`.
+  Per-org `pg_advisory_xact_lock` so concurrent sales can't both slip under the free threshold. Config `Ticketing:PlatformFees`
+  (validated on start).
+- API: `GET organizations/{id}/revenue?year=` (per currency, per event, per day, free allowance left, fee plan),
+  `GET organizations/{id}/orders?eventId=&cursor=&limit=` (keyset cursor, buyer, payment id, refundable, fee) — ViewSales;
+  `GET console/revenue?year=` (platform earnings per org, staff). Shared `Common.Application/Pagination/KeysetCursor`.
+- Money still lands on the platform Stripe account; organizer payouts are manual until Stripe Connect (phase 2).
+- Tests: fee calculator unit tests (8), `Revenue/RevenueLedgerTests` (5). Ticketing IT 74/74, Ticketing unit 70/70.
+
+## Done: secure ticket transfer + identity hygiene
+- Old one-step `PUT tickets/{id}/transfer {toCustomerId}` REMOVED (anyone with a customer id could receive).
+- `TicketTransfer` aggregate (table `ticketing.ticket_transfers`, partial unique index = one open offer per ticket):
+  `POST tickets/{id}/transfers {recipientEmail, message}` (holder, verified email, step-up acr 2) → both get an email;
+  ticket stays the holder's → `PUT ticket-transfers/{id}/accept` by the recipient signed in with THAT verified email
+  → ownership moves + QR code rotates (Attendance follows via TicketTransferred) → both emailed.
+  `.../decline` (recipient), `.../cancel` (holder), `GET ticket-transfers` (incoming + outgoing).
+  Offers expire after 48h or at the lock (2h before start), whichever first; Quartz `ProcessTransferExpirationsJob`.
+  Config `Ticketing:Transfers`.
+- Fixed: accounts created on the Keycloak sign-up page were never provisioned (every API call failed).
+  `IPermissionService.GetUserPermissionsAsync(IdentityClaims)` now provisions on first call (`ProvisionUserCommand`,
+  idempotent; Ticketing forwards claims through `GetUserPermissionsRequest`).
+- Fixed: `POST users/register` marked any email as verified. Now unverified + Keycloak `VERIFY_EMAIL`; only the dev
+  seeder passes `EmailVerified: true`. Realm `verifyEmail=true`, SMTP → Mailpit.
+- Email: `Common.Application/Email/IEmailSender` (SMTP when `Email:Smtp:Host` set, else logged).
+  Mailpit in compose (`mailpit:1025`, UI http://localhost:8025) and Aspire.
+- Tests: `Tickets/TicketTransferTests` (7). Ticketing IT 78/78.
+
+## Done: discovery (Events) — no offset pagination anywhere on the storefront
+- Ticketing publishes `EventTicketsSoldIntegrationEvent` (paid +qty, full refund −qty; deterministic message id) →
+  Events `events.event_sales_days` (atomic upsert counter).
+- `GET discover?tzOffset=` (anonymous, cached 60s): rails hot (sales last 7d), selling-fast (≥70% sold), weekend (viewer's
+  Fri 18:00–Mon), deals (tier compare-at > price), new (published_at), soon. One SQL round trip (`EventCardSql`).
+- `GET events/browse?search=&categoryId=&organizer=&from=&to=&deals=&sort=soonest|newest&cursor=&limit=` keyset cursor.
+  `events/search` (OFFSET) REMOVED. Suspended organizers are hidden from discovery.
+- `GET organizers/{slug}` public organizer profile.
+- Users IT helper `KeycloakTestRealm.MarkEmailVerifiedAsync` (public sign-ups start unverified now). `ProvisionUserTests`.
+- All backend suites green: Events IT 62, Ticketing IT 78, Attendance IT 22, Users IT 20, distributed 3, unit + arch.
+
+## Done: frontend — three apps (src/Web)
+- `vite.config.ts` builds by mode: storefront (default, :5173), `--mode studio` (:5174, root `src/studio`),
+  `--mode console` (:5175, root `src/console`); `.env.studio` / `.env.console` set client id + `VITE_OIDC_ACR_VALUES=2`.
+  Scripts: `dev`, `dev:studio`, `dev:console`, `build` (all three → `dist/<app>`), `typecheck`, `test`, `e2e`.
+  Docker: one Dockerfile, `--build-arg APP=storefront|studio|console`; compose services evently.web (3000),
+  evently.studio (3001), evently.console (3002). Aspire runs all three. API CORS: `Cors:AllowedOrigins` outside dev.
+- Storefront: Discover page = rails (`GET /discover`) + infinite-scroll browse (cursor, IntersectionObserver);
+  new `EventCard` (from-price, discount, going fast, sold out, organizer + verified badge), `EventRail`.
+  Event page rewritten: organizer theme (layout Poster/Cinematic/Editorial/Split, typeface, texture, palette as scoped
+  CSS vars, `features/catalog/event-theme.tsx`), media gallery with click-to-load YouTube/Vimeo facades + mp4
+  (`event-media.tsx`), venue + OSM map (opt-in load) + Google/Apple/Waze directions (`event-venue.tsx`), tiers with
+  zone, compare-at, perks/gifts, floor plan; stock from Ticketing `GET events/{id}/availability` (live, 5s cache,
+  refetch 15s) — the old page showed CAPACITY as "left". Organizer page `/o/:slug`. Transfers: dialog sends an
+  offer by email; `/transfers` inbox (accept/decline/cancel). Tickets page uses new `GET tickets/mine` (holder-based,
+  so received tickets show and given-away ones don't).
+- Studio (`src/studio`, replaces backstage): org context + switcher (`org-context.tsx`), capability-gated nav/routes,
+  status banner (unverified limits / suspended), onboarding (open org), overview, events, event editor
+  (`pages/event-editor*`: basics, tiers + perks editor, page design with 6 templates + every control + WCAG contrast
+  check + live preview using the storefront theme code, media, venue with Google-Maps-link parsing), door (scanner
+  bound to org events), promo codes (org-scoped), sales (revenue dashboard, free allowance, per-event table, orders
+  with cursor + refund dialog), team (invite/roles/remove), activity log (events + sales audit merged), settings.
+- Console (`src/console`): organizations moderation (verify/suspend with reason/reinstate), platform revenue, categories.
+
+## Done: Keycloak theme, FE tests, Docker + browser verification (2026-11-29)
+- Theme (`src/KeycloakTheme`): rewritten to the web's "gig poster" language (ink/paper/volt, Bricolage/Geist/JetBrains
+  Mono bundled incl. Vietnamese subsets, ticket notches, hard shadows). `Template.tsx` = poster panel + form card and
+  is app-aware by `client_id` (Storefront "Your next night out", Studio volt "Run your own show", Console sky "Staff
+  entrance"). Rebuild: `npm run build-keycloak-theme` then copy `dist_keycloak/keycloak-theme-for-kc-all-other-versions.jar`
+  to `.files/providers/evently-keycloak-theme.jar` and restart Keycloak.
+- FE tests: Vitest (`vitest.config.ts`, 22 tests: contrast/templates, Google-Maps pin parsing, EventCard stickers,
+  browse query, theme vars, return-path sanitizing, step-up detection). Playwright `e2e/smoke.spec.ts` (8 = 4 × desktop/
+  mobile) against the running stack: `E2E_CHANNEL=chrome npx playwright test` (uses installed Chrome).
+- Docker: `.containers` moved to `.containers.bak-20261129` (old data); fresh stack seeds 3 users, 6 categories, a
+  VERIFIED demo org. NOTE `.dockerignore` excludes `.env.*`, so the web Dockerfile sets client id/acr per `APP`.
+- Verified in the browser: discover rails + browse, themed event page with live stock, cart → order → fake payment →
+  saga issues ticket → `/tickets` (`tickets/mine`), ledger row booked (fee 0 under threshold), sales counter updated,
+  admin refused on the storefront with the staff message, Studio/Console redirect to their own clients (acr 2).
+- Bugs found & fixed during verification:
+  * `PermissionAuthorizationPolicyProvider` mutated the shared `AuthorizationOptions` dictionary from concurrent
+    requests → corrupted → EVERY authorized request 500 until restart (likely the old "crashes"). Now a static
+    `ConcurrentDictionary` cache + regression test.
+  * API died on every restart: seeder → `GrantRole` not idempotent (EF tracking conflict) → exception escaped the
+    BackgroundService → host stopped. GrantRole is idempotent now and the seeder can never stop the host.
+  * Event page showed tier CAPACITY as "N left" (new availability endpoint), tickets page listed by order (received
+    tickets missing, given-away still shown) → `tickets/mine`.
+- NOT clicked through in the browser (covered by integration tests only): Studio/Console sign-in past the forced OTP
+  enrolment, transfer offer (step-up OTP) and accept, refunds from Studio, real Stripe test mode.
+- Totals: backend 427 tests green (Events IT 62, Ticketing IT 80, Attendance 22, Users 20, distributed 3, unit +
+  architecture), FE Vitest 22, Playwright 8.
+
+## Fixed: Studio/Console sign-in loop (2026-11-29, found by signing in for real)
+- **Every LoA 2 request was refused.** JwtBearer maps inbound claims: `acr` arrives as
+  `http://schemas.microsoft.com/claims/authnclassreference`, `email` as `ClaimTypes.Email`, `given_name`/`family_name`
+  likewise. The step-up check read `"acr"` → never found → 401 step-up on all of Studio, Console, transfers and refunds.
+  Provisioning and transfer acceptance read `"email"` → null. All ITs set `StepUp:Enforced=false`, so nothing caught it.
+  Fix: `ClaimsPrincipal.FindTokenClaim(jwtName)` (JWT name, then the inbound-map name) used for acr/email/names/azp.
+  Regression tests build the principal with a real `JsonWebTokenHandler` (`RealTokenClaimsTests`).
+- **Step-up challenge for non-step-up failures.** `StepUpAuthorizationResultHandler` answered ANY failed policy that
+  contained a StepUp requirement with 401 `insufficient_user_authentication` (wrong app / not staff too). Now only
+  when the StepUp requirement is the sole failure; otherwise 403.
+- **SPA redirect loop.** `completeSignIn` cleared the step-up attempt marker, so an unsatisfiable challenge sent the
+  app back to Keycloak forever (thousands of requests). Marker kept for its 60 s window, and no redirect when the
+  token already carries acr ≥ 2 (`tokenLevel`).
+- **Dead end on the Keycloak deny page.** One realm = one SSO session per browser; signed in to Studio as an organizer,
+  the Console gate refused before any form. The theme's error page (`login/pages/error`, now owned) has
+  "Use a different account" → RP-initiated logout with `post_logout_redirect_uri` = the validated redirect_uri origin.
+- Verified in the browser: organizer session → Console deny page → switch account → admin sign-in → OTP enrolment →
+  Console organizations / revenue / categories load (200). Test OTP device removed from the admin afterwards.
+- **Every Studio sign-in crashed on `/auth/callback`** (blank page, "useOrg must be used inside <OrgProvider>"): the
+  callback route was wrapped in Studio's `<Page>`, which reads the org context that only exists after sign-in. Now a
+  plain Suspense/ErrorBoundary route; `src/studio/app.test.tsx` renders it (fails on the old route). Verified: member
+  sign-in with OTP → callback → `/new` onboarding; sign-out → Keycloak form.
+## Done: responsive Studio/Console + a real sample catalog (2026-11-29)
+- **Root cause of "broken text" in Studio/Console:** Tailwind v4 scans from the Vite root, and Studio/Console use
+  `src/studio` / `src/console` as root, so every class used only in shared components (Button's `inline-flex`,
+  inputs, cards) was missing from their CSS — buttons rendered as blocks, labels fell under their icons.
+  `src/index.css` now does `@import "tailwindcss" source("..")`; `src/shared/styles.test.ts` guards it.
+- Grid items default to `min-width:auto`, so one card or long word widened the page on phones (/events was 438px
+  on a 375px screen). Base rule `:where(.grid) > * { min-width: 0 }`; event-page titles scale with `clamp()` +
+  hyphenation (one-word "MASTERCLASS" overflowed Split pages). Rail arrows hidden on phones (swipe) — they pushed
+  the header off-screen. Playwright `public pages never scroll sideways` runs desktop + mobile.
+- Studio: event list title/badge wrap, poster meta stacks in narrow thumbs (and long venue names truncate on
+  storefront cards), Overview "Next up" moves actions under the title on phones, stat values fit 4 columns,
+  tier summary wraps, org name in the switcher shows 2 lines + verified mark, action columns of promo/orders tables
+  are pinned on phones. Console organizations: cards on phones (actions were off-screen in the wide table).
+- Swept with iframes at 375/768: 23 storefront routes, 30 Studio route×width combos, no horizontal overflow.
+- **Add-media bug:** `EventImage.Id` is set by the domain but EF treated new gallery items as existing rows
+  (UPDATE → 0 rows → DbUpdateConcurrencyException), so adding any photo/video in Studio failed. Fixed with
+  `ValueGeneratedNever()` + model-only migration `Event_Image_Id_Assigned_By_Domain`; `EventMediaTests` covers it.
+- **Card price bug:** the struck-through price came from any tier (MAX compare-at) while "from" was the cheapest
+  tier → "from 18, was 36, −50%" on an undiscounted tier. Now the cheapest tier's own compare-at; test added.
+- **Sample catalog** (`src/API/Evently.Api/Seeding/SampleCatalog.cs`): 4 users (admin, organizer, promoter,
+  member = Manager of the demo org), 3 organizations (Verified / Unverified / Suspended), 21 events. Every event
+  has its own layout/typeface/texture/palette/tagline, cover + gallery (Unsplash photos, Pexels mp4 clips for
+  Cinematic heroes, YouTube embeds from official channels), map pin, tier descriptions/zones/compare-at/max per
+  order/colours and perks with images. All 64 photos + 4 clips checked to load. Not seeded: orders/sales (need the
+  Ticketing payment flow), so Studio sales pages and Console revenue start empty.
+- Local data reset again (`.containers` rebuilt from the seed; the earlier copy is `.containers.bak-20261129-1337`).
+
+## Done: dev-only sample orders (2026-11-29)
+- **All sample data is development-only, three locks each:** hosted services are registered only when
+  `Environment.IsDevelopment()` (both API hosts), each seeder re-checks the environment and `SampleData:Enabled`
+  (true only in `appsettings.Development.json`, false in `appsettings.json`), and the order seeder also needs the
+  fake payment gateway (`IPaymentSimulator` exists only for it). Test factories force `SampleData:Enabled=false`
+  (TicketingWebAppFactory added). The realm export holds no demo users; `HasData` is only roles/permissions.
+- Evently.Api seeds 10 fans (`*@fans.evently.local`, password Evently123!).
+- `src/API/Evently.Ticketing.Api/Seeding/SampleOrdersSeeder.cs`: waits for the catalog/fans/org statuses to
+  replicate, then places deterministic orders through the real flow (cart → order → payment session → simulated
+  card → reconcile; refunds via `RefundPaymentCommand` as the organizer). Result on a fresh stack: 46 paid, 2
+  refunded, 4 awaiting payment, 4 declined; 106 tickets; demo org gross 13,452 USD (crosses the 10k free
+  allowance, fees 74.25); suspended org excluded. Ledger, saga, fees and storefront sales counters all update.
+  All orders are dated "now" (no backdating across modules).
+- Studio Sales fixes found with real data: daily-gross bars never rendered (percentage height inside an
+  auto-height column) → fixed + always a 30-day window with quiet days (`sales-chart.ts`, test); money stats no
+  longer wrap mid-number.
+
+## Done: seller of record — phase 1 (2026-11-29)
+Model: the organization is the **seller of record**; Evently is the marketplace that collects payment on the
+seller's behalf and earns only its fee. Platform company in Vietnam. Not legal advice: Decree 117/2025 withholding,
+the SBV payment-intermediary licence question and the agreement text need review by VN counsel/tax advisor.
+- **Events**: `SellerProfile` (Individual/Business, legal name, ISO country, tax ID — required for businesses,
+  VAT-registered sellers and every VN seller — address, billing email, VAT flag) owned by `Organization`; versioned
+  `SellerAgreement.CurrentVersion` ("2026-11-29") accepted by an owner with user/time/IP as evidence
+  (`AcceptSellerAgreementCommand`, owners only; profile = ManageFinance). `CanSellPaidTickets` = profile + current
+  version. Publishing an event with paid tiers fails `Organizations.SellerNotReady` otherwise. Migration
+  `Seller_Profile_And_Agreement`. Endpoints `GET/PUT organizations/{id}/seller`, `POST …/seller/agreement`.
+  `OrganizationResponse.CanSellPaidTickets` added.
+- **Ticketing**: `ticketing.sellers` replica (LWW) from `OrganizationSellerChangedIntegrationEvent`; cart and order
+  creation refuse paid tiers while the seller isn't ready (`Carts.SellerNotReady`). Migration `Sellers_Replica`.
+  Evently's own identity from `Ticketing:Platform` (dev placeholder in modules.ticketing.Development.json, empty in
+  base config — set it per environment).
+- **Documents** (`Application/Statements`): fan receipt `GET orders/{id}/receipt` (buyer only; "Sold by" the seller,
+  Evently as marketplace, receipt number `EV-yyyy-…`); seller annual statement `GET organizations/{id}/statements`;
+  ledger CSV `GET organizations/{id}/ledger.csv?year&month`; Console monthly fee statement
+  `GET console/fee-statements` + `.csv` (per seller with legal details = basis for Evently's fee e-invoices). CSV is
+  UTF-8 BOM, invariant numbers, ISO UTC dates, formula-injection safe.
+- **UI**: Studio "Legal & tax" page (form + agreement, banner until ready), Sales → "Statements & exports",
+  printable `/statements/:year`; Console revenue → Fee statement + CSV; Storefront order → Receipt (printable).
+  Chrome hidden in print.
+- Seeder: each sample org has a fictional seller (DE business, DE individual, VN business) and accepts the agreement
+  before publishing; the order seeder waits for the seller replica.
+- Tests: Events domain 18 (SellerProfile), Events IT `SellerOfRecordTests` (3), Ticketing IT
+  `Statements/SellerOfRecordTests` (3). Helpers make test orgs ready sellers by default.
+- Verified in the browser: receipt as a fan, Legal & tax + annual statement + ledger CSV as the organizer, fee
+  statement as staff.
+- Found, not fixed: Ticketing does not enforce a tier's max-per-order (seeded order of 3 Executive passes, limit 2);
+  `CreateTicketType` rejects price 0, so free tiers don't exist yet.
+- Phase 2 (needs the payment-entity decision): marketplace payouts via a licensed PSP (Stripe Connect needs a
+  non-VN entity; or a VN PSP with split payments), allowed seller countries. Phase 3: e-invoice provider
+  integration, Decree 117 withholding report + withholding certificates.
+
+- Note for testers: one realm = one Keycloak session per browser. Signed in as the organizer, the Console shows the
+  staff-only page; use "Use a different account" (or a private window per app).
+
+## Decision: multi-tenancy
+Marketplace with SaaS-style organizer side. **Logical multi-tenancy**: shared DB + shared schema,
+`organization_id` on seller data, enforced by one pipeline behavior per module, isolation tests,
+later Postgres Row-Level Security as defense-in-depth. No DB/schema/deployment per tenant.
+
+## Next (phase 1 order)
+- Phase 2 / to discuss: offline-first signed-QR door scanning, waiting room + realtime stock,
+  seat maps, Stripe Connect payouts, "AI stamp" (meaning to confirm with the user).

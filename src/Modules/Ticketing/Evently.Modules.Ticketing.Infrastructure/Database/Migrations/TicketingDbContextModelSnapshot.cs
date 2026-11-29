@@ -23,12 +23,65 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Evently.Common.Infrastructure.Auditing.AuditLogEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("action");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("detail");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at_utc");
+
+                    b.Property<Guid?>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<int>("Outcome")
+                        .HasColumnType("integer")
+                        .HasColumnName("outcome");
+
+                    b.Property<Guid?>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_audit_log");
+
+                    b.HasIndex("OrganizationId", "OccurredAtUtc")
+                        .HasDatabaseName("ix_audit_log_organization_id_occurred_at_utc");
+
+                    b.ToTable("audit_log", "ticketing");
+                });
+
             modelBuilder.Entity("Evently.Common.Infrastructure.Inbox.InboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("attempts");
 
                     b.Property<string>("Content")
                         .IsRequired()
@@ -39,6 +92,10 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                     b.Property<string>("Error")
                         .HasColumnType("text")
                         .HasColumnName("error");
+
+                    b.Property<DateTime?>("NextAttemptOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_on_utc");
 
                     b.Property<DateTime>("OccurredOnUtc")
                         .HasColumnType("timestamp with time zone")
@@ -55,6 +112,9 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_inbox_messages");
+
+                    b.HasIndex("ProcessedOnUtc", "NextAttemptOnUtc")
+                        .HasDatabaseName("ix_inbox_messages_processed_on_utc_next_attempt_on_utc");
 
                     b.ToTable("inbox_messages", "ticketing");
                 });
@@ -83,6 +143,12 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int>("Attempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("attempts");
+
                     b.Property<string>("Content")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -92,6 +158,10 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                     b.Property<string>("Error")
                         .HasColumnType("text")
                         .HasColumnName("error");
+
+                    b.Property<DateTime?>("NextAttemptOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_on_utc");
 
                     b.Property<DateTime>("OccurredOnUtc")
                         .HasColumnType("timestamp with time zone")
@@ -108,6 +178,9 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_outbox_messages");
+
+                    b.HasIndex("ProcessedOnUtc", "NextAttemptOnUtc")
+                        .HasDatabaseName("ix_outbox_messages_processed_on_utc_next_attempt_on_utc");
 
                     b.ToTable("outbox_messages", "ticketing");
                 });
@@ -189,6 +262,10 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                         .HasColumnType("text")
                         .HasColumnName("location");
 
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
                     b.Property<DateTime>("StartAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("start_at_utc");
@@ -200,6 +277,9 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_events");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_events_organization_id");
 
                     b.ToTable("events", "ticketing");
                 });
@@ -276,6 +356,10 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                         .HasColumnType("numeric")
                         .HasColumnName("discount_amount");
 
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
                     b.Property<DateTime?>("PaymentDueUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("payment_due_utc");
@@ -301,6 +385,9 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
 
                     b.HasIndex("CustomerId")
                         .HasDatabaseName("ix_orders_customer_id");
+
+                    b.HasIndex("OrganizationId", "CreatedAtUtc")
+                        .HasDatabaseName("ix_orders_organization_id_created_at_utc");
 
                     b.HasIndex("Status", "PaymentDueUtc")
                         .HasDatabaseName("ix_orders_status_payment_due_utc");
@@ -351,6 +438,119 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                     b.ToTable("order_items", "ticketing");
                 });
 
+            modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Organizations.OrganizationMembership", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<DateTime>("ChangedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at_utc");
+
+                    b.Property<bool>("IsMember")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_member");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("integer")
+                        .HasColumnName("role");
+
+                    b.HasKey("UserId", "OrganizationId")
+                        .HasName("pk_organization_members");
+
+                    b.ToTable("organization_members", "ticketing");
+                });
+
+            modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Organizations.OrganizationStatusReplica", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<DateTime>("ChangedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at_utc");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.HasKey("OrganizationId")
+                        .HasName("pk_organizations");
+
+                    b.ToTable("organizations", "ticketing");
+                });
+
+            modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Organizations.SellerReplica", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("address");
+
+                    b.Property<string>("BillingEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("billing_email");
+
+                    b.Property<bool>("CanSellPaidTickets")
+                        .HasColumnType("boolean")
+                        .HasColumnName("can_sell_paid_tickets");
+
+                    b.Property<DateTime>("ChangedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at_utc");
+
+                    b.Property<string>("CountryCode")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("country_code");
+
+                    b.Property<int>("EntityType")
+                        .HasColumnType("integer")
+                        .HasColumnName("entity_type");
+
+                    b.Property<string>("LegalName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("legal_name");
+
+                    b.Property<string>("OrganizationName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("organization_name");
+
+                    b.Property<string>("TaxId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("tax_id");
+
+                    b.Property<bool>("VatRegistered")
+                        .HasColumnType("boolean")
+                        .HasColumnName("vat_registered");
+
+                    b.HasKey("OrganizationId")
+                        .HasName("pk_sellers");
+
+                    b.ToTable("sellers", "ticketing");
+                });
+
             modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Payments.Payment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -366,6 +566,10 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                         .HasColumnType("numeric")
                         .HasColumnName("amount_refunded");
 
+                    b.Property<DateTime?>("CanceledAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("canceled_at_utc");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
@@ -376,10 +580,21 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                         .HasColumnType("character varying(3)")
                         .HasColumnName("currency");
 
+                    b.Property<int>("FailedAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("failed_attempts");
+
                     b.Property<string>("FailureReason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("failure_reason");
+
+                    b.Property<string>("LastFailedAttemptReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("last_failed_attempt_reference");
 
                     b.Property<Guid>("OrderId")
                         .HasColumnType("uuid")
@@ -388,6 +603,14 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                     b.Property<DateTime?>("PaidAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("paid_at_utc");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("fake")
+                        .HasColumnName("provider");
 
                     b.Property<DateTime?>("RefundedAtUtc")
                         .HasColumnType("timestamp with time zone")
@@ -446,6 +669,10 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("max_redemptions");
 
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
                     b.Property<int>("TimesRedeemed")
                         .HasColumnType("integer")
                         .HasColumnName("times_redeemed");
@@ -461,11 +688,88 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                     b.HasKey("Id")
                         .HasName("pk_promo_codes");
 
-                    b.HasIndex("Code")
+                    b.HasIndex("OrganizationId", "Code")
                         .IsUnique()
-                        .HasDatabaseName("ix_promo_codes_code");
+                        .HasDatabaseName("ix_promo_codes_organization_id_code");
 
                     b.ToTable("promo_codes", "ticketing");
+                });
+
+            modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Revenue.RevenueEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<decimal>("Fee")
+                        .HasColumnType("numeric")
+                        .HasColumnName("fee");
+
+                    b.Property<decimal>("Gross")
+                        .HasColumnType("numeric")
+                        .HasColumnName("gross");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer")
+                        .HasColumnName("kind");
+
+                    b.Property<decimal>("Net")
+                        .HasColumnType("numeric")
+                        .HasColumnName("net");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at_utc");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<Guid>("OrderItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_item_id");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("numeric")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_id");
+
+                    b.Property<Guid>("TicketTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ticket_type_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_revenue_ledger");
+
+                    b.HasIndex("OrderId")
+                        .HasDatabaseName("ix_revenue_ledger_order_id");
+
+                    b.HasIndex("OrganizationId", "OccurredAtUtc")
+                        .HasDatabaseName("ix_revenue_ledger_organization_id_occurred_at_utc");
+
+                    b.HasIndex("SourceId", "OrderItemId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_revenue_ledger_source_id_order_item_id");
+
+                    b.ToTable("revenue_ledger", "ticketing");
                 });
 
             modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Tickets.Ticket", b =>
@@ -527,6 +831,76 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                     b.ToTable("tickets", "ticketing");
                 });
 
+            modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Tickets.TicketTransfer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at_utc");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<Guid>("FromCustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("from_customer_id");
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(280)
+                        .HasColumnType("character varying(280)")
+                        .HasColumnName("message");
+
+                    b.Property<string>("RecipientEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("recipient_email");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ticket_id");
+
+                    b.Property<Guid?>("ToCustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_customer_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ticket_transfers");
+
+                    b.HasIndex("TicketId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ticket_transfers_ticket_id")
+                        .HasFilter("status = 0");
+
+                    b.HasIndex("FromCustomerId", "CreatedAtUtc")
+                        .HasDatabaseName("ix_ticket_transfers_from_customer_id_created_at_utc");
+
+                    b.HasIndex("RecipientEmail", "Status")
+                        .HasDatabaseName("ix_ticket_transfers_recipient_email_status");
+
+                    b.HasIndex("Status", "ExpiresAtUtc")
+                        .HasDatabaseName("ix_ticket_transfers_status_expires_at_utc");
+
+                    b.ToTable("ticket_transfers", "ticketing");
+                });
+
             modelBuilder.Entity("Evently.Modules.Ticketing.Domain.WaitingList.WaitingListEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -565,6 +939,74 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                         .HasDatabaseName("ix_waiting_list_entries_ticket_type_id_status");
 
                     b.ToTable("waiting_list_entries", "ticketing");
+                });
+
+            modelBuilder.Entity("Evently.Modules.Ticketing.Presentation.Orders.Fulfillment.OrderFulfillmentState", b =>
+                {
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("cancellation_reason");
+
+                    b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at_utc");
+
+                    b.Property<string>("CurrentState")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("current_state");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<DateTime?>("FulfilledAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fulfilled_at_utc");
+
+                    b.Property<string>("LastPaymentFailure")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("last_payment_failure");
+
+                    b.Property<DateTime?>("PaidAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_at_utc");
+
+                    b.Property<int>("PaymentAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("payment_attempts");
+
+                    b.Property<DateTime?>("PaymentDueUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("payment_due_utc");
+
+                    b.Property<DateTime>("PlacedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("placed_at_utc");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("CorrelationId")
+                        .HasName("pk_order_fulfillments");
+
+                    b.HasIndex("CurrentState")
+                        .HasDatabaseName("ix_order_fulfillments_current_state");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("ix_order_fulfillments_customer_id");
+
+                    b.ToTable("order_fulfillments", "ticketing");
                 });
 
             modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Events.TicketType", b =>

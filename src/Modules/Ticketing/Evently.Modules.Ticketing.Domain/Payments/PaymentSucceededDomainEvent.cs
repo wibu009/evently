@@ -1,5 +1,4 @@
 using Evently.Common.Domain;
-using Evently.Modules.Ticketing.Domain.Orders;
 
 namespace Evently.Modules.Ticketing.Domain.Payments;
 
@@ -8,7 +7,8 @@ public sealed class PaymentSucceededDomainEvent(
     Guid orderId,
     string transactionReference,
     decimal amount,
-    string currency) : DomainEvent
+    string currency,
+    bool arrivedAfterOrderClosed) : DomainEvent
 {
     public Guid PaymentId { get; init; } = paymentId;
 
@@ -19,4 +19,7 @@ public sealed class PaymentSucceededDomainEvent(
     public decimal Amount { get; init; } = amount;
 
     public string Currency { get; init; } = currency;
+
+    /// <summary>True when the money was captured after the order had already expired or been canceled.</summary>
+    public bool ArrivedAfterOrderClosed { get; init; } = arrivedAfterOrderClosed;
 }

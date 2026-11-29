@@ -1,0 +1,203 @@
+import { useState } from "react"
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Ban, Plus } from "lucide-react"
+import { toast } from "sonner"
+
+import { EmptyState, ErrorState, LoadingState, PageHeader, PaginationControls, StatusBadge } from "@/shared/components/states"
+import { formatDateTime, formatMoney } from "@/shared/lib/format"
+import { errorMessage } from "@/shared/lib/http"
+import { Button } from "@/shared/ui/button"
+import { Input } from "@/shared/ui/input"
+import { Label } from "@/shared/ui/label"
+import { promoCodesApi } from "../api"
+import { useCurrentOrg } from "../org-context"
+import type { PromoCode as PromoCodeResponse } from "../types"
+
+const PAGE_SIZE = 20
+
+interface Draft {
+  code: string
+  kind: "Percentage" | "FixedAmount"
+  value: string
+  currency: string
+  maxRedemptions: string
+  validUntil: string
+}
+
+const emptyDraft: Draft = { code: "", kind: "Percentage", value: "10", currency: "USD", maxRedemptions: "", validUntil: "" }
+
+function describe(promo: PromoCodeResponse) {
+  return promo.discountType === "Percentage" ? `${promo.discountValue}% off` : `${formatMoney(promo.discountValue, promo.currency)} off`
+}
+
+function statusOf(promo: PromoCodeResponse) {
+  if (promo.validUntilUtc && new Date(promo.validUntilUtc).getTime() < Date.now()) return "Expired"
+  if (promo.maxRedemptions !== null && promo.timesRedeemed >= promo.maxRedemptions) return "Exhausted"
+  return "Active"
+}
+
+export function PromoCodesPage() {
+  const queryClient = useQueryClient()
+  const org = useCurrentOrg()
+  const [page, setPage] = useState(1)
+  const [draft, setDraft] = useState<Draft>(emptyDraft)
+
+  const promoQuery = useQuery({
+    queryKey: ["promo-codes", org.id, page],
+    queryFn: ({ signal }) => promoCodesApi.list(org.id, page, PAGE_SIZE, signal),
+    placeholderData: keepPreviousData
+  })
+
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["promo-codes"] })
+
+  const value = Number(draft.value)
+  const valid =
+    /^[A-Z0-9_-]{3,32}$/.test(draft.code) &&
+    Number.isFinite(value) &&
+    value > 0 &&
+    (draft.kind === "FixedAmount" || value <= 100) &&
+    (draft.maxRedemptions === "" || Number(draft.maxRedemptions) >= 1)
+
+  const create = useMutation({
+    mutationFn: () =>
+      promoCodesApi.create(org.id, {
+        code: draft.code,
+        discountType: draft.kind === "Percentage" ? 0 : 1,
+        discountValue: value,
+        currency: draft.currency,
+        maxRedemptions: draft.maxRedemptions ? Number(draft.maxRedemptions) : null,
+        validFromUtc: new Date().toISOString(),
+        validUntilUtc: draft.validUntil ? new Date(draft.validUntil).toISOString() : null
+      }),
+    onSuccess: () => {
+      toast.success(`Promo code ${draft.code} created`)
+      setDraft(emptyDraft)
+      refresh()
+    },
+    onError: (error) => toast.error(errorMessage(error))
+  })
+
+  const deactivate = useMutation({
+    mutationFn: promoCodesApi.deactivate,
+    onSuccess: () => {
+      toast.info("Promo code deactivated")
+      refresh()
+    },
+    onError: (error) => toast.error(errorMessage(error))
+  })
+
+  return (
+    <div>
+      <PageHeader eyebrow={org.name} title="Promo codes" description="Codes only discount your own events, and are applied server-side when the order is created." />
+
+      {(
+        <form
+          className="mb-10 grid gap-4 rounded-lg border-2 border-border-strong bg-card p-5 md:grid-cols-6"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (valid) create.mutate()
+          }}
+        >
+          <div className="space-y-2 md:col-span-2">
+            <Label htmlFor="code">Code</Label>
+            <Input
+              id="code"
+              value={draft.code}
+              placeholder="EARLYBIRD"
+              className="font-mono tracking-widest uppercase"
+              onChange={(e) => setDraft({ ...draft, code: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 32) })}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="kind">Type</Label>
+            <select
+              id="kind"
+              value={draft.kind}
+              onChange={(e) => setDraft({ ...draft, kind: e.target.value as Draft["kind"] })}
+              className="h-10 w-full rounded-md border-2 border-input bg-card px-2 text-sm"
+            >
+              <option value="Percentage">Percent</option>
+              <option value="FixedAmount">Fixed</option>
+            </select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="value">{draft.kind === "Percentage" ? "Percent" : `Amount (${draft.currency})`}</Label>
+            <Input id="value" type="number" min="0.01" step="0.01" value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="max">Max uses</Label>
+            <Input id="max" type="number" min="1" placeholder="∞" value={draft.maxRedemptions} onChange={(e) => setDraft({ ...draft, maxRedemptions: e.target.value })} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="until">Valid until</Label>
+            <Input id="until" type="datetime-local" value={draft.validUntil} onChange={(e) => setDraft({ ...draft, validUntil: e.target.value })} />
+          </div>
+          <div className="md:col-span-6">
+            <Button type="submit" disabled={!valid || create.isPending}>
+              <Plus /> Create code
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {promoQuery.isPending ? (
+        <LoadingState />
+      ) : promoQuery.isError ? (
+        <ErrorState error={promoQuery.error} onRetry={() => void promoQuery.refetch()} />
+      ) : promoQuery.data.promoCodes.length === 0 ? (
+        <EmptyState title="No promo codes" description="Create one above to reward early birds or partners." />
+      ) : (
+        <>
+          <div className="overflow-x-auto rounded-lg border-2 border-border-strong">
+            <table className="w-full min-w-[44rem] text-sm">
+              <thead className="border-b-2 border-border-strong bg-secondary/60 text-left">
+                <tr className="font-mono text-[10px] tracking-[0.16em] uppercase">
+                  <th className="px-4 py-3">Code</th>
+                  <th className="px-4 py-3">Discount</th>
+                  <th className="px-4 py-3">Used</th>
+                  <th className="px-4 py-3">Valid until</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="sticky right-0 bg-secondary px-4 py-3 md:static md:bg-transparent" />
+                </tr>
+              </thead>
+              <tbody>
+                {promoQuery.data.promoCodes.map((promo) => {
+                  const status = statusOf(promo)
+                  return (
+                    <tr key={promo.id} className="border-b border-border last:border-b-0">
+                      <td className="px-4 py-3 font-mono font-bold tracking-wider">{promo.code}</td>
+                      <td className="px-4 py-3">{describe(promo)}</td>
+                      <td className="px-4 py-3 font-mono tabular-nums">
+                        {promo.timesRedeemed}
+                        {promo.maxRedemptions !== null && ` / ${promo.maxRedemptions}`}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">{promo.validUntilUtc ? formatDateTime(promo.validUntilUtc) : "No end"}</td>
+                      <td className="px-4 py-3">
+                        <StatusBadge status={status === "Active" ? "Published" : "Expired"} />
+                      </td>
+                      <td className="sticky right-0 bg-card shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.5)] md:static md:shadow-none px-4 py-3 text-right">
+                        {status === "Active" && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={deactivate.isPending}
+                            onClick={() => {
+                              if (window.confirm(`Deactivate ${promo.code}? Orders already placed keep their discount.`)) deactivate.mutate(promo.id)
+                            }}
+                          >
+                            <Ban /> Deactivate
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+          <PaginationControls page={page} pageSize={PAGE_SIZE} totalCount={promoQuery.data.totalCount} onPageChange={setPage} />
+        </>
+      )}
+    </div>
+  )
+}

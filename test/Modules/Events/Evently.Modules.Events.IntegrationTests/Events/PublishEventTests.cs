@@ -1,7 +1,8 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 using Evently.Modules.Events.Application.Events.PublishEvent;
 using Evently.Modules.Events.Domain.Events;
 using Evently.Modules.Events.IntegrationTests.Abstractions;
+using Evently.Modules.Events.Domain.Organizations;
 using FluentAssertions;
 
 namespace Evently.Modules.Events.IntegrationTests.Events;
@@ -14,13 +15,15 @@ public class PublishEventTests(IntegrationTestWebAppFactory factory) : BaseInteg
         // Arrange
         var eventId = Guid.CreateVersion7();
 
-        var command = new PublishEventCommand(eventId);
+        var command = new PublishEventCommand(
+                CommandHelpers.ActorId,
+                eventId);
 
         // Act
         Result result = await Sender.Send(command);
 
         // Assert
-        result.Error.Should().Be(EventErrors.NotFound(eventId));
+        result.Error.Should().Be(OrganizationErrors.AccessDenied);
     }
 
     [Fact]
@@ -30,7 +33,9 @@ public class PublishEventTests(IntegrationTestWebAppFactory factory) : BaseInteg
         Guid categoryId = await Sender.CreateCategoryAsync(Faker.Music.Genre());
         Guid eventId = await Sender.CreateEventAsync(categoryId);
 
-        var command = new PublishEventCommand(eventId);
+        var command = new PublishEventCommand(
+                CommandHelpers.ActorId,
+                eventId);
 
         // Act
         Result result = await Sender.Send(command);
@@ -47,7 +52,9 @@ public class PublishEventTests(IntegrationTestWebAppFactory factory) : BaseInteg
         Guid eventId = await Sender.CreateEventAsync(categoryId);
         await Sender.CreateTicketTypeAsync(eventId);
 
-        var command = new PublishEventCommand(eventId);
+        var command = new PublishEventCommand(
+                CommandHelpers.ActorId,
+                eventId);
 
         // Act
         Result result = await Sender.Send(command);

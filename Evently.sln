@@ -133,6 +133,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Common", "Common", "{6C8BCE
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Evently.Common.Infrastructure.UnitTests", "test\Common\Evently.Common.Infrastructure.UnitTests\Evently.Common.Infrastructure.UnitTests.csproj", "{96E43105-FD22-49E1-B061-6B060B346DA7}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Evently.Modules.Ticketing.Saga.UnitTests", "test\Modules\Ticketing\Evently.Modules.Ticketing.Saga.UnitTests\Evently.Modules.Ticketing.Saga.UnitTests.csproj", "{3B76709E-4A79-4146-A4AB-28289F91EC99}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -671,6 +673,18 @@ Global
 		{96E43105-FD22-49E1-B061-6B060B346DA7}.Release|x64.Build.0 = Release|Any CPU
 		{96E43105-FD22-49E1-B061-6B060B346DA7}.Release|x86.ActiveCfg = Release|Any CPU
 		{96E43105-FD22-49E1-B061-6B060B346DA7}.Release|x86.Build.0 = Release|Any CPU
+		{3B76709E-4A79-4146-A4AB-28289F91EC99}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3B76709E-4A79-4146-A4AB-28289F91EC99}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3B76709E-4A79-4146-A4AB-28289F91EC99}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{3B76709E-4A79-4146-A4AB-28289F91EC99}.Debug|x64.Build.0 = Debug|Any CPU
+		{3B76709E-4A79-4146-A4AB-28289F91EC99}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{3B76709E-4A79-4146-A4AB-28289F91EC99}.Debug|x86.Build.0 = Debug|Any CPU
+		{3B76709E-4A79-4146-A4AB-28289F91EC99}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3B76709E-4A79-4146-A4AB-28289F91EC99}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3B76709E-4A79-4146-A4AB-28289F91EC99}.Release|x64.ActiveCfg = Release|Any CPU
+		{3B76709E-4A79-4146-A4AB-28289F91EC99}.Release|x64.Build.0 = Release|Any CPU
+		{3B76709E-4A79-4146-A4AB-28289F91EC99}.Release|x86.ActiveCfg = Release|Any CPU
+		{3B76709E-4A79-4146-A4AB-28289F91EC99}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -734,5 +748,6 @@ Global
 		{F2E5D25A-A506-4055-98B0-6BCAF2362BF6} = {1857D8EF-3CF1-20F0-C09C-13F1B41CF144}
 		{6C8BCE5B-E106-AA2C-424B-27FEC4066289} = {F5A442B0-796A-4E47-A53B-F23F781D580D}
 		{96E43105-FD22-49E1-B061-6B060B346DA7} = {6C8BCE5B-E106-AA2C-424B-27FEC4066289}
+		{3B76709E-4A79-4146-A4AB-28289F91EC99} = {144A9C62-FD40-4650-B666-67091952BC5E}
 	EndGlobalSection
 EndGlobal

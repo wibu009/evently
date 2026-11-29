@@ -1,5 +1,12 @@
-﻿{
+{
   "Ticketing": {
+    "Platform": {
+      "LegalName": "",
+      "CountryCode": "VN",
+      "TaxId": null,
+      "Address": "",
+      "Email": ""
+    },
     "Outbox": {
       "IntervalInSeconds": 5,
       "BatchSize": 50
@@ -13,10 +20,26 @@
       "ExpirationIntervalInSeconds": 60,
       "ExpirationBatchSize": 100
     },
-    "Stripe": {
-      "Enabled": false,
-      "SecretKey": "",
-      "DefaultPaymentMethod": ""
+    "Transfers": {
+      "OfferLifetimeHours": 48,
+      "LockBeforeStartHours": 2,
+      "StorefrontUrl": "http://localhost:5173",
+      "ExpirationIntervalInSeconds": 60
+    },
+    "PlatformFees": {
+      "FreeRevenueThresholdPerYear": 10000,
+      "Rate": 0.02,
+      "FixedPerPaidTicket": 0.25,
+      "CapRate": 0.05
+    },
+    "Payments": {
+      "Provider": "Stripe",
+      "Stripe": {
+        "SecretKey": "",
+        "PublishableKey": "",
+        "WebhookSecret": "",
+        "AllowTestKeysOutsideDevelopment": false
+      }
     }
   }
 }

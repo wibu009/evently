@@ -1,10 +1,10 @@
 using Evently.Common.Domain;
-using Evently.Modules.Ticketing.Application.Carts;
 using Evently.Modules.Ticketing.Application.Carts.AddItemToCart;
-using Evently.Modules.Ticketing.Application.Orders.CancelOrder;
 using Evently.Modules.Ticketing.Application.Orders.CreateOrder;
-using Evently.Modules.Ticketing.Application.Orders.ProcessPayment;
+using Evently.Modules.Ticketing.Application.Orders.ReleaseOrder;
+using Evently.Modules.Ticketing.Application.Orders.RequestOrderCancellation;
 using Evently.Modules.Ticketing.Application.Orders.RestockOrderItems;
+using Evently.Modules.Ticketing.Application.Payments.RefundOrder;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Payments;
@@ -14,25 +14,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Evently.Modules.Ticketing.IntegrationTests.Orders;
 
+/// <summary>
+/// Cancellation is requested by the customer and carried out by the fulfilment saga through
+/// two idempotent steps: release (unpaid) or refund (paid). Each step is exercised directly.
+/// </summary>
 public class CancelOrderTests(IntegrationTestWebAppFactory factory) : BaseIntegrationTest(factory)
 {
-    [Fact]
-    public async Task Should_ReturnFailure_WhenOrderDoesNotExist()
+    private async Task<(Guid CustomerId, Guid TicketTypeId, Guid OrderId)> PlaceOrderAsync(decimal quantity = 2m)
     {
-        //Arrange
-        var command = new CancelOrderCommand(Guid.CreateVersion7(), null);
-
-        //Act
-        Result result = await Sender.Send(command);
-
-        //Assert
-        result.Error.Should().Be(OrderErrors.NotFound(command.OrderId));
-    }
-
-    [Fact]
-    public async Task Should_CancelPendingOrder_WhenOrderHasNotBeenPaidYet()
-    {
-        //Arrange
         await CleanDatabaseAsync();
 
         Guid customerId = await Sender.CreateCustomerAsync(Guid.CreateVersion7());
@@ -40,112 +29,97 @@ public class CancelOrderTests(IntegrationTestWebAppFactory factory) : BaseIntegr
         var ticketTypeId = Guid.CreateVersion7();
 
         await Sender.CreateEventWithTicketTypeAsync(eventId, ticketTypeId, 5m);
-
-        await Sender.Send(new AddItemToCartCommand(customerId, ticketTypeId, 3m));
+        await Sender.Send(new AddItemToCartCommand(customerId, ticketTypeId, quantity));
 
         Result<Guid> orderResult = await Sender.Send(new CreateOrderCommand(customerId));
         orderResult.IsSuccess.Should().BeTrue();
 
-        //Act
-        Result result = await Sender.Send(new CancelOrderCommand(orderResult.Value, "Customer changed their mind"));
-
-        //Assert
-        result.IsSuccess.Should().BeTrue();
-
-        Order? order = await DbContext.Set<Order>().SingleOrDefaultAsync(o => o.Id == orderResult.Value, CancellationToken.None);
-        order!.Status.Should().Be(OrderStatus.Canceled);
-        order!.CancellationReason.Should().Be("Customer changed their mind");
+        return (customerId, ticketTypeId, orderResult.Value);
     }
 
     [Fact]
-    public async Task Should_RestockInventory_WhenCompensationIsExecuted()
+    public async Task Request_ShouldReadAsNotFound_ForSomeoneElsesOrder()
     {
-        //Arrange
-        await CleanDatabaseAsync();
+        (_, _, Guid orderId) = await PlaceOrderAsync();
+        Guid intruderId = await Sender.CreateCustomerAsync(Guid.CreateVersion7());
 
-        Guid customerId = await Sender.CreateCustomerAsync(Guid.CreateVersion7());
-        var eventId = Guid.CreateVersion7();
-        var ticketTypeId = Guid.CreateVersion7();
+        Result result = await Sender.Send(new RequestOrderCancellationCommand(orderId, intruderId, null));
 
-        await Sender.CreateEventWithTicketTypeAsync(eventId, ticketTypeId, 5m);
-
-        await Sender.Send(new AddItemToCartCommand(customerId, ticketTypeId, 3m));
-
-        Result<Guid> orderResult = await Sender.Send(new CreateOrderCommand(customerId));
-        orderResult.IsSuccess.Should().BeTrue();
-
-        await Sender.Send(new CancelOrderCommand(orderResult.Value, null));
-
-        //Act — the compensation step of the fulfillment saga
-        Result result = await Sender.Send(new RestockOrderItemsCommand(orderResult.Value));
-
-        //Assert
-        result.IsSuccess.Should().BeTrue();
-
-        TicketType? ticketType = await DbContext.Set<TicketType>().SingleOrDefaultAsync(t => t.Id == ticketTypeId, CancellationToken.None);
-        ticketType!.AvailableQuantity.Should().Be(5m);
+        result.Error.Should().Be(OrderErrors.NotFound(orderId));
+        (await DbContext.Set<Order>().AsNoTracking().SingleAsync(o => o.Id == orderId, CancellationToken.None))
+            .Status.Should().Be(OrderStatus.Pending);
     }
 
     [Fact]
-    public async Task Should_RefundPaidOrder_WhenOrderIsCanceledAfterPayment()
+    public async Task Request_ShouldBeAccepted_ForTheOwnersPendingOrder()
     {
-        //Arrange
-        await CleanDatabaseAsync();
+        (Guid customerId, _, Guid orderId) = await PlaceOrderAsync();
 
-        Guid customerId = await Sender.CreateCustomerAsync(Guid.CreateVersion7());
-        var eventId = Guid.CreateVersion7();
-        var ticketTypeId = Guid.CreateVersion7();
+        Result result = await Sender.Send(new RequestOrderCancellationCommand(orderId, customerId, "Changed my mind"));
 
-        await Sender.CreateEventWithTicketTypeAsync(eventId, ticketTypeId, 5m);
+        result.IsSuccess.Should().BeTrue();
+    }
 
-        await Sender.Send(new AddItemToCartCommand(customerId, ticketTypeId, 2m));
+    [Fact]
+    public async Task Request_ShouldFail_WhenOrderIsAlreadyCanceled()
+    {
+        (Guid customerId, _, Guid orderId) = await PlaceOrderAsync();
+        await Sender.Send(new ReleaseOrderCommand(orderId, ReleaseKind.Cancel, null));
 
-        Result<Guid> orderResult = await Sender.Send(new CreateOrderCommand(customerId));
-        orderResult.IsSuccess.Should().BeTrue();
+        Result result = await Sender.Send(new RequestOrderCancellationCommand(orderId, customerId, null));
 
-        Guid paymentId = await DbContext.Set<Payment>()
-            .Where(p => p.OrderId == orderResult.Value)
-            .Select(p => p.Id)
-            .SingleAsync(CancellationToken.None);
+        result.Error.Should().Be(OrderErrors.AlreadyCanceled);
+    }
 
-        await Sender.Send(new ProcessPaymentCommand(paymentId));
+    [Fact]
+    public async Task ReleaseCancel_ShouldCancelPendingOrder_AndRestockInventory()
+    {
+        (_, Guid ticketTypeId, Guid orderId) = await PlaceOrderAsync();
 
-        //Act
-        Result result = await Sender.Send(new CancelOrderCommand(orderResult.Value, "Customer requested a refund"));
+        Result<ReleaseOutcome> released = await Sender.Send(new ReleaseOrderCommand(orderId, ReleaseKind.Cancel, "Changed my mind"));
+        released.Value.Should().Be(ReleaseOutcome.Released);
 
-        //Assert
+        // Restocking is dispatched by the outbox after the release commits.
+        Result restock = await Sender.Send(new RestockOrderItemsCommand(orderId));
+        restock.IsSuccess.Should().BeTrue();
+
+        Order order = await DbContext.Set<Order>().AsNoTracking().SingleAsync(o => o.Id == orderId, CancellationToken.None);
+        order.Status.Should().Be(OrderStatus.Canceled);
+        order.CancellationReason.Should().Be("Changed my mind");
+
+        TicketType ticketType = await DbContext.Set<TicketType>().AsNoTracking().SingleAsync(t => t.Id == ticketTypeId, CancellationToken.None);
+        ticketType.AvailableQuantity.Should().Be(5m);
+    }
+
+    [Fact]
+    public async Task Refund_ShouldRefundPaidOrder_InFull()
+    {
+        (Guid customerId, _, Guid orderId) = await PlaceOrderAsync();
+        await Sender.PayOrderAsync(PaymentSimulator, orderId, customerId);
+
+        Result result = await Sender.Send(new RefundOrderCommand(orderId, "Customer requested a refund"));
+
         result.IsSuccess.Should().BeTrue();
 
-        Order? order = await DbContext.Set<Order>().SingleOrDefaultAsync(o => o.Id == orderResult.Value, CancellationToken.None);
-        order!.Status.Should().Be(OrderStatus.Refunded);
+        Order order = await DbContext.Set<Order>().AsNoTracking().SingleAsync(o => o.Id == orderId, CancellationToken.None);
+        order.Status.Should().Be(OrderStatus.Refunded);
 
-        Payment? payment = await DbContext.Set<Payment>().SingleOrDefaultAsync(p => p.Id == paymentId, CancellationToken.None);
-        payment!.AmountRefunded.Should().Be(payment.Amount);
+        Payment payment = await DbContext.Set<Payment>().AsNoTracking().SingleAsync(p => p.OrderId == orderId, CancellationToken.None);
+        payment.AmountRefunded.Should().Be(payment.Amount);
         payment.RefundedAtUtc.Should().NotBeNull();
     }
 
     [Fact]
-    public async Task Should_ReturnFailure_WhenOrderIsAlreadyCanceled()
+    public async Task Refund_ShouldBeIdempotent()
     {
-        //Arrange
-        await CleanDatabaseAsync();
+        (Guid customerId, _, Guid orderId) = await PlaceOrderAsync();
+        await Sender.PayOrderAsync(PaymentSimulator, orderId, customerId);
+        await Sender.Send(new RefundOrderCommand(orderId, null));
 
-        Guid customerId = await Sender.CreateCustomerAsync(Guid.CreateVersion7());
-        var eventId = Guid.CreateVersion7();
-        var ticketTypeId = Guid.CreateVersion7();
+        Result again = await Sender.Send(new RefundOrderCommand(orderId, null));
 
-        await Sender.CreateEventWithTicketTypeAsync(eventId, ticketTypeId, 5m);
-
-        await Sender.Send(new AddItemToCartCommand(customerId, ticketTypeId, 1m));
-
-        Result<Guid> orderResult = await Sender.Send(new CreateOrderCommand(customerId));
-
-        await Sender.Send(new CancelOrderCommand(orderResult.Value, null));
-
-        //Act
-        Result result = await Sender.Send(new CancelOrderCommand(orderResult.Value, null));
-
-        //Assert
-        result.Error.Should().Be(OrderErrors.AlreadyCanceled);
+        again.IsSuccess.Should().BeTrue();
+        Payment payment = await DbContext.Set<Payment>().AsNoTracking().SingleAsync(p => p.OrderId == orderId, CancellationToken.None);
+        payment.AmountRefunded.Should().Be(payment.Amount);
     }
 }

@@ -1,4 +1,6 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authorization;
+using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
 using Evently.Modules.Ticketing.Application.Orders.GetOrder;
@@ -14,13 +16,14 @@ internal sealed class GetOrderEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapGet("orders/{id:guid}", async (Guid id, ISender sender) =>
+        app.MapGet("orders/{id:guid}", async (Guid id, ICurrentActor actor, ISender sender) =>
             {
-                Result<OrderResponse> result = await sender.Send(new GetOrderQuery(id));
+                Result<OrderResponse> result = await sender.Send(new GetOrderQuery(id, actor.Id));
 
                 return result.Match(Results.Ok, ApiResults.Problem);
             })
             .RequireAuthorization(Permissions.GetOrders)
+            .RequireAuthorization(AppPolicies.Customer)
             .WithTags(Tags.Orders)
             .WithName("Get Order")
             .Produces<OrderResponse>(StatusCodes.Status200OK)

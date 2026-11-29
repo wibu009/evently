@@ -1,6 +1,8 @@
-﻿using Evently.Common.Application.Messaging;
+using Evently.Common.Application.Clock;
+using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Events.Application.Abstractions.Data;
+using Evently.Modules.Events.Application.Abstractions.Organizations;
 using Evently.Modules.Events.Domain.Events;
 using Evently.Modules.Events.Domain.TicketTypes;
 
@@ -9,6 +11,8 @@ namespace Evently.Modules.Events.Application.Events.PublishEvent;
 internal sealed class PublishEventCommandHandler(
     IEventRepository eventRepository,
     ITicketTypeRepository ticketTypeRepository,
+    IOrganizationSalesSnapshotReader salesSnapshotReader,
+    IDateTimeProvider dateTimeProvider,
     IUnitOfWork unitOfWork)
     : ICommandHandler<PublishEventCommand>
 {
@@ -25,8 +29,17 @@ internal sealed class PublishEventCommandHandler(
         {
             return Result.Failure(EventErrors.NoTicketsFound);
         }
+
+        OrganizationSalesSnapshot? snapshot = await salesSnapshotReader.ForEventAsync(@event.Id, cancellationToken);
+        Result withinLimits = snapshot is null
+            ? Result.Failure(EventErrors.NotFound(request.EventId))
+            : OrganizationSalesLimits.Check(snapshot, publishing: true);
+        if (withinLimits.IsFailure)
+        {
+            return withinLimits;
+        }
         
-        Result result = @event.Publish();
+        Result result = @event.Publish(dateTimeProvider.UtcNow);
         if (result.IsFailure)
         {
             return Result.Failure(result.Error);

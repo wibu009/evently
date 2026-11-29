@@ -1,4 +1,5 @@
-﻿using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
@@ -25,6 +26,7 @@ internal sealed class AddToCartEndpoint : IEndpoint
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
             .RequireAuthorization(Permissions.AddToCart)
+            .RequireAuthorization(AppPolicies.Customer)
             .WithTags(Tags.Carts)
             .WithName("Add Item to Cart")
             .Produces(StatusCodes.Status204NoContent)

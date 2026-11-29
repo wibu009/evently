@@ -1,4 +1,5 @@
 using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
@@ -22,6 +23,7 @@ internal sealed class GetMyWaitingListEndpoint : IEndpoint
                 return result.Match(Results.Ok, ApiResults.Problem);
             })
             .RequireAuthorization(Permissions.GetWaitingList)
+            .RequireAuthorization(AppPolicies.Customer)
             .WithTags(Tags.WaitingLists)
             .WithName("Get My Waiting List")
             .Produces<IReadOnlyList<WaitingListEntryResponse>>(StatusCodes.Status200OK)

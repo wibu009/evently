@@ -15,6 +15,50 @@ import { useKcClsx } from "@keycloakify/login-ui/useKcClsx";
 import { useI18n } from "../../i18n";
 import { useKcContext } from "../../KcContext";
 
+type AppKey = "storefront" | "studio" | "console";
+
+interface AppCopy {
+    key: AppKey;
+    label: string;
+    eyebrow: string;
+    headline: string;
+    sub: string;
+    points: string[];
+}
+
+/** One identity, three doors: the panel says which app you are signing in to. */
+function appFor(clientId: string | undefined): AppCopy {
+    switch (clientId) {
+        case "evently-studio":
+            return {
+                key: "studio",
+                label: "Studio",
+                eyebrow: "Organizer sign-in",
+                headline: "Run your own show.",
+                sub: "Events, door, promo codes and revenue for your organization. Studio always asks for a second factor.",
+                points: ["Second factor on every sign-in", "Your team sees only what their role allows", "Free until you sell 10 000 a year"]
+            };
+        case "evently-console":
+            return {
+                key: "console",
+                label: "Console",
+                eyebrow: "Evently staff only",
+                headline: "Staff entrance.",
+                sub: "Platform moderation and finance. Customer and organizer accounts can't sign in here.",
+                points: ["Staff accounts only", "Second factor required", "Every action is audited"]
+            };
+        default:
+            return {
+                key: "storefront",
+                label: "Tickets",
+                eyebrow: "Welcome back",
+                headline: "Your next night out.",
+                sub: "Buy, hold and pass on tickets. Your password never touches the Evently app — only this page.",
+                points: ["Tickets held for 15 minutes at checkout", "Send a ticket to a friend — it moves only when they accept", "Refunds are automatic if a show is canceled"]
+            };
+    }
+}
+
 export function Template(props: {
     displayInfo?: boolean;
     displayMessage?: boolean;
@@ -49,14 +93,16 @@ export function Template(props: {
             documentTitle ?? msgStr("loginTitle", kcContext.realm.displayName || kcContext.realm.name);
     }, []);
 
+    const app = appFor(kcContext.client?.clientId);
+
     useSetClassName({
         qualifiedName: "html",
-        className: kcClsx("kcHtmlClass")
+        className: clsx(kcClsx("kcHtmlClass"), "evently-keycloak")
     });
 
     useSetClassName({
         qualifiedName: "body",
-        className: bodyClassName ?? kcClsx("kcBodyClass")
+        className: clsx(bodyClassName ?? kcClsx("kcBodyClass"), "evently-keycloak", `evently-app-${app.key}`)
     });
 
     const { isReadyToRender } = useInitializeTemplate();
@@ -66,14 +112,30 @@ export function Template(props: {
     }
 
     return (
-        <div className={kcClsx("kcLoginClass")}>
-            <div id="kc-header" className={kcClsx("kcHeaderClass")}>
-                <div id="kc-header-wrapper" className={kcClsx("kcHeaderWrapperClass")}>
-                    {msg("loginTitleHtml", kcContext.realm.displayNameHtml || kcContext.realm.name)}
+        <div className={clsx(kcClsx("kcLoginClass"), "ev-shell")}>
+            <aside className="ev-poster" aria-hidden="true">
+                <div className="ev-brand">
+                    <span className="ev-brand-mark">e</span>
+                    <span>
+                        <span className="ev-brand-name">evently</span>
+                        <span className="ev-brand-app">{app.label}</span>
+                    </span>
                 </div>
-            </div>
-            <div className={kcClsx("kcFormCardClass")}>
+                <div>
+                    <p className="ev-headline">{app.headline}</p>
+                    <p className="ev-sub">{app.sub}</p>
+                    <ul className="ev-points">
+                        {app.points.map(point => (
+                            <li key={point}>{point}</li>
+                        ))}
+                    </ul>
+                </div>
+                <p className="ev-footer">Secured by Keycloak · OpenID Connect · Authorization Code + PKCE</p>
+            </aside>
+            <main className="ev-main">
+            <div className={clsx(kcClsx("kcFormCardClass"), "ev-card")}>
                 <header className={kcClsx("kcFormHeaderClass")}>
+                    <p className="ev-eyebrow">{app.eyebrow}</p>
                     {enabledLanguages.length > 1 && (
                         <div className={kcClsx("kcLocaleMainClass")} id="kc-locale">
                             <div id="kc-locale-wrapper" className={kcClsx("kcLocaleWrapperClass")}>
@@ -240,6 +302,7 @@ export function Template(props: {
                     </div>
                 </div>
             </div>
+            </main>
         </div>
     );
 }

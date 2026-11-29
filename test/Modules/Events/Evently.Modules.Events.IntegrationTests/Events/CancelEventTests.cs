@@ -1,7 +1,8 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 using Evently.Modules.Events.Application.Events.CancelEvent;
 using Evently.Modules.Events.Domain.Events;
 using Evently.Modules.Events.IntegrationTests.Abstractions;
+using Evently.Modules.Events.Domain.Organizations;
 using FluentAssertions;
 using NSubstitute;
 
@@ -15,13 +16,15 @@ public class CancelEventTests(IntegrationTestWebAppFactory factory) : BaseIntegr
         // Arrange
         var eventId = Guid.CreateVersion7();
 
-        var command = new CancelEventCommand(eventId);
+        var command = new CancelEventCommand(
+                CommandHelpers.ActorId,
+                eventId);
 
         // Act
         Result result = await Sender.Send(command);
 
         // Assert
-        result.Error.Should().Be(EventErrors.NotFound(eventId));
+        result.Error.Should().Be(OrganizationErrors.AccessDenied);
     }
 
     [Fact]
@@ -31,7 +34,9 @@ public class CancelEventTests(IntegrationTestWebAppFactory factory) : BaseIntegr
         Guid categoryId = await Sender.CreateCategoryAsync(Faker.Music.Genre());
         Guid eventId = await Sender.CreateEventAsync(categoryId);
 
-        var command = new CancelEventCommand(eventId);
+        var command = new CancelEventCommand(
+                CommandHelpers.ActorId,
+                eventId);
 
         await Sender.Send(command);
 
@@ -52,7 +57,9 @@ public class CancelEventTests(IntegrationTestWebAppFactory factory) : BaseIntegr
 
         Factory.DateTimeProviderMock.UtcNow.Returns(DateTime.UtcNow.AddMinutes(15));
 
-        var command = new CancelEventCommand(eventId);
+        var command = new CancelEventCommand(
+                CommandHelpers.ActorId,
+                eventId);
 
         // Act
         Result result = await Sender.Send(command);
@@ -70,7 +77,9 @@ public class CancelEventTests(IntegrationTestWebAppFactory factory) : BaseIntegr
         Guid categoryId = await Sender.CreateCategoryAsync(Faker.Music.Genre());
         Guid eventId = await Sender.CreateEventAsync(categoryId);
 
-        var command = new CancelEventCommand(eventId);
+        var command = new CancelEventCommand(
+                CommandHelpers.ActorId,
+                eventId);
 
         // Act
         Result result = await Sender.Send(command);

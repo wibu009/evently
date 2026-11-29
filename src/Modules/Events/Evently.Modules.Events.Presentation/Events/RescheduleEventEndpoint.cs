@@ -1,4 +1,6 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authorization;
+using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
 using Evently.Modules.Events.Application.Events.RescheduleEvent;
@@ -13,12 +15,12 @@ internal sealed class RescheduleEventEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapPut("events/{id:guid}/reschedule", async (Guid id, Request request, ISender sender) =>
+        app.MapPut("events/{id:guid}/reschedule", async (Guid id, Request request, ICurrentActor actor, ISender sender) =>
             {
-                Result result = await sender.Send(new RescheduleEventCommand(id, request.StartAtUtc, request.EndAtUtc));
+                Result result = await sender.Send(new RescheduleEventCommand(actor.Id, id, request.StartAtUtc, request.EndAtUtc));
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
-            .RequireAuthorization(Permissions.ModifyEvents)
+            .RequireAuthorization(AppPolicies.Organizer)
             .WithTags(Tags.Events)
             .WithName("Reschedule Event")
             .Produces(StatusCodes.Status204NoContent)

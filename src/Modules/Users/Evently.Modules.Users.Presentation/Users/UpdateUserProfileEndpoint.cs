@@ -1,4 +1,5 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Application.Authorization;
+using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
 using Evently.Modules.Users.Application.Users.UpdateUser;
@@ -21,14 +22,14 @@ internal sealed class UpdateUserProfileEndpoint : IEndpoint
                     request.LastName));
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
-            .RequireAuthorization(Permissions.ModifyUser)
+            .RequireAuthorization(AppPolicies.PlatformAdmin)
             .WithTags(Tags.Users)
             .WithName("Update User Profile")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError)
-            .WithSummary("Updates a user's profile")
+            .WithSummary("Updates any user's profile (Evently staff, Console)")
             .WithDescription("Updates the first name and last name of a user identified by their unique GUID. The operation is idempotent.");
     }
     

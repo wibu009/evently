@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using System.Data.Common;
 using System.Reflection;
 using Dapper;
@@ -7,6 +7,7 @@ using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Common.Infrastructure.Outbox;
+using Evently.Common.Infrastructure.Messaging;
 using Evently.Common.Infrastructure.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -85,7 +86,7 @@ internal sealed class ProcessOutboxJob(
                 id AS {nameof(OutboxMessageResponse.Id)},
                 content AS {nameof(OutboxMessageResponse.Content)}
              FROM attendance.outbox_messages
-             WHERE processed_on_utc IS NULL
+             WHERE {MessageRetryPolicy.DueFilter}
              ORDER BY occurred_on_utc
              LIMIT {outboxOptions.Value.BatchSize}
              FOR UPDATE
@@ -104,23 +105,26 @@ internal sealed class ProcessOutboxJob(
         OutboxMessageResponse outboxMessage,
         Exception? exception)
     {
-        const string sql =
-            """
-            UPDATE attendance.outbox_messages
-            SET processed_on_utc = @ProcessedOnUtc,
-                error = @Error
-            WHERE id = @Id
-            """;
-
-        await connection.ExecuteAsync(
-            sql,
+        int attempts = await connection.ExecuteScalarAsync<int>(
+            MessageRetryPolicy.RecordAttemptSql("attendance.outbox_messages"),
             new
             {
                 outboxMessage.Id,
-                ProcessedOnUtc = dateTimeProvider.UtcNow,
-                Error = exception?.ToString()
+                Now = dateTimeProvider.UtcNow,
+                Error = exception?.ToString(),
+                MessageRetryPolicy.MaxAttempts
             },
             transaction: transaction);
+
+        if (exception is not null && attempts >= MessageRetryPolicy.MaxAttempts)
+        {
+            logger.LogCritical(
+                exception,
+                "{Module} - outbox message {MessageId} dead-lettered after {Attempts} attempts",
+                ModuleName,
+                outboxMessage.Id,
+                attempts);
+        }
     }
 
     internal sealed record OutboxMessageResponse(Guid Id, string Content);

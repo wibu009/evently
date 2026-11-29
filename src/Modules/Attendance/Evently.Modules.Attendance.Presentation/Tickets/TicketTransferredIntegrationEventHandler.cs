@@ -22,7 +22,8 @@ internal sealed class TicketTransferredIntegrationEventHandler(ISender sender)
         Result result = await sender.Send(
             new UpdateTicketOwnerCommand(
                 integrationEvent.TicketId,
-                integrationEvent.ToCustomerId),
+                integrationEvent.ToCustomerId,
+                integrationEvent.Code),
             cancellationToken);
 
         if (result.IsFailure)

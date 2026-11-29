@@ -1,4 +1,4 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 
 namespace Evently.Modules.Events.Domain.Events;
 
@@ -34,6 +34,26 @@ public static class EventErrors
 
     public static readonly Error InvalidAccentColor = Error.Problem("Events.InvalidAccentColor", "The accent color must be a hex color like #7C3AED");
 
+    public static readonly Error InvalidMediaUrl = Error.Problem(
+        "Events.InvalidMediaUrl",
+        "Media must be an absolute http(s) URL (images, .mp4/.webm videos, YouTube or Vimeo links) of at most 500 characters");
+
+    public static readonly Error IncompletePalette = Error.Problem(
+        "Events.IncompletePalette",
+        "A custom palette needs both a background and a text color");
+
+    public static Error UnreadablePalette(double ratio) => Error.Problem(
+        "Events.UnreadablePalette",
+        $"Text on this background would be hard to read (contrast {ratio:0.0}:1, needs at least {EventPageDesign.MinimumContrast}:1)");
+
+    public static Error TaglineTooLong(int max) => Error.Problem("Events.TaglineTooLong", $"The tagline can be at most {max} characters");
+
+    public static Error CaptionTooLong(int max) => Error.Problem("Events.CaptionTooLong", $"A caption can be at most {max} characters");
+
+    public static readonly Error InvalidCoordinates = Error.Problem("Events.InvalidCoordinates", "Latitude and longitude must be given together and be valid coordinates");
+
+    public static readonly Error VenueNameTooLong = Error.Problem("Events.VenueNameTooLong", "The venue name can be at most 120 characters");
+
     public static Error ImageLimitReached(int maxImages)
-        => Error.Problem("Events.ImageLimitReached", $"An event can have at most {maxImages} images");
+        => Error.Problem("Events.ImageLimitReached", $"An event can have at most {maxImages} media items");
 }

@@ -12,7 +12,8 @@ internal sealed class PromoCodeConfiguration : IEntityTypeConfiguration<PromoCod
 
         builder.Property(p => p.Code).HasMaxLength(50);
 
-        builder.HasIndex(p => p.Code).IsUnique();
+        // Codes are unique per organizer: two organizers may both run "EARLYBIRD".
+        builder.HasIndex(p => new { p.OrganizationId, p.Code }).IsUnique();
 
         builder.Property(p => p.Currency).HasMaxLength(3);
     }

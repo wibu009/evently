@@ -1,4 +1,5 @@
-﻿using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
@@ -21,6 +22,7 @@ internal sealed class ClearCartEndpoint : IEndpoint
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
             .RequireAuthorization(Permissions.RemoveFromCart)
+            .RequireAuthorization(AppPolicies.Customer)
             .WithTags(Tags.Carts)
             .WithName("Clear Cart")
             .Produces(StatusCodes.Status204NoContent)

@@ -59,4 +59,41 @@ internal static class KeycloakTestRealm
             cancellationToken);
         updateResponse.EnsureSuccessStatusCode();
     }
+
+    /// <summary>
+    /// Stands in for the user clicking the link of Keycloak's verification email (public sign-ups start
+    /// unverified and cannot sign in until they do).
+    /// </summary>
+    public static async Task MarkEmailVerifiedAsync(string realmBaseUrl, string email, CancellationToken cancellationToken = default)
+    {
+        using HttpClient client = new();
+
+        using FormUrlEncodedContent tokenRequest = new(
+        [
+            new KeyValuePair<string, string>("client_id", "admin-cli"),
+            new KeyValuePair<string, string>("grant_type", "password"),
+            new KeyValuePair<string, string>("username", "admin"),
+            new KeyValuePair<string, string>("password", "admin")
+        ]);
+
+        HttpResponseMessage tokenResponse = await client.PostAsync($"{realmBaseUrl}realms/master/protocol/openid-connect/token", tokenRequest, cancellationToken);
+        tokenResponse.EnsureSuccessStatusCode();
+        Dictionary<string, JsonElement>? token = await tokenResponse.Content.ReadFromJsonAsync<Dictionary<string, JsonElement>>(cancellationToken);
+        client.DefaultRequestHeaders.Authorization = new("Bearer", token!["access_token"].GetString()!);
+
+        List<Dictionary<string, JsonElement>>? users = await client.GetFromJsonAsync<List<Dictionary<string, JsonElement>>>(
+            $"{realmBaseUrl}admin/realms/evently/users?email={Uri.EscapeDataString(email)}&exact=true",
+            cancellationToken);
+        if (users is not { Count: > 0 })
+        {
+            return;
+        }
+
+        string id = users[0]["id"].GetString()!;
+        HttpResponseMessage update = await client.PutAsJsonAsync(
+            $"{realmBaseUrl}admin/realms/evently/users/{id}",
+            new Dictionary<string, object> { ["emailVerified"] = true, ["requiredActions"] = Array.Empty<string>() },
+            cancellationToken);
+        update.EnsureSuccessStatusCode();
+    }
 }

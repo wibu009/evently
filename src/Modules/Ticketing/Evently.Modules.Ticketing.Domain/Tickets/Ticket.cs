@@ -1,4 +1,4 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Orders;
@@ -27,7 +27,7 @@ public sealed class Ticket : Entity
             OrderId = order.Id,
             EventId = ticketType.EventId,
             TicketTypeId = ticketType.Id,
-            Code = $"tc_{Ulid.NewUlid()}",
+            Code = NewCode(),
             CreatedAtUtc = DateTime.UtcNow
         };
 
@@ -36,6 +36,8 @@ public sealed class Ticket : Entity
         return ticket;
     }
     
+    private static string NewCode() => $"tc_{Ulid.NewUlid()}";
+
     public void Archive()
     {
         if (Archived)
@@ -70,7 +72,12 @@ public sealed class Ticket : Entity
 
         CustomerId = toCustomer.Id;
 
-        RaiseDomainEvent(new TicketTransferredDomainEvent(Id, Code, fromCustomer.Id, toCustomer.Id));
+        // The previous holder may still have the old QR (screenshot, print-out):
+        // a transfer always issues a fresh code and the old one stops admitting anyone.
+        string previousCode = Code;
+        Code = NewCode();
+
+        RaiseDomainEvent(new TicketTransferredDomainEvent(Id, previousCode, Code, fromCustomer.Id, toCustomer.Id));
 
         return Result.Success();
     }

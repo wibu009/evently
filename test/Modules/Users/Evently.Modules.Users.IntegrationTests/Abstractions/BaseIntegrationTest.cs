@@ -1,4 +1,4 @@
-﻿using System.Net.Http.Json;
+using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using Bogus;
 using Evently.Modules.Users.Infrastructure.Database;
@@ -54,6 +54,9 @@ public abstract class BaseIntegrationTest : IDisposable
     protected async Task<string> GetAccessTokenAsync(string email, string password)
     {
         using var client = new HttpClient();
+
+        string realmBaseUrl = _options.TokenUrl[.._options.TokenUrl.IndexOf("realms/", StringComparison.Ordinal)];
+        await KeycloakTestRealm.MarkEmailVerifiedAsync(realmBaseUrl, email);
 
         var authRequestParameters = new KeyValuePair<string, string>[]
         {

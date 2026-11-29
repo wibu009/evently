@@ -12,16 +12,16 @@ public class PromoCodeTests : BaseTest
     private static readonly DateTime Now = new(2026, 6, 15, 0, 0, 0, DateTimeKind.Utc);
 
     private static PromoCode CreatePercentagePromoCode(decimal percentage = 10m, int? maxRedemptions = null) =>
-        PromoCode.Create("SUMMER10", DiscountType.Percentage, percentage, "USD", maxRedemptions, ValidFrom, ValidUntil).Value;
+        PromoCode.Create(Guid.CreateVersion7(), "SUMMER10", DiscountType.Percentage, percentage, "USD", maxRedemptions, ValidFrom, ValidUntil).Value;
 
     private static PromoCode CreateFixedPromoCode(decimal amount = 25m) =>
-        PromoCode.Create("SAVE25", DiscountType.FixedAmount, amount, "USD", null, ValidFrom, ValidUntil).Value;
+        PromoCode.Create(Guid.CreateVersion7(), "SAVE25", DiscountType.FixedAmount, amount, "USD", null, ValidFrom, ValidUntil).Value;
 
     [Fact]
     public void Create_ShouldNormalizeCode_ToUpperCase()
     {
         // Arrange + Act
-        PromoCode promoCode = PromoCode.Create(" summer10 ", DiscountType.Percentage, 10m, "USD", null, ValidFrom, ValidUntil).Value;
+        PromoCode promoCode = PromoCode.Create(Guid.CreateVersion7(), " summer10 ", DiscountType.Percentage, 10m, "USD", null, ValidFrom, ValidUntil).Value;
 
         // Assert
         promoCode.Code.Should().Be("SUMMER10");
@@ -31,7 +31,7 @@ public class PromoCodeTests : BaseTest
     public void Create_ShouldReturnFailure_WhenDiscountValueIsNotPositive()
     {
         // Arrange + Act
-        Result<PromoCode> result = PromoCode.Create("X", DiscountType.Percentage, decimal.Zero, "USD", null, ValidFrom, ValidUntil);
+        Result<PromoCode> result = PromoCode.Create(Guid.CreateVersion7(), "X", DiscountType.Percentage, decimal.Zero, "USD", null, ValidFrom, ValidUntil);
 
         // Assert
         result.Error.Should().Be(PromoCodeErrors.InvalidDiscountValue);
@@ -41,7 +41,7 @@ public class PromoCodeTests : BaseTest
     public void Create_ShouldReturnFailure_WhenPercentageDiscountExceeds100()
     {
         // Arrange + Act
-        Result<PromoCode> result = PromoCode.Create("X", DiscountType.Percentage, 150m, "USD", null, ValidFrom, ValidUntil);
+        Result<PromoCode> result = PromoCode.Create(Guid.CreateVersion7(), "X", DiscountType.Percentage, 150m, "USD", null, ValidFrom, ValidUntil);
 
         // Assert
         result.Error.Should().Be(PromoCodeErrors.InvalidPercentageDiscount);
@@ -52,6 +52,7 @@ public class PromoCodeTests : BaseTest
     {
         // Arrange + Act
         Result<PromoCode> result = PromoCode.Create(
+            Guid.CreateVersion7(),
             "X",
             DiscountType.Percentage,
             10m,

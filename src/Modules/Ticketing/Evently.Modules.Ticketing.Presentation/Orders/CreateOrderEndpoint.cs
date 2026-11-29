@@ -1,4 +1,5 @@
-﻿using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
@@ -26,6 +27,7 @@ internal sealed class CreateOrderEndpoint : IEndpoint
                     ApiResults.Problem);
             })
             .RequireAuthorization(Permissions.CreateOrder)
+            .RequireAuthorization(AppPolicies.Customer)
             .WithTags(Tags.Orders)
             .WithName("Create Order")
             .Produces(StatusCodes.Status201Created)

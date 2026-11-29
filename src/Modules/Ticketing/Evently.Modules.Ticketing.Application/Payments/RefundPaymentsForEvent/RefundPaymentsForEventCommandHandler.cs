@@ -1,4 +1,5 @@
-﻿using System.Data.Common;
+using System.Data.Common;
+using Evently.Common.Application.Clock;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
@@ -17,6 +18,7 @@ internal sealed class RefundPaymentsForEventCommandHandler(
     IEventRepository eventRepository,
     IPaymentRepository paymentRepository,
     IOrderRepository orderRepository,
+    IDateTimeProvider dateTimeProvider,
     IUnitOfWork unitOfWork)
     : ICommandHandler<RefundPaymentsForEventCommand>
 {
@@ -33,12 +35,12 @@ internal sealed class RefundPaymentsForEventCommandHandler(
         IEnumerable<Payment> payments = await paymentRepository.GetForEventAsync(@event, cancellationToken);
         foreach (Payment payment in payments)
         {
-            if (payment.Status != PaymentStatus.Succeeded)
+            if (payment.RefundableAmount <= decimal.Zero)
             {
                 continue;
             }
 
-            Result refundResult = payment.Refund(payment.Amount - (payment.AmountRefunded ?? decimal.Zero));
+            Result refundResult = payment.Refund(payment.RefundableAmount, dateTimeProvider.UtcNow);
             if (refundResult.IsFailure)
             {
                 continue;

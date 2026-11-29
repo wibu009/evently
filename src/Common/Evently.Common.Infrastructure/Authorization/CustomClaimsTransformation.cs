@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using Evently.Common.Application.Authorization;
 using Evently.Common.Application.Exceptions;
 using Evently.Common.Domain;
@@ -20,8 +20,12 @@ internal sealed class CustomClaimsTransformation(IServiceScopeFactory serviceSco
         using IServiceScope scope = serviceScopeFactory.CreateScope();
         
         IPermissionService permissionService = scope.ServiceProvider.GetRequiredService<IPermissionService>();
-        string identityId = principal.GetIdentityId();
-        Result<PermissionsResponse> result = await permissionService.GetUserPermissionsAsync(identityId);
+        var identity = new IdentityClaims(
+            principal.GetIdentityId(),
+            principal.FindTokenClaim("email"),
+            principal.FindTokenClaim("given_name"),
+            principal.FindTokenClaim("family_name"));
+        Result<PermissionsResponse> result = await permissionService.GetUserPermissionsAsync(identity);
         if (result.IsFailure)
         {
             throw new EventlyException(nameof(IPermissionService.GetUserPermissionsAsync), result.Error);

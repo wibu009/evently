@@ -82,9 +82,25 @@ IResourceBuilder<ContainerResource> seq = builder
     .WithHttpEndpoint(targetPort: 5341, name: "ingestion")
     .WithEnvironment("ACCEPT_EULA", "Y");
 
+// Payments: the fake gateway by default. For Stripe test mode, set the values once with
+//   dotnet user-secrets set "Parameters:payments-provider" "Stripe"
+//   dotnet user-secrets set "Parameters:stripe-secret-key" "sk_test_..."
+//   dotnet user-secrets set "Parameters:stripe-publishable-key" "pk_test_..."
+//   dotnet user-secrets set "Parameters:stripe-webhook-secret" "whsec_..."   (optional locally)
+IResourceBuilder<ParameterResource> paymentsProvider = builder.AddParameter("payments-provider", "Fake");
+IResourceBuilder<ParameterResource> stripeSecretKey = builder.AddParameter("stripe-secret-key", string.Empty, secret: true);
+IResourceBuilder<ParameterResource> stripePublishableKey = builder.AddParameter("stripe-publishable-key", string.Empty);
+IResourceBuilder<ParameterResource> stripeWebhookSecret = builder.AddParameter("stripe-webhook-secret", string.Empty, secret: true);
+
 // Jaeger is intentionally not hosted here: OpenTelemetry exporters in the APIs
 // automatically target the Aspire dashboard, which replaces Jaeger for traces.
 // (docker-compose still runs Jaeger for the container workflow.)
+
+// Development inbox (Keycloak verification emails, transfer notices): UI http://localhost:8025.
+builder
+    .AddContainer("mailpit", "axllent/mailpit", "v1.21.0")
+    .WithHttpEndpoint(port: 8025, targetPort: 8025, name: "http")
+    .WithEndpoint(port: 1025, targetPort: 1025, name: "smtp");
 
 // ---------------------------------------------------------------------------
 // Applications
@@ -102,6 +118,9 @@ IResourceBuilder<ProjectResource> api = builder
     .WithReference(queue)
     .WaitFor(writeDb)
     .WaitFor(keycloak)
+    .WaitFor(mongo)
+    .WaitFor(cache)
+    .WaitFor(queue)
     .WithEnvironment("Users__KeyCloak__AdminUrl", ReferenceExpression.Create($"{keycloakHttp}/admin/realms/evently/"))
     .WithEnvironment("Users__KeyCloak__TokenUrl", ReferenceExpression.Create($"{keycloakHttp}/realms/evently/protocol/openid-connect/token"))
     .WithEnvironment("Authentication__MetadataAddress", ReferenceExpression.Create($"{keycloakHttp}/realms/evently/.well-known/openid-configuration"))
@@ -109,6 +128,8 @@ IResourceBuilder<ProjectResource> api = builder
     .WithEnvironment("Authentication__TokenValidationParameters__ValidIssuers__1", "http://localhost:18080/realms/evently")
     .WithEnvironment("Authentication__AuthorizedParty", "evently-public-client")
     .WithEnvironment("KeyCloak__HealthUrl", ReferenceExpression.Create($"{keycloakManagement}/health/"))
+    .WithEnvironment("Email__Smtp__Host", "localhost")
+    .WithEnvironment("Email__Smtp__Port", "1025")
     .WithEnvironment("Serilog__WriteTo__1__Args__serverUrl", seqIngestion);
 
 IResourceBuilder<ProjectResource> ticketingApi = builder
@@ -119,12 +140,21 @@ IResourceBuilder<ProjectResource> ticketingApi = builder
     .WithReference(queue)
     .WaitFor(writeDb)
     .WaitFor(keycloak)
+    .WaitFor(mongo)
+    .WaitFor(cache)
+    .WaitFor(queue)
     .WithEnvironment("Authentication__MetadataAddress", ReferenceExpression.Create($"{keycloakHttp}/realms/evently/.well-known/openid-configuration"))
     .WithEnvironment("Authentication__TokenValidationParameters__ValidIssuers__0", ReferenceExpression.Create($"{keycloakHttp}/realms/evently"))
     .WithEnvironment("Authentication__TokenValidationParameters__ValidIssuers__1", "http://localhost:18080/realms/evently")
     .WithEnvironment("Authentication__AuthorizedParty", "evently-public-client")
     .WithEnvironment("KeyCloak__HealthUrl", ReferenceExpression.Create($"{keycloakManagement}/health/"))
-    .WithEnvironment("Serilog__WriteTo__1__Args__serverUrl", seqIngestion);
+    .WithEnvironment("Serilog__WriteTo__1__Args__serverUrl", seqIngestion)
+    .WithEnvironment("Email__Smtp__Host", "localhost")
+    .WithEnvironment("Email__Smtp__Port", "1025")
+    .WithEnvironment("Ticketing__Payments__Provider", paymentsProvider)
+    .WithEnvironment("Ticketing__Payments__Stripe__SecretKey", stripeSecretKey)
+    .WithEnvironment("Ticketing__Payments__Stripe__PublishableKey", stripePublishableKey)
+    .WithEnvironment("Ticketing__Payments__Stripe__WebhookSecret", stripeWebhookSecret);
 
 // React storefront: Vite dev server with hot reload, env vars baked into the bundle.
 // Proxyless endpoint so Vite itself binds the fixed port from vite.config.ts (5173) —
@@ -138,6 +168,19 @@ builder
     .WithEnvironment("VITE_OIDC_AUTHORITY", KeycloakRealm)
     .WithEnvironment("VITE_OIDC_CLIENT_ID", "evently-public-client")
     .WithEndpointProxySupport(false);
+
+// Studio (organizers) and Console (Evently staff): same project, own mode, own OIDC client
+// (client id + acr come from src/Web/.env.studio / .env.console).
+foreach ((string name, int port) in new[] { ("studio", 5174), ("console", 5175) })
+{
+    builder
+        .AddExecutable($"web-{name}", "npm", "../../Web", "run", $"dev:{name}")
+        .WithHttpEndpoint(port: port, name: "http")
+        .WithEnvironment("VITE_API_BASE_URL", "http://localhost:5000")
+        .WithEnvironment("VITE_TICKETING_BASE_URL", "http://localhost:5004")
+        .WithEnvironment("VITE_OIDC_AUTHORITY", KeycloakRealm)
+        .WithEndpointProxySupport(false);
+}
 
 builder
     .AddProject<Projects.Evently_Gateway>("evently-gateway")

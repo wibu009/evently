@@ -3,120 +3,210 @@ using Evently.Modules.Ticketing.Domain.Orders;
 
 namespace Evently.Modules.Ticketing.Domain.Payments;
 
+/// <summary>
+/// The money side of an order. A payment is created together with the order (amount fixed
+/// server-side at checkout) and is completed by the customer through a payment gateway
+/// session. The gateway is the source of truth for whether money moved; this aggregate only
+/// records verified outcomes.
+/// </summary>
 public sealed class Payment : Entity
 {
     private Payment() { }
 
     public Guid Id { get; private set; }
+
     public Guid OrderId { get; private set; }
 
-    /// <summary>
-    /// The gateway reference of the completed charge (e.g. the Stripe PaymentIntent id).
-    /// It stays <c>null</c> while the payment is pending and is set once the charge succeeds.
-    /// </summary>
+    /// <summary>The gateway that holds this payment (e.g. <c>stripe</c>, <c>fake</c>).</summary>
+    public string Provider { get; private set; }
+
+    /// <summary>The gateway's id for this payment (e.g. a Stripe PaymentIntent id).</summary>
     public string? TransactionReference { get; private set; }
+
     public decimal Amount { get; private set; }
+
     public string Currency { get; private set; }
+
     public PaymentStatus Status { get; private set; }
+
     public decimal? AmountRefunded { get; private set; } = decimal.Zero;
+
+    /// <summary>The most recent decline / failure reason reported by the gateway.</summary>
     public string? FailureReason { get; private set; }
+
+    /// <summary>Gateway id of the last declined attempt, so re-reading the same decline is not counted twice.</summary>
+    public string? LastFailedAttemptReference { get; private set; }
+
+    /// <summary>Declined attempts so far. A decline never cancels the order: the customer may retry until the deadline.</summary>
+    public int FailedAttempts { get; private set; }
+
     public DateTime CreatedAtUtc { get; private set; }
+
     public DateTime? PaidAtUtc { get; private set; }
+
+    public DateTime? CanceledAtUtc { get; private set; }
+
     public DateTime? RefundedAtUtc { get; private set; }
 
     public bool IsFullyRefunded => AmountRefunded >= Amount;
 
-    public static Payment Create(Order order, decimal amount, string currency)
+    public decimal RefundableAmount => Status == PaymentStatus.Succeeded ? Amount - (AmountRefunded ?? decimal.Zero) : decimal.Zero;
+
+    public static Payment Create(Order order, decimal amount, string currency, string provider, DateTime utcNow)
     {
-        var payment = new Payment
+        return new Payment
         {
             Id = Guid.CreateVersion7(),
             OrderId = order.Id,
+            Provider = provider,
             TransactionReference = null,
             Amount = amount,
             Currency = currency,
             Status = PaymentStatus.Pending,
-            CreatedAtUtc = DateTime.UtcNow
+            CreatedAtUtc = utcNow
         };
-
-        payment.RaiseDomainEvent(new PaymentCreatedDomainEvent(payment.Id));
-
-        return payment;
     }
 
-    /// <summary>
-    /// Marks the payment as succeeded after the payment gateway accepted the charge.
-    /// This completes the payment step of the order fulfillment saga.
-    /// </summary>
-    public Result Succeed(string transactionReference)
+    /// <summary>Links the gateway payment session created for this payment.</summary>
+    public Result AttachGatewayPayment(string provider, string transactionReference)
     {
         if (Status != PaymentStatus.Pending)
         {
             return Result.Failure(PaymentErrors.NotPending);
+        }
+
+        if (!string.Equals(provider, Provider, StringComparison.Ordinal))
+        {
+            return Result.Failure(PaymentErrors.ProviderMismatch(Provider, provider));
+        }
+
+        if (TransactionReference is not null && TransactionReference != transactionReference)
+        {
+            return Result.Failure(PaymentErrors.GatewayPaymentAlreadyAttached);
         }
 
         TransactionReference = transactionReference;
-        Status = PaymentStatus.Succeeded;
-        PaidAtUtc = DateTime.UtcNow;
-
-        RaiseDomainEvent(new PaymentSucceededDomainEvent(Id, OrderId, transactionReference, Amount, Currency));
 
         return Result.Success();
     }
 
-    /// <summary>
-    /// Marks the payment as failed when the payment gateway rejected the charge.
-    /// The order fulfillment saga compensates by canceling the order and releasing the inventory.
-    /// </summary>
-    public Result Fail(string reason)
+    /// <summary>The gateway declined an attempt. The payment stays open for another try.</summary>
+    public Result RecordFailedAttempt(string reason, string attemptReference)
     {
         if (Status != PaymentStatus.Pending)
         {
             return Result.Failure(PaymentErrors.NotPending);
         }
 
-        Status = PaymentStatus.Failed;
-        FailureReason = reason;
+        if (attemptReference == LastFailedAttemptReference)
+        {
+            return Result.Success();
+        }
 
-        RaiseDomainEvent(new PaymentFailedDomainEvent(Id, OrderId, reason));
+        LastFailedAttemptReference = attemptReference;
+        FailedAttempts++;
+        FailureReason = reason.Length > 500 ? reason[..500] : reason;
+
+        RaiseDomainEvent(new PaymentAttemptFailedDomainEvent(Id, OrderId, FailureReason, FailedAttempts));
 
         return Result.Success();
     }
 
-    public Result Refund(decimal refundAmount)
+    /// <summary>
+    /// Records that the gateway captured the money. Also valid for a payment that was canceled
+    /// (money arrived after the order closed): the capture must be recorded so it can be refunded.
+    /// Idempotent for the same gateway reference.
+    /// </summary>
+    public Result Succeed(string transactionReference, DateTime utcNow)
+    {
+        if (Status == PaymentStatus.Succeeded)
+        {
+            return TransactionReference == transactionReference
+                ? Result.Success()
+                : Result.Failure(PaymentErrors.GatewayPaymentAlreadyAttached);
+        }
+
+        if (Status is not (PaymentStatus.Pending or PaymentStatus.Canceled))
+        {
+            return Result.Failure(PaymentErrors.NotPending);
+        }
+
+        if (TransactionReference is not null && TransactionReference != transactionReference)
+        {
+            return Result.Failure(PaymentErrors.GatewayPaymentAlreadyAttached);
+        }
+
+        bool arrivedLate = Status == PaymentStatus.Canceled;
+
+        TransactionReference = transactionReference;
+        Status = PaymentStatus.Succeeded;
+        PaidAtUtc = utcNow;
+        FailureReason = null;
+
+        RaiseDomainEvent(new PaymentSucceededDomainEvent(Id, OrderId, transactionReference, Amount, Currency, arrivedLate));
+
+        return Result.Success();
+    }
+
+    /// <summary>The order closed without payment; the gateway session must no longer be payable.</summary>
+    public Result Cancel(DateTime utcNow)
+    {
+        if (Status == PaymentStatus.Canceled)
+        {
+            return Result.Success();
+        }
+
+        if (Status != PaymentStatus.Pending)
+        {
+            return Result.Failure(PaymentErrors.NotPending);
+        }
+
+        Status = PaymentStatus.Canceled;
+        CanceledAtUtc = utcNow;
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Refunds part or all of a captured payment. Each refund gets its own id, which the gateway
+    /// call uses as its idempotency key: retries of one refund never pay out twice, while two
+    /// separate refunds of the same amount stay distinct.
+    /// </summary>
+    public Result<Guid> Refund(decimal refundAmount, DateTime utcNow)
     {
         if (Status != PaymentStatus.Succeeded)
         {
-            return Result.Failure(PaymentErrors.NotSucceeded);
+            return Result.Failure<Guid>(PaymentErrors.NotSucceeded);
         }
 
         if (refundAmount <= decimal.Zero)
         {
-            return Result.Failure(PaymentErrors.InvalidRefundAmount);
+            return Result.Failure<Guid>(PaymentErrors.InvalidRefundAmount);
         }
 
         if (AmountRefunded == Amount)
         {
-            return Result.Failure(PaymentErrors.AlreadyRefunded);
+            return Result.Failure<Guid>(PaymentErrors.AlreadyRefunded);
         }
 
         if (AmountRefunded + refundAmount > Amount)
         {
-            return Result.Failure(PaymentErrors.NotEnoughFunds);
+            return Result.Failure<Guid>(PaymentErrors.NotEnoughFunds);
         }
 
+        var refundId = Guid.CreateVersion7();
         AmountRefunded += refundAmount;
 
         if (Amount == AmountRefunded)
         {
-            RefundedAtUtc = DateTime.UtcNow;
-            RaiseDomainEvent(new PaymentRefundedDomainEvent(Id, TransactionReference!, Currency, refundAmount));
+            RefundedAtUtc = utcNow;
+            RaiseDomainEvent(new PaymentRefundedDomainEvent(Id, refundId, Provider, TransactionReference!, Currency, refundAmount));
         }
         else
         {
-            RaiseDomainEvent(new PaymentPartiallyRefundedDomainEvent(Id, TransactionReference!, Currency, refundAmount));
+            RaiseDomainEvent(new PaymentPartiallyRefundedDomainEvent(Id, refundId, Provider, TransactionReference!, Currency, refundAmount));
         }
 
-        return Result.Success();
+        return refundId;
     }
 }
