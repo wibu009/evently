@@ -1,4 +1,4 @@
-﻿using Evently.Common.Application.Authorization;
+using Evently.Common.Application.Authorization;
 using Evently.Common.Application.Caching;
 using Evently.Common.Domain;
 using Evently.Modules.Users.IntegrationEvents.Users;
@@ -14,8 +14,9 @@ internal sealed class PermissionService(
     private static readonly TimeSpan DefaultExpiration = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan LocalCacheExpiration = TimeSpan.FromMinutes(5);
     
-    public async Task<Result<PermissionsResponse>> GetUserPermissionsAsync(string identityId)
+    public async Task<Result<PermissionsResponse>> GetUserPermissionsAsync(IdentityClaims identity)
     {
+        string identityId = identity.IdentityId;
         PermissionsResponse? permissionsResponse = await cacheService.GetAsync<PermissionsResponse>(CreateCacheKey(identityId));
         
         if (permissionsResponse is not null)
@@ -23,7 +24,7 @@ internal sealed class PermissionService(
             return permissionsResponse;
         }
         
-        var request = new GetUserPermissionsRequest(identityId);
+        var request = new GetUserPermissionsRequest(identityId, identity.Email, identity.FirstName, identity.LastName);
         
         Response<PermissionsResponse, Error> response = await requestClient.GetResponse<PermissionsResponse, Error>(request);
         

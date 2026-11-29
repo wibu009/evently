@@ -21,7 +21,7 @@ internal sealed class GetMyPermissionsEndpoint : IEndpoint
     {
         app.MapGet("users/my-permissions", async (ICurrentActor actor, IPermissionService permissionService) =>
             {
-                Result<PermissionsResponse> result = await permissionService.GetUserPermissionsAsync(actor.IdentityId);
+                Result<PermissionsResponse> result = await permissionService.GetUserPermissionsAsync(new IdentityClaims(actor.IdentityId, null, null, null));
 
                 return result.Match(Results.Ok, ApiResults.Problem);
             })

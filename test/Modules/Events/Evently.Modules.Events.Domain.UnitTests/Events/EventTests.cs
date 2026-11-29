@@ -1,4 +1,4 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 using Evently.Modules.Events.Domain.Categories;
 using Evently.Modules.Events.Domain.Events;
 using Evently.Modules.Events.Domain.UnitTests.Abstractions;
@@ -19,6 +19,7 @@ public class EventTests : BaseTest
         // Act
         Result<Event> result = Event.Create(
             category,
+            Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
@@ -39,6 +40,7 @@ public class EventTests : BaseTest
         // Act
         Result<Event> result = Event.Create(
             category,
+            Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
@@ -62,6 +64,7 @@ public class EventTests : BaseTest
 
         Result<Event> result = Event.Create(
             category,
+            Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
@@ -70,10 +73,10 @@ public class EventTests : BaseTest
 
         Event @event = result.Value;
 
-        @event.Publish();
+        @event.Publish(DateTime.UtcNow);
 
         //Act
-        Result publishResult = @event.Publish();
+        Result publishResult = @event.Publish(DateTime.UtcNow);
 
         //Assert
         publishResult.Error.Should().Be(EventErrors.NotDraft);
@@ -89,6 +92,7 @@ public class EventTests : BaseTest
 
         Result<Event> result = Event.Create(
             category,
+            Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
@@ -98,7 +102,7 @@ public class EventTests : BaseTest
         Event @event = result.Value;
 
         //Act
-        @event.Publish();
+        @event.Publish(DateTime.UtcNow);
 
         //Assert
         EventPublishedDomainEvent domainEvent =
@@ -116,6 +120,7 @@ public class EventTests : BaseTest
 
         Result<Event> result = Event.Create(
             category,
+            Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
@@ -143,6 +148,7 @@ public class EventTests : BaseTest
 
         Result<Event> result = Event.Create(
             category,
+            Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
@@ -170,6 +176,7 @@ public class EventTests : BaseTest
 
         Result<Event> result = Event.Create(
             category,
+            Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
@@ -196,6 +203,7 @@ public class EventTests : BaseTest
 
         Result<Event> result = Event.Create(
             category,
+            Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),

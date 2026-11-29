@@ -1,4 +1,4 @@
-﻿using Evently.Modules.Users.Domain.Users;
+using Evently.Modules.Users.Domain.Users;
 using Evently.Modules.Users.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,6 +10,24 @@ internal sealed class UserRepository(UsersDbContext context) : IUserRepository
     {
         return await context.Users.SingleOrDefaultAsync(u => u.Id == id, cancellationToken);
     }
+
+    public async Task<User?> GetByEmailWithRolesAsync(string email, CancellationToken cancellationToken = default)
+    {
+        return await context.Users
+            .Include(u => u.Roles)
+            .SingleOrDefaultAsync(u => u.Email == email, cancellationToken);
+    }
+
+    public void AttachRole(Role role)
+    {
+        if (context.Entry(role).State == EntityState.Detached)
+        {
+            context.Attach(role);
+        }
+    }
+
+    public Task<bool> ExistsByIdentityAsync(string identityId, CancellationToken cancellationToken = default) =>
+        context.Users.AnyAsync(u => u.IdentityId == identityId, cancellationToken);
 
     public void Insert(User user)
     {

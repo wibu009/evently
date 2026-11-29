@@ -1,3 +1,5 @@
+using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
@@ -13,14 +15,14 @@ internal sealed class UpdateEventEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapPut("events/{id:guid}", async (Guid id, Request request, ISender sender) =>
+        app.MapPut("events/{id:guid}", async (Guid id, Request request, ICurrentActor actor, ISender sender) =>
             {
                 Result result = await sender.Send(
-                    new UpdateEventCommand(id, request.Title, request.Description, request.Location));
+                    new UpdateEventCommand(actor.Id, id, request.Title, request.Description, request.Location));
 
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
-            .RequireAuthorization(Permissions.ModifyEvents)
+            .RequireAuthorization(AppPolicies.Organizer)
             .WithTags(Tags.Events)
             .WithName("Update Event")
             .Produces(StatusCodes.Status204NoContent)

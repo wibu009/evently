@@ -1,8 +1,8 @@
-﻿using Evently.Common.Application.EventBus;
+using Evently.Common.Application.EventBus;
 using Evently.Common.Application.Exceptions;
 using Evently.Common.Domain;
-using Evently.Modules.Events.IntegrationEvents;
 using Evently.Modules.Events.IntegrationEvents.Events;
+using Evently.Modules.Events.IntegrationEvents;
 using Evently.Modules.Ticketing.Application.Events.CreateEvent;
 using MediatR;
 
@@ -17,6 +17,7 @@ internal sealed class EventPublishedIntegrationEventHandler(ISender sender) : In
         Result result = await sender.Send(
             new CreateEventCommand(
                 integrationEvent.EventId,
+                integrationEvent.OrganizationId,
                 integrationEvent.Title,
                 integrationEvent.Description,
                 integrationEvent.Location,
@@ -29,7 +30,8 @@ internal sealed class EventPublishedIntegrationEventHandler(ISender sender) : In
                         t.Name,
                         t.Price,
                         t.Currency,
-                        t.Quantity))]),
+                        t.Quantity,
+                        t.MaxPerOrder))]),
             cancellationToken);
 
         if (result.IsFailure)

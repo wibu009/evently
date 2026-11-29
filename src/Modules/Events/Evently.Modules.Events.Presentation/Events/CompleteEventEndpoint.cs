@@ -1,3 +1,5 @@
+using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
@@ -13,13 +15,13 @@ internal sealed class CompleteEventEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapPut("events/{id:guid}/complete", async (Guid id, ISender sender) =>
+        app.MapPut("events/{id:guid}/complete", async (Guid id, ICurrentActor actor, ISender sender) =>
             {
-                Result result = await sender.Send(new CompleteEventCommand(id));
+                Result result = await sender.Send(new CompleteEventCommand(actor.Id, id));
 
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
-            .RequireAuthorization(Permissions.ModifyEvents)
+            .RequireAuthorization(AppPolicies.Organizer)
             .WithTags(Tags.Events)
             .WithName("Complete Event")
             .Produces(StatusCodes.Status204NoContent)

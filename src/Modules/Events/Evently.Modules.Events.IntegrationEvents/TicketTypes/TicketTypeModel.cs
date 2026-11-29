@@ -8,4 +8,7 @@ public sealed class TicketTypeModel
     public decimal Price { get; init; }
     public string Currency { get; init; }
     public decimal Quantity { get; init; }
+
+    /// <summary>Most tickets of this tier one order may hold (defaults to 10 for older messages).</summary>
+    public int MaxPerOrder { get; init; } = 10;
 }

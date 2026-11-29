@@ -1,7 +1,9 @@
+using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
-using Evently.Modules.Ticketing.Application.Orders.CancelOrder;
+using Evently.Modules.Ticketing.Application.Orders.RequestOrderCancellation;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -13,22 +15,22 @@ internal sealed class CancelOrderEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapPut("orders/{id:guid}/cancel", async (Guid id, Request request, ISender sender) =>
+        app.MapPut("orders/{id:guid}/cancel", async (Guid id, Request request, ICurrentActor actor, ISender sender) =>
             {
-                Result result = await sender.Send(new CancelOrderCommand(id, request.Reason));
+                Result result = await sender.Send(new RequestOrderCancellationCommand(id, actor.Id, request.Reason));
 
-                return result.Match(Results.NoContent, ApiResults.Problem);
+                return result.Match(() => Results.Accepted(), ApiResults.Problem);
             })
             .RequireAuthorization(Permissions.CancelOrder)
+            .RequireAuthorization(AppPolicies.Customer)
             .WithTags(Tags.Orders)
             .WithName("Cancel Order")
-            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status202Accepted)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .ProducesProblem(StatusCodes.Status500InternalServerError)
-            .WithSummary("Cancels an order")
-            .WithDescription("Cancels a pending order and releases the reserved ticket inventory. Paid orders are refunded instead: the payment is refunded, the issued tickets are invalidated and the inventory is released.");
+            .WithSummary("Asks to cancel one of the caller's orders")
+            .WithDescription("Unpaid orders are released (the payment session is closed first); paid orders are refunded and their tickets voided. The work happens asynchronously in the order fulfilment saga — poll the order to follow it.");
     }
 
     internal sealed record Request(string? Reason);

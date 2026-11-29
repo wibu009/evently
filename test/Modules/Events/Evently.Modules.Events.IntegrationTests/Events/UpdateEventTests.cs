@@ -3,6 +3,7 @@ using Evently.Modules.Events.Application.Events.GetEvent;
 using Evently.Modules.Events.Application.Events.UpdateEvent;
 using Evently.Modules.Events.Domain.Events;
 using Evently.Modules.Events.IntegrationTests.Abstractions;
+using Evently.Modules.Events.Domain.Organizations;
 using FluentAssertions;
 
 namespace Evently.Modules.Events.IntegrationTests.Events;
@@ -14,7 +15,8 @@ public class UpdateEventTests(IntegrationTestWebAppFactory factory) : BaseIntegr
     {
         // Arrange
         var command = new UpdateEventCommand(
-            Guid.CreateVersion7(),
+                CommandHelpers.ActorId,
+                Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),
             Faker.Address.StreetAddress());
@@ -23,7 +25,7 @@ public class UpdateEventTests(IntegrationTestWebAppFactory factory) : BaseIntegr
         Result result = await Sender.Send(command);
 
         // Assert
-        result.Error.Should().Be(EventErrors.NotFound(command.EventId));
+        result.Error.Should().Be(OrganizationErrors.AccessDenied);
     }
 
     [Fact]
@@ -39,7 +41,9 @@ public class UpdateEventTests(IntegrationTestWebAppFactory factory) : BaseIntegr
         string newDescription = Faker.Lorem.Sentence();
         string newLocation = Faker.Address.StreetAddress();
 
-        var command = new UpdateEventCommand(eventId, newTitle, newDescription, newLocation);
+        var command = new UpdateEventCommand(
+                CommandHelpers.ActorId,
+                eventId, newTitle, newDescription, newLocation);
 
         // Act
         Result result = await Sender.Send(command);

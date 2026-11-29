@@ -1,4 +1,6 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authorization;
+using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
 using Evently.Modules.Attendance.Application.EventStatistics.GetEventStatistics;
@@ -13,13 +15,13 @@ internal sealed class GetEventStatisticsEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapGet("event-statistics/{eventId:guid}", async (Guid eventId, ISender sender) =>
+        app.MapGet("event-statistics/{eventId:guid}", async (Guid eventId, ICurrentActor actor, ISender sender) =>
             {
-                Result<Application.EventStatistics.EventStatistics> result = await sender.Send(new GetEventStatisticsQuery(eventId));
+                Result<Application.EventStatistics.EventStatistics> result = await sender.Send(new GetEventStatisticsQuery(actor.Id, eventId));
 
                 return result.Match(Results.Ok, ApiResults.Problem);
             })
-            .RequireAuthorization(Permissions.GetEventStatistics)
+            .RequireAuthorization(AppPolicies.Organizer)
             .WithTags(Tags.EventStatistics)
             .WithName("Get Event Statistics")
             .Produces<Application.EventStatistics.EventStatistics>(StatusCodes.Status200OK)

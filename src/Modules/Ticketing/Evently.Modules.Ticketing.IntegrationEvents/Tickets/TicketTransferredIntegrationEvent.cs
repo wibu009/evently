@@ -4,15 +4,17 @@ namespace Evently.Modules.Ticketing.IntegrationEvents.Tickets;
 
 public sealed class TicketTransferredIntegrationEvent(
     Guid id,
-    DateTime occuredOnUtc,
+    DateTime occurredOnUtc,
     Guid ticketId,
+    string previousCode,
     string code,
     Guid fromCustomerId,
     Guid toCustomerId)
-    : IntegrationEvent(id, occuredOnUtc)
+    : IntegrationEvent(id, occurredOnUtc)
 {
     public Guid TicketId { get; init; } = ticketId;
 
+    public string PreviousCode { get; init; } = previousCode;
     public string Code { get; init; } = code;
 
     public Guid FromCustomerId { get; init; } = fromCustomerId;

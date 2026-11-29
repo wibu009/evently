@@ -1,4 +1,4 @@
-﻿using Evently.Common.Application.Messaging;
+using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Users.Application.Abstractions.Data;
 using Evently.Modules.Users.Application.Abstractions.Identity;
@@ -15,7 +15,7 @@ internal sealed class RegisterUserCommandHandler(
     public async Task<Result<Guid>> Handle(RegisterUserCommand request, CancellationToken cancellationToken)
     {
         Result<string> result = await identityProviderService.RegisterUserAsync(
-            new UserModel(request.Email, request.Password, request.FirstName, request.LastName),
+            new UserModel(request.Email, request.Password, request.FirstName, request.LastName, request.EmailVerified),
             cancellationToken);
         if (result.IsFailure)
         {

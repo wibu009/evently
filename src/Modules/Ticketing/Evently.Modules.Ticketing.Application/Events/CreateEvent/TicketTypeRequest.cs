@@ -6,4 +6,5 @@ public sealed record TicketTypeRequest(
     string Name,
     decimal Price,
     string Currency,
-    decimal Quantity);
+    decimal Quantity,
+    int MaxPerOrder = 10);

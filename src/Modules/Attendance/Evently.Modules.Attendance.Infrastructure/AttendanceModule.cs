@@ -6,6 +6,7 @@ using Evently.Common.Infrastructure.Configuration;
 using Evently.Common.Infrastructure.Outbox;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Modules.Attendance.Application.Abstractions.Data;
+using Evently.Modules.Attendance.Application.Abstractions.Organizations;
 using Evently.Modules.Attendance.Application.EventStatistics;
 using Evently.Modules.Attendance.Domain.Attendees;
 using Evently.Modules.Attendance.Domain.Events;
@@ -14,6 +15,7 @@ using Evently.Modules.Attendance.Infrastructure.Attendees;
 using Evently.Modules.Attendance.Infrastructure.Database;
 using Evently.Modules.Attendance.Infrastructure.Events;
 using Evently.Modules.Attendance.Infrastructure.Inbox;
+using Evently.Modules.Attendance.Infrastructure.Organizations;
 using Evently.Modules.Attendance.Infrastructure.Outbox;
 using Evently.Modules.Attendance.Infrastructure.Tickets;
 using Evently.Modules.Events.IntegrationEvents;
@@ -23,6 +25,7 @@ using Evently.Modules.Ticketing.IntegrationEvents.Tickets;
 using Evently.Modules.Users.IntegrationEvents;
 using Evently.Modules.Users.IntegrationEvents.Users;
 using MassTransit;
+using MediatR;
 using MassTransit.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -81,6 +84,11 @@ public static class AttendanceModule
         #region Tickets
 
         services.AddScoped<ITicketRepository, TicketRepository>();
+
+        // Tenant isolation: door check-in and dashboards only for the organizer's own events.
+        services.AddScoped<IOrganizationAccessReader, OrganizationAccessReader>();
+        services.AddScoped<IOrganizationMembershipStore, OrganizationMembershipStore>();
+        services.AddScoped(typeof(IPipelineBehavior<,>), typeof(OrganizationAccessBehavior<,>));
 
         #endregion
 

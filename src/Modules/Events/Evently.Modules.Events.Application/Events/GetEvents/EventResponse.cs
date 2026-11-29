@@ -11,5 +11,6 @@ public sealed record EventResponse(
     DateTime StartAtUtc,
     DateTime? EndAtUtc,
     string Status,
-    string? CoverImageUrl);
+    string? CoverImageUrl,
+    string? AccentColor);
 

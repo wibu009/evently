@@ -27,6 +27,11 @@ public sealed class TicketingWebAppFactory(TestEnvironment env) : WebApplication
                 cfg.Sources.Remove(envSource);
             }
             cfg.AddEnvironmentVariables();
+            // Tests own their data: the development order seeder must never place orders here.
+            cfg.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["SampleData:Enabled"] = "false"
+            });
         });
     }
 }

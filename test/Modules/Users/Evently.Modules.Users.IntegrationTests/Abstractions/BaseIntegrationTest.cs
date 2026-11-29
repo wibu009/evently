@@ -1,4 +1,4 @@
-﻿using System.Net.Http.Json;
+using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using Bogus;
 using Evently.Modules.Users.Infrastructure.Database;
@@ -21,6 +21,13 @@ public abstract class BaseIntegrationTest : IDisposable
     protected readonly ISender Sender;
     protected readonly UsersDbContext DbContext;
     protected readonly HttpClient HttpClient;
+
+    /// <summary>
+    /// The test realm enforces a password policy (length(8) and digits(1)) on
+    /// credential creation; Faker.Internet.Password() violates it at random,
+    /// so registrations use a generated, policy-compliant password.
+    /// </summary>
+    protected static string NewValidPassword() => $"Test-{Faker.Random.Number(100000, 999999)}!a";
     
     protected BaseIntegrationTest(IntegrationTestWebAppFactory factory)
     {
@@ -47,6 +54,9 @@ public abstract class BaseIntegrationTest : IDisposable
     protected async Task<string> GetAccessTokenAsync(string email, string password)
     {
         using var client = new HttpClient();
+
+        string realmBaseUrl = _options.TokenUrl[.._options.TokenUrl.IndexOf("realms/", StringComparison.Ordinal)];
+        await KeycloakTestRealm.MarkEmailVerifiedAsync(realmBaseUrl, email);
 
         var authRequestParameters = new KeyValuePair<string, string>[]
         {

@@ -1,0 +1,103 @@
+import { lazy, Suspense } from "react"
+import { Navigate, Outlet, Route, Routes } from "react-router"
+
+import { RouteErrorBoundary } from "@/app/error-boundary"
+import { RequireAuth } from "@/features/auth"
+import { LoadingState } from "@/shared/components/states"
+import { OrgProvider, useOrg } from "./org-context"
+import { StudioShell } from "./shell"
+import type { OrgCapability } from "./types"
+
+const page = <T extends Record<string, React.ComponentType>>(loader: () => Promise<T>, name: keyof T) =>
+  lazy(() => loader().then((m) => ({ default: m[name] as React.ComponentType })))
+
+const AuthCallbackPage = page(() => import("@/features/auth/pages/auth-callback.page"), "AuthCallbackPage")
+const OnboardingPage = page(() => import("./pages/onboarding.page"), "OnboardingPage")
+const OverviewPage = page(() => import("./pages/overview.page"), "OverviewPage")
+const EventsPage = page(() => import("./pages/events.page"), "EventsPage")
+const EventEditorPage = page(() => import("./pages/event-editor.page"), "EventEditorPage")
+const DoorPage = page(() => import("./pages/door.page"), "DoorPage")
+const PromoCodesPage = page(() => import("./pages/promo-codes.page"), "PromoCodesPage")
+const SalesPage = page(() => import("./pages/sales.page"), "SalesPage")
+const TeamPage = page(() => import("./pages/team.page"), "TeamPage")
+const ActivityPage = page(() => import("./pages/activity.page"), "ActivityPage")
+const SettingsPage = page(() => import("./pages/settings.page"), "SettingsPage")
+const LegalPage = page(() => import("./pages/legal.page"), "LegalPage")
+const StatementPage = page(() => import("./pages/statement.page"), "StatementPage")
+
+function Page({ capability, children }: { capability?: OrgCapability; children: React.ReactNode }) {
+  const { can } = useOrg()
+  const content = <Suspense fallback={<LoadingState className="min-h-[50svh]" />}>{children}</Suspense>
+
+  if (capability && !can(capability)) {
+    return (
+      <div className="flex min-h-[50svh] flex-col items-center justify-center gap-3 text-center">
+        <p className="text-display text-4xl uppercase">Not your role</p>
+        <p className="max-w-sm text-muted-foreground">Your role in this organization doesn’t include this. An owner can change it on the Team page.</p>
+      </div>
+    )
+  }
+
+  return <RouteErrorBoundary>{content}</RouteErrorBoundary>
+}
+
+/** Before the first organization exists there is nothing to show but onboarding. */
+function RequireOrganization() {
+  const { organizations, isLoading } = useOrg()
+
+  if (isLoading) return <LoadingState className="min-h-svh" />
+  if (organizations.length === 0) return <Navigate to="/new" replace />
+
+  return <Outlet />
+}
+
+/**
+ * Studio: organizations run their own events, door, promotions and revenue. Any signed-in person
+ * can open an organization; Evently staff accounts are refused by the identity provider and the API.
+ */
+export function StudioApp() {
+  return (
+    <Routes>
+      {/* Outside OrgProvider on purpose: no session exists yet, so it must not use the org context
+          (it did, through <Page>, and every Studio sign-in ended on a blank callback page). */}
+      <Route
+        path="/auth/callback"
+        element={
+          <RouteErrorBoundary>
+            <Suspense fallback={<LoadingState className="min-h-svh" />}>
+              <AuthCallbackPage />
+            </Suspense>
+          </RouteErrorBoundary>
+        }
+      />
+      <Route element={<RequireAuth />}>
+        <Route
+          element={
+            <OrgProvider>
+              <Outlet />
+            </OrgProvider>
+          }
+        >
+          <Route path="/new" element={<Page><OnboardingPage /></Page>} />
+          <Route element={<RequireOrganization />}>
+            <Route element={<StudioShell />}>
+              <Route index element={<Page capability="View"><OverviewPage /></Page>} />
+              <Route path="events" element={<Page capability="View"><EventsPage /></Page>} />
+              <Route path="events/new" element={<Page capability="ManageEvents"><EventEditorPage /></Page>} />
+              <Route path="events/:eventId" element={<Page capability="ManageEvents"><EventEditorPage /></Page>} />
+              <Route path="door" element={<Page capability="CheckIn"><DoorPage /></Page>} />
+              <Route path="promotions" element={<Page capability="ManagePromotions"><PromoCodesPage /></Page>} />
+              <Route path="sales" element={<Page capability="ViewSales"><SalesPage /></Page>} />
+              <Route path="team" element={<Page capability="ManageMembers"><TeamPage /></Page>} />
+              <Route path="activity" element={<Page capability="ManageMembers"><ActivityPage /></Page>} />
+              <Route path="settings" element={<Page capability="ManageMembers"><SettingsPage /></Page>} />
+              <Route path="legal" element={<Page capability="ViewSales"><LegalPage /></Page>} />
+              <Route path="statements/:year" element={<Page capability="ViewSales"><StatementPage /></Page>} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Route>
+        </Route>
+      </Route>
+    </Routes>
+  )
+}

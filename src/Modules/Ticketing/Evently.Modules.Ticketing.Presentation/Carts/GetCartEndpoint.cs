@@ -1,9 +1,10 @@
-﻿using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
-using Evently.Modules.Ticketing.Application.Carts;
 using Evently.Modules.Ticketing.Application.Carts.GetCart;
+using Evently.Modules.Ticketing.Application.Carts;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -22,6 +23,7 @@ internal sealed class GetCartEndpoint : IEndpoint
                 return result.Match(Results.Ok<Cart>, ApiResults.Problem);
             })
             .RequireAuthorization(Permissions.GetCart)
+            .RequireAuthorization(AppPolicies.Customer)
             .WithTags(Tags.Carts)
             .WithName("Get Cart")
             .Produces<Cart>(StatusCodes.Status200OK)

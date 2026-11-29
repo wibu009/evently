@@ -41,8 +41,11 @@ public class PromoCodeTests(IntegrationTestWebAppFactory factory) : BaseIntegrat
     {
         //Arrange
         await CleanDatabaseAsync();
+        await Sender.JoinOrganizationAsync(CommandHelpers.ActorId, CommandHelpers.OrganizationId);
 
         var createCommand = new CreatePromoCodeCommand(
+            CommandHelpers.ActorId,
+            CommandHelpers.OrganizationId,
             "SUMMER10",
             (int)DiscountType.Percentage,
             10m,
@@ -73,6 +76,8 @@ public class PromoCodeTests(IntegrationTestWebAppFactory factory) : BaseIntegrat
         await Sender.CreateEventWithTicketTypeAsync(eventId, ticketTypeId, 5m);
 
         Result<Guid> promoCodeResult = await Sender.Send(new CreatePromoCodeCommand(
+            CommandHelpers.ActorId,
+            CommandHelpers.OrganizationId,
             "SUMMER10",
             (int)DiscountType.Percentage,
             10m,
@@ -118,6 +123,8 @@ public class PromoCodeTests(IntegrationTestWebAppFactory factory) : BaseIntegrat
         await Sender.CreateEventWithTicketTypeAsync(eventId, ticketTypeId, 5m);
 
         Guid promoCodeId = (await Sender.Send(new CreatePromoCodeCommand(
+            CommandHelpers.ActorId,
+            CommandHelpers.OrganizationId,
             "SUMMER10",
             (int)DiscountType.Percentage,
             10m,

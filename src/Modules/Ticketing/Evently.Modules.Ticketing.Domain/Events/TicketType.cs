@@ -14,13 +14,19 @@ public sealed class TicketType : Entity
     public decimal Quantity { get; private set; }
     public decimal AvailableQuantity { get; private set; }
 
+    /// <summary>Most tickets of this tier one order may hold (replicated from the Events module).</summary>
+    public int MaxPerOrder { get; private set; } = DefaultMaxPerOrder;
+
+    public const int DefaultMaxPerOrder = 10;
+
     public static TicketType Create(
         Guid id,
         Guid eventId,
         string name,
         decimal price,
         string currency,
-        decimal quantity)
+        decimal quantity,
+        int maxPerOrder = DefaultMaxPerOrder)
     {
         var ticketType = new TicketType
         {
@@ -30,12 +36,25 @@ public sealed class TicketType : Entity
             Price = price,
             Currency = currency,
             Quantity = quantity,
-            AvailableQuantity = quantity
+            AvailableQuantity = quantity,
+            MaxPerOrder = maxPerOrder > 0 ? maxPerOrder : DefaultMaxPerOrder
         };
         
         return ticketType;
     }
     
+    public void UpdateMaxPerOrder(int maxPerOrder)
+    {
+        if (maxPerOrder > 0)
+        {
+            MaxPerOrder = maxPerOrder;
+        }
+    }
+
+    /// <summary>Whether one order may hold <paramref name="quantity"/> tickets of this tier.</summary>
+    public Result CheckOrderLimit(decimal quantity) =>
+        quantity > MaxPerOrder ? Result.Failure(TicketTypeErrors.MaxPerOrderExceeded(Name, MaxPerOrder)) : Result.Success();
+
     public void UpdatePrice(decimal price)
     {
         if (Price == price)

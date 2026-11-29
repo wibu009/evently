@@ -1,3 +1,5 @@
+using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
@@ -13,13 +15,13 @@ internal sealed class DeactivatePromoCodeEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapPut("promo-codes/{id:guid}/deactivate", async (Guid id, ISender sender) =>
+        app.MapPut("promo-codes/{id:guid}/deactivate", async (Guid id, ICurrentActor actor, ISender sender) =>
             {
-                Result result = await sender.Send(new DeactivatePromoCodeCommand(id));
+                Result result = await sender.Send(new DeactivatePromoCodeCommand(actor.Id, id));
 
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
-            .RequireAuthorization(Permissions.RemovePromoCode)
+            .RequireAuthorization(AppPolicies.Organizer)
             .WithTags(Tags.PromoCodes)
             .WithName("Deactivate Promo Code")
             .Produces(StatusCodes.Status204NoContent)

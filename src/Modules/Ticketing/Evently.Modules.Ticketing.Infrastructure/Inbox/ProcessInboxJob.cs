@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using System.Data.Common;
 using System.Reflection;
 using Dapper;
@@ -6,6 +6,7 @@ using Evently.Common.Application.Clock;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.EventBus;
 using Evently.Common.Infrastructure.Inbox;
+using Evently.Common.Infrastructure.Messaging;
 using Evently.Common.Infrastructure.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -85,7 +86,7 @@ internal sealed class ProcessInboxJob(
                 id AS {nameof(InboxMessageResponse.Id)},
                 content AS {nameof(InboxMessageResponse.Content)}
              FROM ticketing.inbox_messages
-             WHERE processed_on_utc IS NULL
+             WHERE {MessageRetryPolicy.DueFilter}
              ORDER BY occurred_on_utc
              LIMIT {inboxOptions.Value.BatchSize}
              FOR UPDATE
@@ -104,22 +105,25 @@ internal sealed class ProcessInboxJob(
         InboxMessageResponse inboxMessage,
         Exception? exception)
     {
-        const string sql =
-            """
-            UPDATE ticketing.inbox_messages
-            SET processed_on_utc = @ProcessedOnUtc,
-                error = @Error
-            WHERE id = @Id
-            """;
-
-        await connection.ExecuteAsync(
-            sql,
+        int attempts = await connection.ExecuteScalarAsync<int>(
+            MessageRetryPolicy.RecordAttemptSql("ticketing.inbox_messages"),
             new
             {
                 inboxMessage.Id,
-                ProcessedOnUtc = dateTimeProvider.UtcNow,
-                Error = exception?.ToString()
+                Now = dateTimeProvider.UtcNow,
+                Error = exception?.ToString(),
+                MessageRetryPolicy.MaxAttempts
             },
             transaction: transaction);
+
+        if (exception is not null && attempts >= MessageRetryPolicy.MaxAttempts)
+        {
+            logger.LogCritical(
+                exception,
+                "{Module} - inbox message {MessageId} dead-lettered after {Attempts} attempts",
+                ModuleName,
+                inboxMessage.Id,
+                attempts);
+        }
     }
 }

@@ -1,4 +1,4 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 using Evently.Modules.Events.Domain.Categories;
 
 #pragma warning disable CA1054 // Image/banner URLs are stored as validated strings by design (EF-mapped value, validated as absolute http(s) at the application boundary).
@@ -13,12 +13,27 @@ public sealed class Event : Entity
     
     public Guid Id { get; private init; }
     public Guid CategoryId { get; private set; }
+
+    /// <summary>The organization that runs (and earns from) this event.</summary>
+    public Guid OrganizationId { get; private init; }
     public string Title { get; private set; }
     public string Description { get; private set; }
     public string Location { get; private set; }
     public DateTime StartAtUtc { get; private set; }
     public DateTime? EndAtUtc { get; private set; }
     public EventStatus Status { get; private set; }
+
+    public DateTime? PublishedAtUtc { get; private set; }
+
+    /// <summary>Name of the place, e.g. "Harbour Hall". <see cref="Location"/> holds the street address.</summary>
+    public string? VenueName { get; private set; }
+
+    public double? Latitude { get; private set; }
+
+    public double? Longitude { get; private set; }
+
+    /// <summary>The organizer's own venue / floor plan image (zones, stages, entrances).</summary>
+    public string? VenueMapUrl { get; private set; }
 
     /// <summary>
     /// Optional hero banner shown on the event detail page. Falls back to the
@@ -32,11 +47,26 @@ public sealed class Event : Entity
     /// </summary>
     public string? AccentColor { get; private set; }
 
+    public EventPageLayout Layout { get; private set; }
+
+    public EventTypeface Typeface { get; private set; }
+
+    public EventTexture Texture { get; private set; }
+
+    /// <summary>Custom page background (hex). Set together with <see cref="ForegroundColor"/>, contrast-checked.</summary>
+    public string? BackgroundColor { get; private set; }
+
+    public string? ForegroundColor { get; private set; }
+
+    /// <summary>A one-line hook shown under the title.</summary>
+    public string? Tagline { get; private set; }
+
     private readonly List<EventImage> _images = [];
     public IReadOnlyCollection<EventImage> Images => [.. _images];
 
     public static Result<Event> Create(
         Category category,
+        Guid organizationId,
         string title,
         string description,
         string location,
@@ -52,6 +82,7 @@ public sealed class Event : Entity
         {
             Id = Guid.CreateVersion7(),
             CategoryId = category.Id,
+            OrganizationId = organizationId,
             Title = title,
             Description = description,
             Location = location,
@@ -65,7 +96,7 @@ public sealed class Event : Entity
         return @event;
     }
 
-    public Result Publish()
+    public Result Publish(DateTime utcNow)
     {
         if (Status != EventStatus.Draft)
         {
@@ -73,6 +104,7 @@ public sealed class Event : Entity
         }
         
         Status = EventStatus.Published;
+        PublishedAtUtc = utcNow;
         
         RaiseDomainEvent(new EventPublishedDomainEvent(Id));
         
@@ -172,7 +204,7 @@ public sealed class Event : Entity
     /// </summary>
     public const int MaxImagesPerEvent = 8;
 
-    public Result<EventImage> AddImage(string imageUrl)
+    public Result<EventImage> AddMedia(string url, EventMediaKind? kind, string? caption, DateTime utcNow)
     {
         if (Status == EventStatus.Canceled)
         {
@@ -184,9 +216,15 @@ public sealed class Event : Entity
             return Result.Failure<EventImage>(EventErrors.ImageLimitReached(MaxImagesPerEvent));
         }
 
+        Result<MediaSource> source = EventMedia.Parse(url, kind);
+        if (source.IsFailure)
+        {
+            return Result.Failure<EventImage>(source.Error);
+        }
+
         bool isCover = _images.Count == 0;
 
-        Result<EventImage> result = EventImage.Create(this, imageUrl, isCover, _images.Count);
+        Result<EventImage> result = EventImage.Create(this, source.Value, caption, isCover, _images.Count, utcNow);
         if (result.IsFailure)
         {
             return result;
@@ -235,43 +273,71 @@ public sealed class Event : Entity
     }
 
     /// <summary>
-    /// Customizes the hero banner and accent color of the event detail page.
+    /// Sets the event page's visual identity (layout, type, palette, texture, tagline, hero).
     /// Display-only: no domain events are raised and nothing fans out to other modules.
     /// </summary>
-    public Result UpdateAppearance(string? heroBannerUrl, string? accentColor)
+    public Result UpdateAppearance(EventPageDesign design)
     {
         if (Status == EventStatus.Canceled)
         {
             return Result.Failure(EventErrors.CannotUpdate);
         }
 
-        if (!string.IsNullOrWhiteSpace(heroBannerUrl))
+        Result<EventPageDesign> normalized = design.Normalize();
+        if (normalized.IsFailure)
         {
-            if (heroBannerUrl.Trim().Length > 500)
+            return normalized;
+        }
+
+        Layout = normalized.Value.Layout;
+        Typeface = normalized.Value.Typeface;
+        Texture = normalized.Value.Texture;
+        AccentColor = normalized.Value.AccentColor;
+        BackgroundColor = normalized.Value.BackgroundColor;
+        ForegroundColor = normalized.Value.ForegroundColor;
+        Tagline = normalized.Value.Tagline;
+        HeroBannerUrl = normalized.Value.HeroBannerUrl;
+
+        return Result.Success();
+    }
+
+    /// <summary>Where the event happens: shown on a map with directions on the event page.</summary>
+    public Result UpdateVenue(string? venueName, double? latitude, double? longitude, string? venueMapUrl)
+    {
+        if (Status == EventStatus.Canceled)
+        {
+            return Result.Failure(EventErrors.CannotUpdate);
+        }
+
+        if ((latitude is null) != (longitude is null) ||
+            latitude is < -90 or > 90 ||
+            longitude is < -180 or > 180)
+        {
+            return Result.Failure(EventErrors.InvalidCoordinates);
+        }
+
+        string? mapUrl = null;
+        if (!string.IsNullOrWhiteSpace(venueMapUrl))
+        {
+            Result<MediaSource> map = EventMedia.Parse(venueMapUrl, EventMediaKind.Image);
+            if (map.IsFailure)
             {
-                return Result.Failure(EventErrors.InvalidImageUrl);
+                return map;
             }
 
-            HeroBannerUrl = heroBannerUrl.Trim();
-        }
-        else
-        {
-            HeroBannerUrl = null;
+            mapUrl = map.Value.Url;
         }
 
-        if (!string.IsNullOrWhiteSpace(accentColor))
+        string? name = string.IsNullOrWhiteSpace(venueName) ? null : venueName.Trim();
+        if (name is { Length: > 120 })
         {
-            if (!EventAppearance.IsValidHexColor(accentColor.Trim()))
-            {
-                return Result.Failure(EventErrors.InvalidAccentColor);
-            }
+            return Result.Failure(EventErrors.VenueNameTooLong);
+        }
 
-            AccentColor = accentColor.Trim().ToUpperInvariant();
-        }
-        else
-        {
-            AccentColor = null;
-        }
+        VenueName = name;
+        Latitude = latitude;
+        Longitude = longitude;
+        VenueMapUrl = mapUrl;
 
         return Result.Success();
     }

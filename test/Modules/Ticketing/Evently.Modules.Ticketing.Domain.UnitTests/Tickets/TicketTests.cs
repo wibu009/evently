@@ -1,4 +1,4 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Orders;
@@ -18,10 +18,11 @@ public class TicketTests : BaseTest
             Faker.Name.FirstName(),
             Faker.Name.LastName());
 
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, Guid.CreateVersion7(), DateTime.UtcNow);
 
         DateTime startsAtUtc = DateTime.UtcNow;
         var @event = Event.Create(
+            Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),
@@ -82,7 +83,7 @@ public class TicketTests : BaseTest
     }
 
     [Fact]
-    public void Transfer_ShouldChangeOwner_AndRaiseDomainEvent_WhenTicketIsTransferred()
+    public void Transfer_ShouldChangeOwner_RotateCode_AndRaiseDomainEvent_WhenTicketIsTransferred()
     {
         //Arrange
         (Order order, TicketType ticketType) = CreateOrderAndTicketType();
@@ -102,6 +103,8 @@ public class TicketTests : BaseTest
             Faker.Name.FirstName(),
             Faker.Name.LastName());
 
+        string originalCode = ticket.Code;
+
         //Act
         Result result = ticket.Transfer(fromCustomer, toCustomer);
 
@@ -109,11 +112,15 @@ public class TicketTests : BaseTest
         result.IsSuccess.Should().BeTrue();
         ticket.CustomerId.Should().Be(toCustomer.Id);
 
+        // The previous holder's QR (screenshot / print-out) must stop working.
+        ticket.Code.Should().NotBe(originalCode);
+
         TicketTransferredDomainEvent domainEvent =
             AssertDomainEventWasPublished<TicketTransferredDomainEvent>(ticket);
 
         domainEvent.TicketId.Should().Be(ticket.Id);
         domainEvent.Code.Should().Be(ticket.Code);
+        domainEvent.PreviousCode.Should().Be(originalCode);
         domainEvent.FromCustomerId.Should().Be(fromCustomer.Id);
         domainEvent.ToCustomerId.Should().Be(toCustomer.Id);
     }

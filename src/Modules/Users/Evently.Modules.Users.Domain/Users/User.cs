@@ -1,4 +1,4 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 
 namespace Evently.Modules.Users.Domain.Users;
 
@@ -31,6 +31,20 @@ public sealed class User : Entity
         user.RaiseDomainEvent(new UserRegisteredDomainEvent(user.Id));
         
         return user;
+    }
+
+    /// <summary>Adds a role. Returns false when the user already had it.</summary>
+    public bool GrantRole(Role role)
+    {
+        if (_roles.Exists(r => r.Name == role.Name))
+        {
+            return false;
+        }
+
+        _roles.Add(role);
+        RaiseDomainEvent(new UserRoleGrantedDomainEvent(Id, role.Name));
+
+        return true;
     }
 
     public void Update(string firstName, string lastName)

@@ -12,4 +12,7 @@ public static class TicketTypeErrors
         Error.Problem("TicketTypes.InvalidQuantity", "The quantity must be greater than zero");
     public static Error InvalidRestockQuantity(decimal maxRestockableQuantity) =>
         Error.Problem("TicketTypes.InvalidRestockQuantity", $"The restock quantity exceeds the remaining capacity of {maxRestockableQuantity}");
+
+    public static Error MaxPerOrderExceeded(string tierName, int max) =>
+        Error.Problem("TicketTypes.MaxPerOrderExceeded", $"One order can hold at most {max} \u00d7 {tierName}.");
 }

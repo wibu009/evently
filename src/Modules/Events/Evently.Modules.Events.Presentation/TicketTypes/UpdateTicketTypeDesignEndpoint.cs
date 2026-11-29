@@ -1,3 +1,5 @@
+using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
@@ -13,14 +15,14 @@ internal sealed class UpdateTicketTypeDesignEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapPut("ticket-types/{id:guid}/design", async (Guid id, Request request, ISender sender) =>
+        app.MapPut("ticket-types/{id:guid}/design", async (Guid id, Request request, ICurrentActor actor, ISender sender) =>
             {
                 Result result = await sender.Send(
-                    new UpdateTicketTypeDesignCommand(id, request.Color, request.BackgroundImageUrl));
+                    new UpdateTicketTypeDesignCommand(actor.Id, id, request.Color, request.BackgroundImageUrl));
 
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
-            .RequireAuthorization(Permissions.ModifyTicketTypes)
+            .RequireAuthorization(AppPolicies.Organizer)
             .WithTags(Tags.TicketTypes)
             .WithName("Update Ticket Type Design")
             .Produces(StatusCodes.Status204NoContent)

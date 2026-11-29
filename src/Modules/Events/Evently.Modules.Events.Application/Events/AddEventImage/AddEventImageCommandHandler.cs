@@ -1,3 +1,4 @@
+using Evently.Common.Application.Clock;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Events.Application.Abstractions.Data;
@@ -7,6 +8,7 @@ namespace Evently.Modules.Events.Application.Events.AddEventImage;
 
 internal sealed class AddEventImageCommandHandler(
     IEventRepository eventRepository,
+    IDateTimeProvider dateTimeProvider,
     IUnitOfWork unitOfWork)
     : ICommandHandler<AddEventImageCommand, Guid>
 {
@@ -18,7 +20,7 @@ internal sealed class AddEventImageCommandHandler(
             return Result.Failure<Guid>(EventErrors.NotFound(request.EventId));
         }
 
-        Result<EventImage> result = @event.AddImage(request.ImageUrl);
+        Result<EventImage> result = @event.AddMedia(request.ImageUrl, request.Kind, request.Caption, dateTimeProvider.UtcNow);
         if (result.IsFailure)
         {
             return Result.Failure<Guid>(result.Error);

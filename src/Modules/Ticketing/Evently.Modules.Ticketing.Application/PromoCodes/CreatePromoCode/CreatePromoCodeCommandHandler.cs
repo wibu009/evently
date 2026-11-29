@@ -16,7 +16,7 @@ internal sealed class CreatePromoCodeCommandHandler(
     {
         string normalizedCode = request.Code.Trim().ToUpperInvariant();
 
-        PromoCode? existingPromoCode = await promoCodeRepository.GetByCodeAsync(normalizedCode, cancellationToken);
+        PromoCode? existingPromoCode = await promoCodeRepository.GetByCodeAsync(request.OrganizationId, normalizedCode, cancellationToken);
         if (existingPromoCode is not null)
         {
             return Result.Failure<Guid>(PromoCodeErrors.AlreadyExists);
@@ -30,6 +30,7 @@ internal sealed class CreatePromoCodeCommandHandler(
         var discountType = (DiscountType)request.DiscountType;
 
         Result<PromoCode> result = PromoCode.Create(
+            request.OrganizationId,
             normalizedCode,
             discountType,
             request.DiscountValue,

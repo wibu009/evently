@@ -1,3 +1,5 @@
+using Evently.Common.Application.Email;
+using Evently.Common.Infrastructure.Email;
 using Dapper;
 using Evently.Common.Application.Authentication;
 using Evently.Common.Application.Caching;
@@ -142,6 +144,23 @@ public static class InfrastructureConfiguration
         services.AddTransient<IClaimsTransformation, CustomClaimsTransformation>();
         services.AddTransient<IAuthorizationHandler, PermissionAuthorizationHandler>();
         services.AddTransient<IAuthorizationPolicyProvider, PermissionAuthorizationPolicyProvider>();
+        services.AddSingleton<IAuthorizationHandler, StepUpAuthorizationHandler>();
+        services.AddSingleton<IAuthorizationHandler, ClientAppAuthorizationHandler>();
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, StepUpAuthorizationResultHandler>();
+
+        #endregion
+
+        #region Email
+
+        services.Configure<SmtpOptions>(configuration.GetSection("Email:Smtp"));
+        if (!string.IsNullOrWhiteSpace(configuration["Email:Smtp:Host"]))
+        {
+            services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        }
+        else
+        {
+            services.AddSingleton<IEmailSender, LoggingEmailSender>();
+        }
 
         #endregion
 

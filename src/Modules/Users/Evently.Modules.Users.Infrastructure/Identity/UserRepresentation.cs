@@ -1,4 +1,4 @@
-﻿namespace Evently.Modules.Users.Infrastructure.Identity;
+namespace Evently.Modules.Users.Infrastructure.Identity;
 
 internal sealed record UserRepresentation(
     string Username,
@@ -7,4 +7,5 @@ internal sealed record UserRepresentation(
     string LastName,
     bool EmailVerified,
     bool Enabled,
-    CredentialRepresentation[] Credentials);
+    CredentialRepresentation[] Credentials,
+    string[]? RequiredActions = null);

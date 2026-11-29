@@ -1,4 +1,4 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 using Evently.Modules.Events.Domain.Categories;
 using Evently.Modules.Events.Domain.Events;
 using Evently.Modules.Events.Domain.TicketTypes;
@@ -18,6 +18,7 @@ public class TicketTypeTests : BaseTest
 
         Result<Event> eventResult = Event.Create(
             category,
+            Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
@@ -45,6 +46,7 @@ public class TicketTypeTests : BaseTest
 
         Result<Event> eventResult = Event.Create(
             category,
+            Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),

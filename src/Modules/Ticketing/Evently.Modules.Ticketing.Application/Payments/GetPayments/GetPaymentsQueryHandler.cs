@@ -49,6 +49,7 @@ internal sealed class GetPaymentsQueryHandler(IDbConnectionFactory dbConnectionF
                      WHEN 0 THEN 'Pending'
                      WHEN 1 THEN 'Succeeded'
                      WHEN 2 THEN 'Failed'
+                     WHEN 3 THEN 'Canceled'
                  END AS {nameof(PaymentResponse.Status)},
                  p.amount_refunded AS {nameof(PaymentResponse.AmountRefunded)},
                  p.failure_reason AS {nameof(PaymentResponse.FailureReason)},

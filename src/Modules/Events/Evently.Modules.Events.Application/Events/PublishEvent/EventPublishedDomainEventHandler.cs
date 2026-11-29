@@ -1,4 +1,4 @@
-﻿using Evently.Common.Application.EventBus;
+using Evently.Common.Application.EventBus;
 using Evently.Common.Application.Exceptions;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
@@ -27,11 +27,12 @@ internal sealed class EventPublishedDomainEventHandler(ISender sender, IEventBus
                 domainEvent.Id,
                 domainEvent.OccurredOnUtc,
                 result.Value.Id,
+                result.Value.OrganizationId,
                 result.Value.Title,
                 result.Value.Description,
                 result.Value.Location,
                 result.Value.StartAtUtc,
-                    result.Value.EndAtUtc,
+                result.Value.EndAtUtc,
                 [.. result.Value.TicketTypes.Select(t => new TicketTypeModel
                 {
                     Id = t.TicketTypeId,
@@ -39,7 +40,8 @@ internal sealed class EventPublishedDomainEventHandler(ISender sender, IEventBus
                     Name = t.Name,
                     Price = t.Price,
                     Currency = t.Currency,
-                    Quantity = t.Quantity
+                    Quantity = t.Quantity,
+                    MaxPerOrder = t.MaxPerOrder
                 })]),
             cancellationToken);
     }

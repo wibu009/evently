@@ -1,4 +1,4 @@
-﻿using Evently.Common.Application.EventBus;
+using Evently.Common.Application.EventBus;
 using Evently.Common.Application.Exceptions;
 using Evently.Common.Domain;
 using Evently.Modules.Attendance.Application.Events.CreateEvent;
@@ -17,6 +17,7 @@ internal sealed class EventPublishedIntegrationEventHandler(ISender sender) : In
         Result result = await sender.Send(
             new CreateEventCommand(
                 integrationEvent.EventId,
+                integrationEvent.OrganizationId,
                 integrationEvent.Title,
                 integrationEvent.Description,
                 integrationEvent.Location,

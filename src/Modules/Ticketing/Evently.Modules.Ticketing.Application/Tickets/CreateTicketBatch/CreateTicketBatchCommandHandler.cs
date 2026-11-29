@@ -1,4 +1,4 @@
-﻿using Evently.Common.Application.Messaging;
+using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
 using Evently.Modules.Ticketing.Domain.Events;
@@ -20,6 +20,12 @@ internal sealed class CreateTicketBatchCommandHandler(
         if (order is null)
         {
             return Result.Failure(OrderErrors.NotFound(request.OrderId));
+        }
+
+        // Idempotent: the saga may ask twice (at-least-once delivery).
+        if (order.TicketsIssued)
+        {
+            return Result.Success();
         }
 
         if (order.Status != OrderStatus.Paid)

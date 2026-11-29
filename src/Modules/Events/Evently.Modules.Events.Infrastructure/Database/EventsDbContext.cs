@@ -1,10 +1,13 @@
-﻿using Evently.Common.Infrastructure.Inbox;
+using Evently.Common.Infrastructure.Auditing;
+using Evently.Common.Infrastructure.Inbox;
 using Evently.Common.Infrastructure.Outbox;
 using Evently.Modules.Events.Application.Abstractions.Data;
 using Evently.Modules.Events.Domain.Categories;
 using Evently.Modules.Events.Domain.Events;
+using Evently.Modules.Events.Domain.Organizations;
 using Evently.Modules.Events.Domain.TicketTypes;
 using Evently.Modules.Events.Infrastructure.Events;
+using Evently.Modules.Events.Infrastructure.Organizations;
 using Evently.Modules.Events.Infrastructure.TicketTypes;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +19,8 @@ public sealed class EventsDbContext(DbContextOptions<EventsDbContext> options) :
     internal DbSet<EventImage> EventImages { get; set; }
     internal DbSet<Category> Categories { get; set; }
     internal DbSet<TicketType> TicketTypes { get; set; }
+    internal DbSet<Organization> Organizations { get; set; }
+    internal DbSet<SellerAgreementAcceptance> SellerAgreementAcceptances { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -25,8 +30,13 @@ public sealed class EventsDbContext(DbContextOptions<EventsDbContext> options) :
         modelBuilder.ApplyConfiguration(new OutboxMessageConsumerConfiguration());
         modelBuilder.ApplyConfiguration(new InboxMessageConfiguration());
         modelBuilder.ApplyConfiguration(new InboxMessageConsumerConfiguration());
+        modelBuilder.ApplyConfiguration(new AuditLogEntryConfiguration());
+        modelBuilder.ApplyConfiguration(new EventSalesDayConfiguration());
         modelBuilder.ApplyConfiguration(new EventConfiguration());
         modelBuilder.ApplyConfiguration(new EventImageConfiguration());
         modelBuilder.ApplyConfiguration(new TicketTypeConfiguration());
+        modelBuilder.ApplyConfiguration(new OrganizationConfiguration());
+        modelBuilder.ApplyConfiguration(new SellerAgreementAcceptanceConfiguration());
+        modelBuilder.ApplyConfiguration(new OrganizationMemberConfiguration());
     }
 }

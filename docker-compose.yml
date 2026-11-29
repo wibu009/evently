@@ -17,6 +17,7 @@ services:
       - evently.api
       - evently.ticketing.api
 
+  # Three front ends, three OIDC clients (see src/Web/vite.config.ts).
   evently.web:
     image: ${DOCKER_REGISTRY-}evently-web
     container_name: evently.web
@@ -24,12 +25,31 @@ services:
       context: ./src/Web
       dockerfile: Dockerfile
       args:
-        VITE_API_BASE_URL: http://localhost:5000
-        VITE_TICKETING_BASE_URL: http://localhost:5004
-        VITE_OIDC_AUTHORITY: http://localhost:18080/realms/evently
-        VITE_OIDC_CLIENT_ID: evently-public-client
+        APP: storefront
     ports:
       - "3000:80"
+
+  evently.studio:
+    image: ${DOCKER_REGISTRY-}evently-studio
+    container_name: evently.studio
+    build:
+      context: ./src/Web
+      dockerfile: Dockerfile
+      args:
+        APP: studio
+    ports:
+      - "3001:80"
+
+  evently.console:
+    image: ${DOCKER_REGISTRY-}evently-console
+    container_name: evently.console
+    build:
+      context: ./src/Web
+      dockerfile: Dockerfile
+      args:
+        APP: console
+    ports:
+      - "3002:80"
 
   evently.api:
     image: ${DOCKER_REGISTRY-}evently-api
@@ -39,6 +59,8 @@ services:
       dockerfile: src/API/Evently.Api/Dockerfile
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
+      - Email__Smtp__Host=mailpit
+      - Email__Smtp__Port=1025
     ports:
       - "5000:8080"
       - "5001:8081"
@@ -66,6 +88,13 @@ services:
       dockerfile: src/API/Evently.Ticketing.Api/Dockerfile
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
+      # Payments: fake gateway unless Stripe test keys are provided in .env (see .env.example).
+      - Ticketing__Payments__Provider=${PAYMENTS_PROVIDER:-Fake}
+      - Ticketing__Payments__Stripe__SecretKey=${STRIPE_SECRET_KEY:-}
+      - Ticketing__Payments__Stripe__PublishableKey=${STRIPE_PUBLISHABLE_KEY:-}
+      - Ticketing__Payments__Stripe__WebhookSecret=${STRIPE_WEBHOOK_SECRET:-}
+      - Email__Smtp__Host=mailpit
+      - Email__Smtp__Port=1025
     ports:
       - "5004:8080"
       - "5005:8081"
@@ -80,6 +109,35 @@ services:
         condition: service_healthy
       evently.idp:
         condition: service_healthy
+
+  # Development inbox: every email (Keycloak verification, transfer notices) lands here.
+  # UI http://localhost:8025, SMTP mailpit:1025. Never configure it in production.
+  evently.mail:
+    image: axllent/mailpit:v1.21.0
+    container_name: mailpit
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
+  # Optional: forwards Stripe test-mode webhooks to the ticketing API.
+  #   docker compose --profile stripe up -d
+  # Copy the "whsec_..." secret it prints (docker logs evently.stripe) into STRIPE_WEBHOOK_SECRET.
+  # Without it, payments still complete: the web app asks the API to re-read the
+  # PaymentIntent from Stripe after the customer confirms.
+  evently.stripe:
+    image: stripe/stripe-cli:v1.55.15
+    container_name: evently.stripe
+    profiles: ["stripe"]
+    environment:
+      - STRIPE_API_KEY=${STRIPE_SECRET_KEY:-}
+    command:
+      - listen
+      - --forward-to
+      - http://evently.ticketing.api:8080/payments/webhooks/stripe
+      - --events
+      - payment_intent.succeeded,payment_intent.payment_failed,payment_intent.canceled,charge.refunded
+    depends_on:
+      - evently.ticketing.api
 
   # ------------------------------------------------------------------
   # Infrastructure
@@ -118,7 +176,7 @@ services:
       retries: 12
 
   evently.idp:
-    image: quay.io/keycloak/keycloak:26.2.4
+    image: quay.io/keycloak/keycloak:26.4.0
     container_name: evently.identity
     environment:
       - KC_HEALTH_ENABLED=true
@@ -130,6 +188,7 @@ services:
     volumes:
       - ./.containers/identity:/opt/keycloak/data
       - ./.files:/opt/keycloak/data/import
+      - ./.files/providers/evently-keycloak-theme.jar:/opt/keycloak/providers/evently-keycloak-theme.jar:ro
     ports:
       - "18080:8080"
       - "9000:9000"

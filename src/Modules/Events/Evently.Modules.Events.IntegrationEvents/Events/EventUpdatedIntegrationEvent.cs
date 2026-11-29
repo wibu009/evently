@@ -4,12 +4,12 @@ namespace Evently.Modules.Events.IntegrationEvents.Events;
 
 public sealed class EventUpdatedIntegrationEvent(
     Guid id,
-    DateTime occuredOnUtc,
+    DateTime occurredOnUtc,
     Guid eventId,
     string title,
     string description,
     string location)
-    : IntegrationEvent(id, occuredOnUtc)
+    : IntegrationEvent(id, occurredOnUtc)
 {
     public Guid EventId { get; init; } = eventId;
 

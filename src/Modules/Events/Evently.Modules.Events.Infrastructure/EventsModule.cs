@@ -1,29 +1,35 @@
+using Evently.Common.Application.Auditing;
+using Evently.Common.Infrastructure.Auditing;
 using System.Reflection;
-using Evently.Common.Application;
 using Evently.Common.Application.EventBus;
 using Evently.Common.Application.Messaging;
+using Evently.Common.Application;
 using Evently.Common.Infrastructure.Configuration;
 using Evently.Common.Infrastructure.Outbox;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Modules.Events.Application.Abstractions.Data;
+using Evently.Modules.Events.Application.Abstractions.Organizations;
 using Evently.Modules.Events.Domain.Categories;
 using Evently.Modules.Events.Domain.Events;
+using Evently.Modules.Events.Domain.Organizations;
 using Evently.Modules.Events.Domain.TicketTypes;
 using Evently.Modules.Events.Infrastructure.Categories;
 using Evently.Modules.Events.Infrastructure.Database;
 using Evently.Modules.Events.Infrastructure.Events;
 using Evently.Modules.Events.Infrastructure.Inbox;
+using Evently.Modules.Events.Infrastructure.Organizations;
 using Evently.Modules.Events.Infrastructure.Outbox;
 using Evently.Modules.Events.Infrastructure.TicketTypes;
 using Evently.Modules.Events.Presentation.Events;
-using MassTransit;
 using MassTransit.Configuration;
 using MassTransit.RedisIntegration.Saga;
-using Microsoft.EntityFrameworkCore;
+using MassTransit;
+using MediatR;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.DependencyInjection;
 using StackExchange.Redis;
 
 namespace Evently.Modules.Events.Infrastructure;
@@ -71,6 +77,9 @@ public static class EventsModule
         #region Categories
 
         services.AddScoped<ICategoryRepository, CategoryRepository>();
+
+        services.AddScoped<IOrganizationRepository, OrganizationRepository>();
+        services.AddScoped<IOrganizationAccessReader, OrganizationAccessReader>();
         
         #endregion
         
@@ -94,6 +103,11 @@ public static class EventsModule
         var applicationAssembly = Assembly.Load("Evently.Modules.Events.Application");
             
         services.AddApplicationFromAssembly(applicationAssembly);
+
+        // Tenant isolation for every organizer request (see IOrganizationRequest).
+        services.AddScoped(typeof(IPipelineBehavior<,>), typeof(OrganizationAccessBehavior<,>));
+        services.AddScoped<IOrganizationSalesSnapshotReader, OrganizationSalesSnapshotReader>();
+        services.AddAuditLog(AuditLogs.Events, Schemas.Events);
 
         Type[] domainEventHandlers = applicationAssembly
             .GetTypes()

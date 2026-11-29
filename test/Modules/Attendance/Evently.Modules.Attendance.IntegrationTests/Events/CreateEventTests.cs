@@ -1,4 +1,4 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 using Evently.Modules.Attendance.Application.Events.CreateEvent;
 using Evently.Modules.Attendance.IntegrationTests.Abstractions;
 using FluentAssertions;
@@ -27,7 +27,7 @@ public class CreateEventTests(IntegrationTestWebAppFactory factory) : BaseIntegr
         DateTime? endsAtUtc)
     {
         // Arrange
-        var command = new CreateEventCommand(eventId, title, description, location, startsAtUtc, endsAtUtc);
+        var command = new CreateEventCommand(eventId, CommandHelpers.OrganizationId, title, description, location, startsAtUtc, endsAtUtc);
 
         // Act
         Result result = await Sender.Send(command);
@@ -43,7 +43,7 @@ public class CreateEventTests(IntegrationTestWebAppFactory factory) : BaseIntegr
         var eventId = Guid.CreateVersion7();
 
         var command = new CreateEventCommand(
-            eventId,
+            eventId, CommandHelpers.OrganizationId,
             Faker.Music.Genre(),
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),

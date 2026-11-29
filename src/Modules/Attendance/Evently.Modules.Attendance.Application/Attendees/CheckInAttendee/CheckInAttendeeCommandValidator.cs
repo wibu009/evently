@@ -6,7 +6,7 @@ internal sealed class CheckInAttendeeCommandValidator : AbstractValidator<CheckI
 {
     public CheckInAttendeeCommandValidator()
     {
-        RuleFor(x => x.AttendeeId).NotEmpty();
+        RuleFor(x => x.EventId).NotEmpty();
         RuleFor(x => x.TicketId).NotEmpty();
     }
 }

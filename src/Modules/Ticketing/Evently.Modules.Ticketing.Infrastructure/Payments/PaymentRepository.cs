@@ -1,4 +1,4 @@
-﻿using Evently.Modules.Ticketing.Domain.Events;
+using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Payments;
 using Evently.Modules.Ticketing.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
@@ -10,6 +10,11 @@ internal sealed class PaymentRepository(TicketingDbContext context) : IPaymentRe
     public async Task<Payment?> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return await context.Payments.SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
+    }
+
+    public async Task<Payment?> GetByTransactionReferenceAsync(string transactionReference, CancellationToken cancellationToken = default)
+    {
+        return await context.Payments.SingleOrDefaultAsync(p => p.TransactionReference == transactionReference, cancellationToken);
     }
 
     public async Task<Payment?> GetForOrderAsync(Guid orderId, CancellationToken cancellationToken = default)

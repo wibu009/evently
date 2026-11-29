@@ -1,4 +1,6 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authorization;
+using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
 using Evently.Modules.Events.Application.TicketTypes.CreateTicketType;
@@ -13,9 +15,10 @@ internal sealed class CreateTicketTypeEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapPost("ticket-types", async (Request request, ISender sender) =>
+        app.MapPost("ticket-types", async (Request request, ICurrentActor actor, ISender sender) =>
             {
                 Result<Guid> result = await sender.Send(new CreateTicketTypeCommand(
+                    actor.Id,
                     request.EventId,
                     request.Name,
                     request.Price,
@@ -23,7 +26,7 @@ internal sealed class CreateTicketTypeEndpoint : IEndpoint
                     request.Quantity));
                 return result.Match(Results.Ok, ApiResults.Problem);
             })
-            .RequireAuthorization(Permissions.ModifyTicketTypes)
+            .RequireAuthorization(AppPolicies.Organizer)
             .WithTags(Tags.TicketTypes)
             .WithName("Create Ticket Type")
             .Produces<Guid>(StatusCodes.Status200OK)

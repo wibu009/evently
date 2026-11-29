@@ -1,4 +1,4 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 using Evently.Modules.Attendance.Domain.Attendees;
 using Evently.Modules.Attendance.Domain.Events;
 using Evently.Modules.Attendance.Domain.Tickets;
@@ -22,6 +22,7 @@ public class TicketTests : BaseTest
         DateTime startsAtUtc = DateTime.UtcNow;
 
         var @event = Event.Create(
+            Guid.CreateVersion7(), 
             Guid.CreateVersion7(), 
             Faker.Music.Genre(), 
             Faker.Music.Genre(), 
@@ -55,6 +56,7 @@ public class TicketTests : BaseTest
         DateTime startsAtUtc = DateTime.UtcNow;
 
         var @event = Event.Create(
+            Guid.CreateVersion7(), 
             Guid.CreateVersion7(), 
             Faker.Music.Genre(), 
             Faker.Music.Genre(), 

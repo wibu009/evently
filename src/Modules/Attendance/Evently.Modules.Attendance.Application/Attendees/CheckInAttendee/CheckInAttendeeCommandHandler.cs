@@ -1,4 +1,4 @@
-﻿using Evently.Common.Application.Messaging;
+using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Attendance.Application.Abstractions.Data;
 using Evently.Modules.Attendance.Domain.Attendees;
@@ -16,16 +16,18 @@ internal sealed class CheckInAttendeeCommandHandler(
 {
     public async Task<Result> Handle(CheckInAttendeeCommand request, CancellationToken cancellationToken)
     {
-        Attendee? attendee = await attendeeRepository.GetAsync(request.AttendeeId, cancellationToken);
-        if (attendee is null)
-        {
-            return Result.Failure(AttendeeErrors.NotFound(request.AttendeeId));
-        }
-
         Ticket? ticket = await ticketRepository.GetAsync(request.TicketId, cancellationToken);
-        if (ticket is null)
+
+        // A ticket of another event looks exactly like a missing one to this door.
+        if (ticket is null || ticket.EventId != request.EventId)
         {
             return Result.Failure(TicketErrors.NotFound);
+        }
+
+        Attendee? attendee = await attendeeRepository.GetAsync(ticket.AttendeeId, cancellationToken);
+        if (attendee is null)
+        {
+            return Result.Failure(AttendeeErrors.NotFound(ticket.AttendeeId));
         }
 
         Result result = attendee.CheckIn(ticket);

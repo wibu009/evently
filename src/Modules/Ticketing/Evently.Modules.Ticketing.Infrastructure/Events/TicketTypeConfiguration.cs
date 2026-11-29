@@ -11,5 +11,7 @@ internal sealed class TicketTypeConfiguration : IEntityTypeConfiguration<TicketT
         builder.HasKey(tt => tt.Id);
         
         builder.HasOne<Event>().WithMany().HasForeignKey(tt => tt.EventId);
+
+        builder.Property(tt => tt.MaxPerOrder).HasDefaultValue(TicketType.DefaultMaxPerOrder);
     }
 }

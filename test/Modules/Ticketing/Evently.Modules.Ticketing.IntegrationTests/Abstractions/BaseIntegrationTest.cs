@@ -1,4 +1,5 @@
-﻿using Bogus;
+using Bogus;
+using Evently.Modules.Ticketing.Application.Abstractions.Payments;
 using Evently.Modules.Ticketing.Infrastructure.Database;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -15,12 +16,14 @@ public abstract class BaseIntegrationTest : IDisposable
     private readonly IServiceScope _scope;
     protected readonly ISender Sender;
     protected readonly TicketingDbContext DbContext;
+    protected readonly IPaymentSimulator PaymentSimulator;
 
     protected BaseIntegrationTest(IntegrationTestWebAppFactory factory)
     {
         _scope = factory.Services.CreateScope();
         Sender = _scope.ServiceProvider.GetRequiredService<ISender>();
         DbContext = _scope.ServiceProvider.GetRequiredService<TicketingDbContext>();
+        PaymentSimulator = _scope.ServiceProvider.GetRequiredService<IPaymentSimulator>();
     }
 
     protected async Task CleanDatabaseAsync()
@@ -33,6 +36,11 @@ public abstract class BaseIntegrationTest : IDisposable
             DELETE FROM ticketing.outbox_messages;
             DELETE FROM ticketing.waiting_list_entries;
             DELETE FROM ticketing.promo_codes;
+            DELETE FROM ticketing.organization_members;
+            DELETE FROM ticketing.organizations;
+            DELETE FROM ticketing.audit_log;
+            DELETE FROM ticketing.revenue_ledger;
+            DELETE FROM ticketing.ticket_transfers;
             DELETE FROM ticketing.events;
             DELETE FROM ticketing.ticket_types;
             DELETE FROM ticketing.customers;
@@ -40,6 +48,7 @@ public abstract class BaseIntegrationTest : IDisposable
             DELETE FROM ticketing.order_items;
             DELETE FROM ticketing.tickets;
             DELETE FROM ticketing.payments;
+            DELETE FROM ticketing.order_fulfillments;
             """);
     }
 

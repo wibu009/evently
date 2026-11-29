@@ -12,6 +12,9 @@ public sealed class PromoCode : Entity
     private PromoCode() { }
 
     public Guid Id { get; private set; }
+
+    /// <summary>The organizer that issued the code; it only discounts that organizer's orders.</summary>
+    public Guid OrganizationId { get; private set; }
     public string Code { get; private set; }
     public DiscountType DiscountType { get; private set; }
     public decimal DiscountValue { get; private set; }
@@ -22,6 +25,7 @@ public sealed class PromoCode : Entity
     public DateTime? ValidUntilUtc { get; private set; }
 
     public static Result<PromoCode> Create(
+        Guid organizationId,
         string code,
         DiscountType discountType,
         decimal discountValue,
@@ -53,6 +57,7 @@ public sealed class PromoCode : Entity
         var promoCode = new PromoCode
         {
             Id = Guid.CreateVersion7(),
+            OrganizationId = organizationId,
             Code = code.Trim().ToUpperInvariant(),
             DiscountType = discountType,
             DiscountValue = discountValue,

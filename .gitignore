@@ -402,6 +402,15 @@ FodyWeavers.xsd
 
 .container/
 .containers/
+.containers.bak-*/
 
 # Browser automation session artifacts
 .playwright-mcp/
+# Tooling screenshots
+.openchamber/
+.playwright-mcp/
+
+# Local secrets (Stripe keys etc.) — never commit. Template: .env.example
+.env
+.env.*
+!.env.example

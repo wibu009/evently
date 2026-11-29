@@ -31,7 +31,7 @@ public class OrderTests : BaseTest
             "USD",
             quantity * 10);
 
-        var order = Order.Create(customer, DateTime.UtcNow.AddMinutes(15));
+        var order = Order.Create(customer, Guid.CreateVersion7(), DateTime.UtcNow, DateTime.UtcNow.AddMinutes(15));
         order.AddItem(ticketType, quantity, ticketType.Price, ticketType.Currency);
 
         return (ticketType, order);
@@ -44,7 +44,7 @@ public class OrderTests : BaseTest
         Customer customer = CreateCustomer();
 
         //Act
-        var result = Order.Create(customer);
+        var result = Order.Create(customer, Guid.CreateVersion7(), DateTime.UtcNow);
 
         //Assert
         OrderCreatedDomainEvent domainEvent =
@@ -61,7 +61,7 @@ public class OrderTests : BaseTest
         DateTime paymentDueUtc = DateTime.UtcNow.AddMinutes(15);
 
         // Act
-        var order = Order.Create(customer, paymentDueUtc);
+        var order = Order.Create(customer, Guid.CreateVersion7(), DateTime.UtcNow, paymentDueUtc);
 
         // Assert
         order.Status.Should().Be(OrderStatus.Pending);

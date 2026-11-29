@@ -1,4 +1,5 @@
-﻿using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
@@ -21,6 +22,7 @@ internal sealed class GetOrdersEndpoint : IEndpoint
                 return result.Match(Results.Ok, ApiResults.Problem);
             })
             .RequireAuthorization(Permissions.GetOrders)
+            .RequireAuthorization(AppPolicies.Customer)
             .WithTags(Tags.Orders)
             .WithName("Get Orders")
             .Produces<GetOrdersResponse>(StatusCodes.Status200OK)

@@ -1,4 +1,4 @@
-﻿using Evently.Common.Application.Clock;
+using Evently.Common.Application.Clock;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Events.Application.Abstractions.Data;
@@ -31,6 +31,7 @@ internal sealed class CreateEventCommandHandler(
 
         Result<Event> @event = Event.Create(
             category,
+            request.OrganizationId,
             request.Title,
             request.Description,
             request.Location,

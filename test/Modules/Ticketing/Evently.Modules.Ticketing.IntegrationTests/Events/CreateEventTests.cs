@@ -1,4 +1,4 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Events.CreateEvent;
 using Evently.Modules.Ticketing.IntegrationTests.Abstractions;
 using FluentAssertions;
@@ -26,7 +26,7 @@ public class CreateEventTests(IntegrationTestWebAppFactory factory) : BaseIntegr
             quantity);
 
         var command = new CreateEventCommand(
-            eventId,
+            eventId, CommandHelpers.OrganizationId,
             Faker.Music.Genre(),
             Faker.Music.Genre(),
             Faker.Address.FullAddress(),

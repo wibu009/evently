@@ -1,4 +1,4 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.UnitTests.Abstractions;
 using FluentAssertions;
@@ -12,6 +12,7 @@ public class EventTests : BaseTest
     {
         //Act
         Result<Event> @event = Event.Create(
+            Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),
@@ -30,6 +31,7 @@ public class EventTests : BaseTest
         DateTime startsAtUtc = DateTime.UtcNow;
 
         Result<Event> @event = Event.Create(
+            Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),
@@ -57,6 +59,7 @@ public class EventTests : BaseTest
 
         Result<Event> @event = Event.Create(
             Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
@@ -81,6 +84,7 @@ public class EventTests : BaseTest
 
         Result<Event> @event = Event.Create(
             Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
@@ -102,6 +106,7 @@ public class EventTests : BaseTest
         DateTime startsAtUtc = DateTime.UtcNow;
 
         Result<Event> @event = Event.Create(
+            Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),

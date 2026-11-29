@@ -1,4 +1,4 @@
-﻿using Evently.Modules.Ticketing.Domain.Events;
+using Evently.Modules.Ticketing.Domain.Events;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -9,5 +9,7 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
     public void Configure(EntityTypeBuilder<Event> builder)
     {
         builder.HasKey(e => e.Id);
+
+        builder.HasIndex(e => e.OrganizationId);
     }
 }

@@ -1,4 +1,4 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 using Dapper;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
@@ -26,7 +26,7 @@ internal sealed class GetTicketQueryHandler(
                  code AS {nameof(TicketResponse.Code)},
                  created_at_utc AS {nameof(TicketResponse.CreatedAtUtc)}
              FROM ticketing.tickets
-             WHERE id = @TicketId
+             WHERE id = @TicketId AND (@CustomerId::uuid IS NULL OR customer_id = @CustomerId) AND (@CustomerId::uuid IS NULL OR customer_id = @CustomerId) AND (@CustomerId::uuid IS NULL OR customer_id = @CustomerId)
              """;
         
         TicketResponse? ticket = await connection.QuerySingleOrDefaultAsync<TicketResponse>(sql, request);

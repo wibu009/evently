@@ -1,4 +1,6 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authorization;
+using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
 using Evently.Modules.Events.Application.Events.CreateEvent;
@@ -13,9 +15,11 @@ internal sealed class CreateEventEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapPost("events", async (Request request, ISender sender) =>
+        app.MapPost("events", async (Request request, ICurrentActor actor, ISender sender) =>
             {
                 Result<Guid> result = await sender.Send(new CreateEventCommand(
+                    actor.Id,
+                    request.OrganizationId,
                     request.CategoryId,
                     request.Title,
                     request.Description,
@@ -24,7 +28,7 @@ internal sealed class CreateEventEndpoint : IEndpoint
                     request.EndAtUtc));
                 return result.Match(Results.Ok, ApiResults.Problem);
             })
-            .RequireAuthorization(Permissions.ModifyEvents)
+            .RequireAuthorization(AppPolicies.Organizer)
             .WithTags(Tags.Events)
             .WithName("Create Event")
             .Produces<Guid>(StatusCodes.Status200OK)
@@ -36,6 +40,7 @@ internal sealed class CreateEventEndpoint : IEndpoint
     }
 
     private sealed record Request(
+        Guid OrganizationId,
         Guid CategoryId,
         string Title,
         string Description,

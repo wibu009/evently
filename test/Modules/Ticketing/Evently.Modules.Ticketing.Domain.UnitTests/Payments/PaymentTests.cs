@@ -9,7 +9,11 @@ namespace Evently.Modules.Ticketing.Domain.UnitTests.Payments;
 
 public class PaymentTests : BaseTest
 {
-    private static (Customer Customer, Order Order) CreateOrder()
+    private const string Provider = "stripe";
+    private const string Reference = "pi_test_123";
+    private static readonly DateTime Now = new(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
+
+    private static Order CreateOrder()
     {
         var customer = Customer.Create(
             Guid.CreateVersion7(),
@@ -17,206 +21,209 @@ public class PaymentTests : BaseTest
             Faker.Name.FirstName(),
             Faker.Name.LastName());
 
-        var order = Order.Create(customer);
+        return Order.Create(customer, Guid.CreateVersion7(), Now, Now.AddMinutes(15));
+    }
 
-        return (customer, order);
+    private static Payment CreatePayment(decimal amount = 100m) =>
+        Payment.Create(CreateOrder(), amount, "USD", Provider, Now);
+
+    private static Payment CreateSucceededPayment(decimal amount = 100m)
+    {
+        Payment payment = CreatePayment(amount);
+        payment.AttachGatewayPayment(Provider, Reference);
+        payment.Succeed(Reference, Now);
+        payment.ClearDomainEvents();
+        return payment;
     }
 
     [Fact]
-    public void Create_ShouldRaiseDomainEvent_WhenPaymentIsCreated()
+    public void Create_ShouldStartPending_WithoutGatewayPayment_AndWithoutCharging()
     {
-        // Arrange
-        (_, Order order) = CreateOrder();
+        Payment payment = CreatePayment();
 
-        // Act
-        Result<Payment> result = Payment.Create(
-            order,
-            Faker.Random.Decimal(),
-            Faker.Random.String(3));
+        payment.Status.Should().Be(PaymentStatus.Pending);
+        payment.Provider.Should().Be(Provider);
+        payment.TransactionReference.Should().BeNull();
+        payment.CreatedAtUtc.Should().Be(Now);
 
-        // Assert
-        PaymentCreatedDomainEvent domainEvent =
-            AssertDomainEventWasPublished<PaymentCreatedDomainEvent>(result.Value);
-
-        domainEvent.PaymentId.Should().Be(result.Value.Id);
+        // Creating a payment must never trigger a charge by itself.
+        payment.DomainEvents.Should().BeEmpty();
     }
 
     [Fact]
-    public void Create_ShouldStartInPendingStatus()
+    public void AttachGatewayPayment_ShouldBeIdempotent_ForTheSameReference()
     {
-        // Arrange
-        (_, Order order) = CreateOrder();
+        Payment payment = CreatePayment();
 
-        // Act
-        Result<Payment> result = Payment.Create(order, 100m, "USD");
+        payment.AttachGatewayPayment(Provider, Reference).IsSuccess.Should().BeTrue();
+        payment.AttachGatewayPayment(Provider, Reference).IsSuccess.Should().BeTrue();
 
-        // Assert
-        result.Value.Status.Should().Be(PaymentStatus.Pending);
-        result.Value.TransactionReference.Should().BeNull();
+        payment.TransactionReference.Should().Be(Reference);
     }
 
     [Fact]
-    public void Succeed_ShouldSetTransactionIdAndStatus_WhenPaymentIsPending()
+    public void AttachGatewayPayment_ShouldFail_ForADifferentReference()
     {
-        // Arrange
-        (_, Order order) = CreateOrder();
+        Payment payment = CreatePayment();
+        payment.AttachGatewayPayment(Provider, Reference);
 
-        var payment = Payment.Create(order, 100m, "USD");
+        Result result = payment.AttachGatewayPayment(Provider, "pi_other");
 
-        const string transactionReference = "pi_test_123";
+        result.Error.Should().Be(PaymentErrors.GatewayPaymentAlreadyAttached);
+    }
 
-        // Act
-        Result result = payment.Succeed(transactionReference);
+    [Fact]
+    public void AttachGatewayPayment_ShouldFail_ForAnotherProvider()
+    {
+        Payment payment = CreatePayment();
 
-        // Assert
+        Result result = payment.AttachGatewayPayment("fake", Reference);
+
+        result.IsFailure.Should().BeTrue();
+        payment.TransactionReference.Should().BeNull();
+    }
+
+    [Fact]
+    public void RecordFailedAttempt_ShouldKeepPaymentOpen_AndCountEachDistinctAttemptOnce()
+    {
+        Payment payment = CreatePayment();
+        payment.AttachGatewayPayment(Provider, Reference);
+
+        payment.RecordFailedAttempt("Card declined", "ch_1");
+        payment.RecordFailedAttempt("Card declined", "ch_1"); // the same decline read twice
+        payment.RecordFailedAttempt("Insufficient funds", "ch_2");
+
+        payment.Status.Should().Be(PaymentStatus.Pending);
+        payment.FailedAttempts.Should().Be(2);
+        payment.FailureReason.Should().Be("Insufficient funds");
+        payment.DomainEvents.OfType<PaymentAttemptFailedDomainEvent>().Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void Succeed_ShouldCapture_AndRaiseDomainEvent()
+    {
+        Payment payment = CreatePayment();
+        payment.AttachGatewayPayment(Provider, Reference);
+
+        Result result = payment.Succeed(Reference, Now);
+
         result.IsSuccess.Should().BeTrue();
         payment.Status.Should().Be(PaymentStatus.Succeeded);
-        payment.TransactionReference.Should().Be(transactionReference);
-        payment.PaidAtUtc.Should().NotBeNull();
+        payment.PaidAtUtc.Should().Be(Now);
 
-        AssertDomainEventWasPublished<PaymentSucceededDomainEvent>(payment);
+        PaymentSucceededDomainEvent domainEvent = AssertDomainEventWasPublished<PaymentSucceededDomainEvent>(payment);
+        domainEvent.TransactionReference.Should().Be(Reference);
+        domainEvent.ArrivedAfterOrderClosed.Should().BeFalse();
     }
 
     [Fact]
-    public void Succeed_ShouldReturnFailure_WhenPaymentIsNotPending()
+    public void Succeed_ShouldBeIdempotent_ForTheSameReference()
     {
-        // Arrange
-        (_, Order order) = CreateOrder();
+        Payment payment = CreateSucceededPayment();
 
-        var payment = Payment.Create(order, 100m, "USD");
-        payment.Succeed("pi_test_123");
+        Result result = payment.Succeed(Reference, Now.AddMinutes(1));
 
-        // Act
-        Result result = payment.Succeed("pi_test_123");
-
-        // Assert
-        result.Error.Should().Be(PaymentErrors.NotPending);
-    }
-
-    [Fact]
-    public void Fail_ShouldSetStatusAndReason_WhenPaymentIsPending()
-    {
-        // Arrange
-        (_, Order order) = CreateOrder();
-
-        var payment = Payment.Create(order, 100m, "USD");
-
-        // Act
-        Result result = payment.Fail("The gateway rejected the charge");
-
-        // Assert
         result.IsSuccess.Should().BeTrue();
-        payment.Status.Should().Be(PaymentStatus.Failed);
-        payment.FailureReason.Should().NotBeNull();
-
-        AssertDomainEventWasPublished<PaymentFailedDomainEvent>(payment);
+        payment.PaidAtUtc.Should().Be(Now);
+        payment.DomainEvents.Should().BeEmpty();
     }
 
     [Fact]
-    public void Refund_ShouldReturnFailure_WhenPaymentIsNotSucceeded()
+    public void Succeed_ShouldRecordLateMoney_OnACanceledPayment_SoItCanBeRefunded()
     {
-        // Arrange
-        (_, Order order) = CreateOrder();
+        Payment payment = CreatePayment();
+        payment.AttachGatewayPayment(Provider, Reference);
+        payment.Cancel(Now);
 
-        var payment = Payment.Create(order, 100m, "USD");
+        Result result = payment.Succeed(Reference, Now.AddMinutes(20));
 
-        // Act
-        Result result = payment.Refund(100m);
+        result.IsSuccess.Should().BeTrue();
+        payment.Status.Should().Be(PaymentStatus.Succeeded);
+        AssertDomainEventWasPublished<PaymentSucceededDomainEvent>(payment).ArrivedAfterOrderClosed.Should().BeTrue();
+    }
 
-        // Assert
+    [Fact]
+    public void Cancel_ShouldOnlyApplyToPendingPayments()
+    {
+        Payment pending = CreatePayment();
+        pending.Cancel(Now).IsSuccess.Should().BeTrue();
+        pending.Status.Should().Be(PaymentStatus.Canceled);
+        pending.Cancel(Now).IsSuccess.Should().BeTrue(); // idempotent
+
+        Payment captured = CreateSucceededPayment();
+        captured.Cancel(Now).Error.Should().Be(PaymentErrors.NotPending);
+        captured.Status.Should().Be(PaymentStatus.Succeeded);
+    }
+
+    [Fact]
+    public void Refund_ShouldFail_WhenPaymentWasNotCaptured()
+    {
+        Payment payment = CreatePayment();
+
+        Result result = payment.Refund(10m, Now);
+
         result.Error.Should().Be(PaymentErrors.NotSucceeded);
     }
 
     [Fact]
-    public void Refund_ShouldReturnFailure_WhenAlreadyRefunded()
+    public void Refund_ShouldRaiseFullRefundEvent_WithItsOwnRefundId()
     {
-        // Arrange
-        decimal amount = Faker.Random.Decimal();
+        Payment payment = CreateSucceededPayment(100m);
 
-        (_, Order order) = CreateOrder();
+        Result<Guid> result = payment.Refund(100m, Now);
 
-        var payment = Payment.Create(order, amount, Faker.Random.String(3));
-        payment.Succeed("pi_test_123");
+        result.IsSuccess.Should().BeTrue();
+        payment.IsFullyRefunded.Should().BeTrue();
+        payment.RefundableAmount.Should().Be(0m);
 
-        payment.Refund(amount);
-
-        // Act
-        Result result = payment.Refund(amount);
-
-        // Assert
-        result.Error.Should().Be(PaymentErrors.AlreadyRefunded);
+        PaymentRefundedDomainEvent domainEvent = AssertDomainEventWasPublished<PaymentRefundedDomainEvent>(payment);
+        domainEvent.RefundId.Should().Be(result.Value);
+        domainEvent.Provider.Should().Be(Provider);
+        domainEvent.RefundAmount.Should().Be(100m);
     }
 
     [Fact]
-    public void Refund_ShouldReturnFailure_WhenRefundAmountExceedsPaidAmount()
+    public void Refund_TwoPartialRefundsOfTheSameAmount_ShouldGetDistinctRefundIds()
     {
-        // Arrange
-        (_, Order order) = CreateOrder();
+        Payment payment = CreateSucceededPayment(100m);
 
-        var payment = Payment.Create(order, 100m, "USD");
-        payment.Succeed("pi_test_123");
+        Guid first = payment.Refund(25m, Now).Value;
+        Guid second = payment.Refund(25m, Now).Value;
 
-        // Act
-        Result result = payment.Refund(150m);
+        // Distinct ids = distinct gateway idempotency keys: both refunds are paid out.
+        first.Should().NotBe(second);
+        payment.AmountRefunded.Should().Be(50m);
+        payment.DomainEvents.OfType<PaymentPartiallyRefundedDomainEvent>().Should().HaveCount(2);
+    }
 
-        // Assert
+    [Fact]
+    public void Refund_ShouldFail_WhenRefundingMoreThanRemains()
+    {
+        Payment payment = CreateSucceededPayment(100m);
+        payment.Refund(80m, Now);
+
+        Result result = payment.Refund(30m, Now);
+
         result.Error.Should().Be(PaymentErrors.NotEnoughFunds);
     }
 
     [Fact]
-    public void Refund_ShouldReturnFailure_WhenRefundAmountIsNotPositive()
+    public void Refund_ShouldFail_ForNonPositiveAmounts()
     {
-        // Arrange
-        (_, Order order) = CreateOrder();
+        Payment payment = CreateSucceededPayment();
 
-        var payment = Payment.Create(order, 100m, "USD");
-        payment.Succeed("pi_test_123");
-
-        // Act
-        Result result = payment.Refund(decimal.Zero);
-
-        // Assert
-        result.Error.Should().Be(PaymentErrors.InvalidRefundAmount);
+        payment.Refund(0m, Now).Error.Should().Be(PaymentErrors.InvalidRefundAmount);
+        payment.Refund(-5m, Now).Error.Should().Be(PaymentErrors.InvalidRefundAmount);
     }
 
     [Fact]
-    public void Refund_ShouldRaisePartiallyRefundedEvent_WhenRefundAmountIsLessThanPaidAmount()
+    public void Refund_ShouldFail_WhenAlreadyFullyRefunded()
     {
-        // Arrange
-        (_, Order order) = CreateOrder();
+        Payment payment = CreateSucceededPayment(100m);
+        payment.Refund(100m, Now);
 
-        var payment = Payment.Create(order, 100m, "USD");
-        payment.Succeed("pi_test_123");
+        Result result = payment.Refund(1m, Now);
 
-        // Act
-        Result result = payment.Refund(40m);
-
-        // Assert
-        result.IsSuccess.Should().BeTrue();
-        payment.AmountRefunded.Should().Be(40m);
-        payment.RefundedAtUtc.Should().BeNull();
-        payment.IsFullyRefunded.Should().BeFalse();
-
-        AssertDomainEventWasPublished<PaymentPartiallyRefundedDomainEvent>(payment);
-    }
-
-    [Fact]
-    public void Refund_ShouldRaiseRefundedEvent_WhenPaymentIsFullyRefunded()
-    {
-        // Arrange
-        (_, Order order) = CreateOrder();
-
-        var payment = Payment.Create(order, 100m, "USD");
-        payment.Succeed("pi_test_123");
-
-        // Act
-        Result result = payment.Refund(100m);
-
-        // Assert
-        result.IsSuccess.Should().BeTrue();
-        payment.IsFullyRefunded.Should().BeTrue();
-        payment.RefundedAtUtc.Should().NotBeNull();
-
-        AssertDomainEventWasPublished<PaymentRefundedDomainEvent>(payment);
+        result.Error.Should().Be(PaymentErrors.AlreadyRefunded);
     }
 }

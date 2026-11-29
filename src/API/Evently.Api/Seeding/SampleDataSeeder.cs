@@ -1,3 +1,15 @@
+using Evently.Modules.Events.Application.Organizations.Seller;
+using Evently.Modules.Events.Domain.Organizations;
+using Evently.Common.Domain.Organizations;
+using Evently.Modules.Events.Application.Events.AddEventImage;
+using Evently.Modules.Events.Application.Events.UpdateEventAppearance;
+using Evently.Modules.Events.Application.Events.UpdateEventVenue;
+using Evently.Modules.Events.Application.Organizations.AcceptInvitations;
+using Evently.Modules.Events.Application.Organizations.InviteMember;
+using Evently.Modules.Events.Application.Organizations.UpdateOrganization;
+using Evently.Modules.Events.Application.TicketTypes.UpdateTicketTypeDesign;
+using Evently.Modules.Events.Application.TicketTypes.UpdateTicketTypeDetails;
+using Evently.Modules.Events.Application.Console.ChangeOrganizationStatus;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Events.Application.Categories.CreateCategory;
@@ -5,9 +17,13 @@ using Evently.Modules.Events.Application.Categories.GetCategories;
 using Evently.Modules.Events.Application.Categories.GetCategory;
 using Evently.Modules.Events.Application.Events.CreateEvent;
 using Evently.Modules.Events.Application.Events.PublishEvent;
+using Evently.Modules.Events.Application.Organizations.CreateOrganization;
 using Evently.Modules.Events.Application.TicketTypes.CreateTicketType;
 using Evently.Modules.Users.Application.Abstractions.Identity;
+using Evently.Modules.Users.Application.Users.GetUserIdByEmail;
+using Evently.Modules.Users.Application.Users.GrantRole;
 using Evently.Modules.Users.Application.Users.RegisterUser;
+using Evently.Modules.Users.Domain.Users;
 using MediatR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,16 +33,15 @@ using Microsoft.Extensions.Logging;
 namespace Evently.Api.Seeding;
 
 /// <summary>
-/// Seeds a rich sample data set in development environments so that a fresh
-/// docker-compose stack has a browsable, sellable catalog out of the box:
-/// six categories with three published events each (every event carrying two
-/// ticket types), plus two demo users.
+/// Seeds a varied sample data set in development environments so a fresh docker-compose stack has something
+/// real to look at: four users (staff, two organizers, a fan who also manages the demo organization) and the
+/// <see cref="SampleCatalog"/> (three organizations in every moderation state, 21 designed events with photos,
+/// clips, YouTube embeds, map pins, zones and perks).
 ///
-/// Everything is seeded through the module commands, so the real integration event flow
-/// runs: publishing propagates the events to the Ticketing and Attendance replicas, and
-/// registering a user provisions the accounts in Keycloak and creates the customer replicas.
+/// Everything goes through the module commands, so the real integration event flow runs: publishing propagates
+/// events to the Ticketing and Attendance replicas, registering a user provisions the Keycloak account.
 ///
-/// Both sections are idempotent per section; any failure is logged and never crashes the host.
+/// Seeding is skipped once categories exist; any failure is logged and never stops the host.
 /// </summary>
 internal sealed class SampleDataSeeder(
     IServiceScopeFactory serviceScopeFactory,
@@ -35,161 +50,6 @@ internal sealed class SampleDataSeeder(
     ILogger<SampleDataSeeder> logger) : BackgroundService
 {
     private const string DemoPassword = "Evently123!";
-
-    private sealed record SeedTicket(string Name, decimal Price, decimal Quantity);
-
-    private sealed record SeedEvent(
-        string Title,
-        string Description,
-        string Location,
-        int StartsInDays,
-        int DurationHours,
-        SeedTicket FirstTicket,
-        SeedTicket SecondTicket);
-
-    private sealed record SeedCategory(string Name, SeedEvent[] Events);
-
-    private static readonly SeedCategory[] Catalog =
-    [
-        new SeedCategory("Music Festivals", [
-            new SeedEvent(
-                "Summer Sound Festival 2026",
-                "Three days of electronic music across four open-air stages, with headline DJs and sunrise sets.",
-                "Greenfield Park, Berlin",
-                30, 59,
-                new SeedTicket("General Admission", 89.00m, 500),
-                new SeedTicket("VIP Terrace", 199.00m, 120)),
-            new SeedEvent(
-                "Winter Beats Weekender",
-                "An intimate indoor weekender with the finest house and disco across two heated halls.",
-                "Harbour Hall, Hamburg",
-                90, 34,
-                new SeedTicket("Early Bird", 59.00m, 200),
-                new SeedTicket("Standard", 79.00m, 300)),
-            new SeedEvent(
-                "Riverside Jazz Nights",
-                "Smooth jazz quartets and big-band evenings on the riverfront stage under open skies.",
-                "Elbpromenade, Hamburg",
-                45, 5,
-                new SeedTicket("Standard", 45.00m, 250),
-                new SeedTicket("Front Row", 95.00m, 60))
-        ]),
-        new SeedCategory("Tech & Innovation", [
-            new SeedEvent(
-                "Future Tech Summit 2026",
-                "Two stages of keynotes, live demos and founder panels on AI, robotics and green tech.",
-                "Messe Nord, Berlin",
-                60, 9,
-                new SeedTicket("Standard Pass", 249.00m, 800),
-                new SeedTicket("Executive Pass", 599.00m, 150)),
-            new SeedEvent(
-                "AI Builders Hackathon",
-                "Thirty hours of building with foundation models. Teams, mentors, GPUs and far too much coffee.",
-                "Factory Görlitzer Park, Berlin",
-                21, 30,
-                new SeedTicket("Hacker", 29.00m, 300),
-                new SeedTicket("Student", 15.00m, 100)),
-            new SeedEvent(
-                "Cloud Native Days Munich",
-                "A practitioner conference on Kubernetes, platform engineering and observability.",
-                "MOC, Munich",
-                75, 8,
-                new SeedTicket("Early Bird", 149.00m, 400),
-                new SeedTicket("Standard", 199.00m, 400))
-        ]),
-        new SeedCategory("Food & Drink", [
-            new SeedEvent(
-                "Street Food Carnival",
-                "Forty stalls from twelve countries, craft sodas, and a late-night dessert alley.",
-                "Markthalle Neun, Berlin",
-                14, 7,
-                new SeedTicket("Taster Pass", 19.00m, 600),
-                new SeedTicket("Foodie Pass", 39.00m, 200)),
-            new SeedEvent(
-                "Craft Beer & Vinyl Fair",
-                "Independent breweries pour limited batches while DJs spin all-vinyl sets.",
-                "Uebel & Gefährlich, Hamburg",
-                50, 6,
-                new SeedTicket("Entry", 25.00m, 350),
-                new SeedTicket("Connoisseur", 55.00m, 80)),
-            new SeedEvent(
-                "Wine Harvest Evening",
-                "A guided tasting through the new vintage in the baroque cellar, with a winemaker dinner.",
-                "Schloss Vollrads, Rheingau",
-                100, 4,
-                new SeedTicket("Classic", 65.00m, 180),
-                new SeedTicket("Grand Cru", 120.00m, 50))
-        ]),
-        new SeedCategory("Arts & Theatre", [
-            new SeedEvent(
-                "Neon Dreams Immersive",
-                "A walk-through light installation across a decommissioned power station. Headphones on.",
-                "Kraftwerk, Berlin",
-                40, 3,
-                new SeedTicket("Standard", 35.00m, 500),
-                new SeedTicket("After Dark", 55.00m, 150)),
-            new SeedEvent(
-                "Shakespeare in the Park",
-                "A Midsummer Night's Dream performed on the open-air stage. Blankets encouraged.",
-                "Englischer Garten, Munich",
-                70, 3,
-                new SeedTicket("Lawn", 22.00m, 400),
-                new SeedTicket("Reserved", 38.00m, 120)),
-            new SeedEvent(
-                "Modern Visions Expo",
-                "Photography, sculpture and digital art from forty emerging European artists.",
-                "Deichtorhallen, Hamburg",
-                55, 8,
-                new SeedTicket("Day Pass", 18.00m, 700),
-                new SeedTicket("Weekend", 28.00m, 300))
-        ]),
-        new SeedCategory("Sports & Fitness", [
-            new SeedEvent(
-                "City Night Run 10K",
-                "A floodlit 10K through the park with live drummers at every kilometre marker.",
-                "Olympiapark, Munich",
-                35, 4,
-                new SeedTicket("Runner", 30.00m, 1000),
-                new SeedTicket("Runner + Shirt", 45.00m, 400)),
-            new SeedEvent(
-                "Urban Climbing Open",
-                "Bouldering qualifiers by day, finals and afterparty by night. All levels welcome.",
-                "Boulderwelt, Cologne",
-                25, 8,
-                new SeedTicket("Competitor", 40.00m, 150),
-                new SeedTicket("Spectator", 12.00m, 300)),
-            new SeedEvent(
-                "Spree Rowing Regatta",
-                "Sprint races on the river followed by a riverside picnic and awards ceremony.",
-                "Treptower Park, Berlin",
-                80, 6,
-                new SeedTicket("Crew Seat", 50.00m, 96),
-                new SeedTicket("Riverside Picnic", 20.00m, 250))
-        ]),
-        new SeedCategory("Workshops & Learning", [
-            new SeedEvent(
-                "Sourdough Masterclass",
-                "Mix, fold and bake your first loaf in a working bakery, with starter culture to take home.",
-                "Backstube, Cologne",
-                12, 4,
-                new SeedTicket("Standard", 75.00m, 24),
-                new SeedTicket("Duo", 130.00m, 12)),
-            new SeedEvent(
-                "Analog Photography Walk",
-                "A guided photo walk through Kreuzberg with loaner film cameras and a lab tour.",
-                "Kreuzberg, Berlin",
-                18, 5,
-                new SeedTicket("Standard", 49.00m, 20),
-                new SeedTicket("Darkroom Add-on", 89.00m, 10)),
-            new SeedEvent(
-                "Pottery & Glaze Evening",
-                "Throw, trim and glaze two pieces in a candle-lit studio. Firing included.",
-                "Atelier, Hamburg",
-                28, 3,
-                new SeedTicket("Standard", 58.00m, 16),
-                new SeedTicket("Standard + Extra Piece", 74.00m, 16))
-        ])
-    ];
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -200,126 +60,310 @@ internal sealed class SampleDataSeeder(
 
         logger.LogInformation("Seeding sample data");
 
+        try
+        {
+            await SeedAsync(stoppingToken);
+        }
+#pragma warning disable CA1031 // Sample data is a development convenience: it must never take the API down.
+        catch (Exception exception) when (exception is not OperationCanceledException)
+#pragma warning restore CA1031
+        {
+            logger.LogError(exception, "Sample data seeding failed; the API keeps running");
+        }
+    }
+
+    private const string OrganizerEmail = "organizer@evently.local";
+    private const string MemberEmail = "member@evently.local";
+    private const string PromoterEmail = "promoter@evently.local";
+
+    private async Task SeedAsync(CancellationToken stoppingToken)
+    {
         await using AsyncServiceScope scope = serviceScopeFactory.CreateAsyncScope();
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
 
-        await SeedCatalogAsync(sender, stoppingToken);
+        // Users first: every organization in the catalog belongs to one of them.
         await SeedUsersAsync(sender);
+        await SeedCatalogAsync(sender, stoppingToken);
     }
 
     private async Task SeedCatalogAsync(ISender sender, CancellationToken cancellationToken)
     {
-        try
+        Result<IReadOnlyCollection<CategoryResponse>> existing = await sender.Send(new GetCategoriesQuery(), cancellationToken);
+        if (existing.IsSuccess && existing.Value.Count > 0)
         {
-            Result<IReadOnlyCollection<CategoryResponse>> categoriesResult =
-                await sender.Send(new GetCategoriesQuery(), cancellationToken);
-
-            if (categoriesResult.IsSuccess && categoriesResult.Value.Count > 0)
-            {
-                logger.LogInformation("Sample data seeding skipped: the catalog already contains data");
-
-                return;
-            }
-
-            foreach (SeedCategory category in Catalog)
-            {
-                Result<Guid> categoryResult = await sender.Send(new CreateCategoryCommand(category.Name), cancellationToken);
-                if (categoryResult.IsFailure)
-                {
-                    logger.LogWarning(
-                        "Sample data seeding failed while creating the category {Category}: {Error}",
-                        category.Name,
-                        categoryResult.Error.Description);
-
-                    continue;
-                }
-
-                foreach (SeedEvent seedEvent in category.Events)
-                {
-                    await SeedEventAsync(sender, categoryResult.Value, seedEvent, cancellationToken);
-                }
-            }
-
-            logger.LogInformation("Seeded sample catalog: {Categories} categories", Catalog.Length);
+            logger.LogInformation("Sample data seeding skipped: the catalog already contains data");
+            return;
         }
-        catch (Exception exception)
+
+        var categories = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        foreach (string name in SampleCatalog.Categories)
         {
-            logger.LogWarning(exception, "Sample data seeding failed while seeding the catalog");
+            Result<Guid> created = await sender.Send(new CreateCategoryCommand(name), cancellationToken);
+            if (created.IsSuccess)
+            {
+                categories[name] = created.Value;
+            }
+            else
+            {
+                logger.LogWarning("Sample category {Category} failed: {Error}", name, created.Error.Description);
+            }
+        }
+
+        foreach (SampleCatalog.Organization organization in SampleCatalog.Organizations)
+        {
+            try
+            {
+                await SeedOrganizationAsync(sender, organization, categories, cancellationToken);
+            }
+#pragma warning disable CA1031 // One broken sample organization must not stop the others.
+            catch (Exception exception) when (exception is not OperationCanceledException)
+#pragma warning restore CA1031
+            {
+                logger.LogWarning(exception, "Sample organization {Organization} failed", organization.Name);
+            }
+        }
+
+        logger.LogInformation(
+            "Seeded sample catalog: {Organizations} organizations, {Events} events",
+            SampleCatalog.Organizations.Length,
+            SampleCatalog.Organizations.Sum(o => o.Events.Length));
+    }
+
+    private async Task SeedOrganizationAsync(
+        ISender sender,
+        SampleCatalog.Organization organization,
+        Dictionary<string, Guid> categories,
+        CancellationToken cancellationToken)
+    {
+        Result<Guid> owner = await sender.Send(new GetUserIdByEmailQuery(organization.OwnerEmail), cancellationToken);
+        if (owner.IsFailure)
+        {
+            logger.LogWarning("Sample organization {Organization} skipped: {Email} is missing", organization.Name, organization.OwnerEmail);
+            return;
+        }
+
+        Result<Guid> created = await sender.Send(
+            new CreateOrganizationCommand(owner.Value, organization.OwnerEmail, organization.Name, organization.Slug),
+            cancellationToken);
+        if (!Succeeded(created, "create the organization", organization.Name))
+        {
+            return;
+        }
+
+        Guid organizationId = created.Value;
+        Succeeded(
+            await sender.Send(new UpdateOrganizationCommand(owner.Value, organizationId, organization.Name, organization.Description), cancellationToken),
+            "describe the organization",
+            organization.Name);
+
+        // The organization is the seller of record: its legal details and the accepted agreement come before any paid event.
+        SampleCatalog.Seller seller = organization.Seller;
+        if (Succeeded(
+                await sender.Send(
+                    new UpdateSellerProfileCommand(
+                        owner.Value, organizationId, seller.EntityType, seller.LegalName, seller.CountryCode, seller.TaxId,
+                        seller.Address, seller.BillingEmail, seller.VatRegistered),
+                    cancellationToken),
+                "record the seller of",
+                organization.Name))
+        {
+            Succeeded(
+                await sender.Send(new AcceptSellerAgreementCommand(owner.Value, organizationId, SellerAgreement.CurrentVersion, SellerAgreement.TextSha256, IpAddress: null, UserAgent: "sample-data-seeder"), cancellationToken),
+                "accept the seller agreement for",
+                organization.Name);
+        }
+
+        if (organization.Setup == SampleCatalog.OrganizationSetup.Verified)
+        {
+            // Vetted the way Console staff would: no unverified limits on the main sample catalog.
+            Succeeded(
+                await sender.Send(new ChangeOrganizationStatusCommand(Guid.Empty, organizationId, OrganizationStatusAction.Verify, "Demo organizer"), cancellationToken),
+                "verify the organization",
+                organization.Name);
+
+            await AddDemoManagerAsync(sender, owner.Value, organizationId, cancellationToken);
+        }
+
+        foreach (SampleCatalog.Event seedEvent in organization.Events)
+        {
+            if (categories.TryGetValue(seedEvent.Category, out Guid categoryId))
+            {
+                await SeedEventAsync(sender, owner.Value, organizationId, categoryId, seedEvent, cancellationToken);
+            }
+        }
+
+        if (organization.Setup == SampleCatalog.OrganizationSetup.Suspended)
+        {
+            // After publishing: the page stays up, sales stop, the Console lists it under Suspended.
+            Succeeded(
+                await sender.Send(new ChangeOrganizationStatusCommand(Guid.Empty, organizationId, OrganizationStatusAction.Suspend, "Chargeback spike under review"), cancellationToken),
+                "suspend the organization",
+                organization.Name);
+        }
+    }
+
+    /// <summary>The demo fan also manages the demo organization, so the Team page and role checks have someone to show.</summary>
+    private async Task AddDemoManagerAsync(ISender sender, Guid ownerId, Guid organizationId, CancellationToken cancellationToken)
+    {
+        Result<Guid> member = await sender.Send(new GetUserIdByEmailQuery(MemberEmail), cancellationToken);
+        if (member.IsFailure)
+        {
+            return;
+        }
+
+        if (Succeeded(
+                await sender.Send(new InviteMemberCommand(ownerId, organizationId, MemberEmail, OrganizationRole.Manager), cancellationToken),
+                "invite the demo manager",
+                MemberEmail))
+        {
+            Succeeded(
+                await sender.Send(new AcceptInvitationsCommand(member.Value, MemberEmail), cancellationToken),
+                "accept the demo invitation",
+                MemberEmail);
         }
     }
 
     private async Task SeedEventAsync(
         ISender sender,
+        Guid actorId,
+        Guid organizationId,
         Guid categoryId,
-        SeedEvent seedEvent,
+        SampleCatalog.Event seedEvent,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            DateTime startsAtUtc = DateTime.UtcNow.Date.AddDays(seedEvent.StartsInDays).AddHours(12);
+        DateTime startsAtUtc = DateTime.UtcNow.Date.AddDays(seedEvent.StartsInDays).AddHours(seedEvent.StartHourUtc);
 
-            Result<Guid> eventResult = await sender.Send(
-                new CreateEventCommand(
-                    categoryId,
-                    seedEvent.Title,
-                    seedEvent.Description,
-                    seedEvent.Location,
-                    startsAtUtc,
-                    startsAtUtc.AddHours(seedEvent.DurationHours)),
+        Result<Guid> created = await sender.Send(
+            new CreateEventCommand(
+                actorId,
+                organizationId,
+                categoryId,
+                seedEvent.Title,
+                seedEvent.Description,
+                seedEvent.Location,
+                startsAtUtc,
+                startsAtUtc.AddHours(seedEvent.DurationHours)),
+            cancellationToken);
+        if (!Succeeded(created, "create the event", seedEvent.Title))
+        {
+            return;
+        }
+
+        Guid eventId = created.Value;
+        SampleCatalog.Look look = seedEvent.Look;
+
+        Succeeded(
+            await sender.Send(
+                new UpdateEventAppearanceCommand(
+                    actorId, eventId, look.Layout, look.Typeface, look.Texture,
+                    look.Accent, look.Background, look.Foreground, look.Tagline, HeroBannerUrl: null),
+                cancellationToken),
+            "design the event page",
+            seedEvent.Title);
+
+        Succeeded(
+            await sender.Send(
+                new UpdateEventVenueCommand(actorId, eventId, seedEvent.Venue.Name, seedEvent.Venue.Latitude, seedEvent.Venue.Longitude, VenueMapUrl: null),
+                cancellationToken),
+            "pin the venue",
+            seedEvent.Title);
+
+        bool hasCover = false;
+        foreach (string url in seedEvent.Media)
+        {
+            bool isPhoto = url.Contains("images.unsplash.com", StringComparison.Ordinal);
+            Result<Guid> added = await sender.Send(
+                new AddEventImageCommand(actorId, eventId, url, SetAsCover: isPhoto && !hasCover),
                 cancellationToken);
-
-            if (eventResult.IsFailure)
-            {
-                logger.LogWarning(
-                    "Sample data seeding failed while creating the event {Event}: {Error}",
-                    seedEvent.Title,
-                    eventResult.Error.Description);
-
-                return;
-            }
-
-            foreach (SeedTicket ticket in new[] { seedEvent.FirstTicket, seedEvent.SecondTicket })
-            {
-                Result<Guid> ticketResult = await sender.Send(
-                    new CreateTicketTypeCommand(eventResult.Value, ticket.Name, ticket.Price, "USD", ticket.Quantity),
-                    cancellationToken);
-
-                if (ticketResult.IsFailure)
-                {
-                    logger.LogWarning(
-                        "Sample data seeding failed while creating the ticket type {Ticket} for {Event}: {Error}",
-                        ticket.Name,
-                        seedEvent.Title,
-                        ticketResult.Error.Description);
-                }
-            }
-
-            Result publishResult = await sender.Send(new PublishEventCommand(eventResult.Value), cancellationToken);
-            if (publishResult.IsFailure)
-            {
-                logger.LogWarning(
-                    "Sample data seeding failed while publishing the event {Event}: {Error}",
-                    seedEvent.Title,
-                    publishResult.Error.Description);
-            }
+            bool ok = Succeeded(added, "add media to", seedEvent.Title);
+            hasCover |= isPhoto && ok;
         }
-        catch (Exception exception)
+
+        foreach (SampleCatalog.Tier tier in seedEvent.Tiers)
         {
-            logger.LogWarning(exception, "Sample data seeding failed while seeding the event {Event}", seedEvent.Title);
+            await SeedTierAsync(sender, actorId, eventId, seedEvent.Title, tier, cancellationToken);
         }
+
+        Succeeded(await sender.Send(new PublishEventCommand(actorId, eventId), cancellationToken), "publish", seedEvent.Title);
+    }
+
+    private async Task SeedTierAsync(
+        ISender sender,
+        Guid actorId,
+        Guid eventId,
+        string eventTitle,
+        SampleCatalog.Tier tier,
+        CancellationToken cancellationToken)
+    {
+        Result<Guid> created = await sender.Send(
+            new CreateTicketTypeCommand(actorId, eventId, tier.Name, tier.Price, "USD", tier.Quantity),
+            cancellationToken);
+        if (!Succeeded(created, $"create the tier {tier.Name} for", eventTitle))
+        {
+            return;
+        }
+
+        TicketPerkInput[] perks = (tier.Perks ?? []).Select(p => new TicketPerkInput(p.Kind, p.Title, p.Detail, p.ImageUrl)).ToArray();
+        Succeeded(
+            await sender.Send(
+                new UpdateTicketTypeDetailsCommand(actorId, created.Value, tier.Description, tier.Zone, tier.CompareAtPrice, tier.MaxPerOrder, perks),
+                cancellationToken),
+            $"describe the tier {tier.Name} for",
+            eventTitle);
+
+        if (tier.Color is not null)
+        {
+            Succeeded(
+                await sender.Send(new UpdateTicketTypeDesignCommand(actorId, created.Value, tier.Color, BackgroundImageUrl: null), cancellationToken),
+                $"color the tier {tier.Name} for",
+                eventTitle);
+        }
+    }
+
+    private bool Succeeded(Result result, string action, string subject)
+    {
+        if (result.IsFailure)
+        {
+            logger.LogWarning("Sample data: could not {Action} {Subject}: {Error}", action, subject, result.Error.Description);
+        }
+
+        return result.IsSuccess;
     }
 
     private async Task SeedUsersAsync(ISender sender)
     {
-        RegisterUserCommand[] demoUsers = new[]
-        {
-            new RegisterUserCommand("admin@evently.local", DemoPassword, "Ada", "Admin"),
-            new RegisterUserCommand("member@evently.local", DemoPassword, "Max", "Member")
-        };
+        RegisterUserCommand[] demoUsers =
+        [
+            // Evently staff (Console only), two organizers (Studio) and a fan who also manages the demo organization.
+            new RegisterUserCommand("admin@evently.local", DemoPassword, "Ada", "Admin", EmailVerified: true),
+            new RegisterUserCommand(OrganizerEmail, DemoPassword, "Olivia", "Organizer", EmailVerified: true),
+            new RegisterUserCommand(PromoterEmail, DemoPassword, "Pia", "Promoter", EmailVerified: true),
+            new RegisterUserCommand(MemberEmail, DemoPassword, "Max", "Member", EmailVerified: true),
+
+            // Fans who buy the sample orders (Ticketing's dev seeder places them once these replicate).
+            new RegisterUserCommand("lena.kraus@fans.evently.local", DemoPassword, "Lena", "Kraus", EmailVerified: true),
+            new RegisterUserCommand("tobias.becker@fans.evently.local", DemoPassword, "Tobias", "Becker", EmailVerified: true),
+            new RegisterUserCommand("amira.haddad@fans.evently.local", DemoPassword, "Amira", "Haddad", EmailVerified: true),
+            new RegisterUserCommand("jonas.weber@fans.evently.local", DemoPassword, "Jonas", "Weber", EmailVerified: true),
+            new RegisterUserCommand("sofia.romano@fans.evently.local", DemoPassword, "Sofia", "Romano", EmailVerified: true),
+            new RegisterUserCommand("minh.nguyen@fans.evently.local", DemoPassword, "Minh", "Nguyen", EmailVerified: true),
+            new RegisterUserCommand("clara.schmidt@fans.evently.local", DemoPassword, "Clara", "Schmidt", EmailVerified: true),
+            new RegisterUserCommand("david.okafor@fans.evently.local", DemoPassword, "David", "Okafor", EmailVerified: true),
+            new RegisterUserCommand("yuki.tanaka@fans.evently.local", DemoPassword, "Yuki", "Tanaka", EmailVerified: true),
+            new RegisterUserCommand("paul.fischer@fans.evently.local", DemoPassword, "Paul", "Fischer", EmailVerified: true)
+        ];
 
         foreach (RegisterUserCommand command in demoUsers)
         {
             await RegisterDemoUserWithRetryAsync(sender, command);
+        }
+
+        // The demo administrator gets the role in Evently (permissions) and at Keycloak
+        // (second factor + Console access), exactly like a real role grant.
+        Result granted = await sender.Send(new GrantRoleCommand("admin@evently.local", Role.Administrator.Name));
+        if (granted.IsFailure)
+        {
+            logger.LogWarning("Could not grant the demo administrator role: {Error}", granted.Error.Description);
         }
     }
 

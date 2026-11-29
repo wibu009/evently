@@ -1,4 +1,4 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
 using Evently.Modules.Events.Application.Events.GetEvent;
@@ -15,7 +15,7 @@ internal sealed class GetEventEndpoint : IEndpoint
     {
         app.MapGet("events/{id:guid}", async (Guid id, ISender sender) =>
             {
-                Result<EventResponse> result = await sender.Send(new GetEventQuery(id));
+                Result<EventResponse> result = await sender.Send(new GetEventQuery(id, PublicOnly: true));
                 return result.Match(Results.Ok, ApiResults.Problem);
             })
             .AllowAnonymous()
@@ -26,6 +26,6 @@ internal sealed class GetEventEndpoint : IEndpoint
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError)
             .WithSummary("Retrieves an event by ID")
-            .WithDescription("Fetches the details of an event identified by its unique ID, including title, category, and dates.");
+            .WithDescription("Public read of a published, completed or canceled event — drafts read as 404. Organizers use GET events/{id}/manage.");
     }
 }

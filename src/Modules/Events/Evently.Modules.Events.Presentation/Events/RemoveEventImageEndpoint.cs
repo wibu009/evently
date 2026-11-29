@@ -1,3 +1,5 @@
+using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
@@ -13,13 +15,13 @@ internal sealed class RemoveEventImageEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapDelete("events/{id:guid}/images/{imageId:guid}", async (Guid id, Guid imageId, ISender sender) =>
+        app.MapDelete("events/{id:guid}/images/{imageId:guid}", async (Guid id, Guid imageId, ICurrentActor actor, ISender sender) =>
             {
-                Result result = await sender.Send(new RemoveEventImageCommand(id, imageId));
+                Result result = await sender.Send(new RemoveEventImageCommand(actor.Id, id, imageId));
 
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
-            .RequireAuthorization(Permissions.ModifyEvents)
+            .RequireAuthorization(AppPolicies.Organizer)
             .WithTags(Tags.Events)
             .WithName("Remove Event Image")
             .Produces(StatusCodes.Status204NoContent)

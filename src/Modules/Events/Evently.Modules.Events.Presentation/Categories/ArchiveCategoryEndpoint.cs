@@ -1,4 +1,5 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Application.Authorization;
+using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
 using Evently.Modules.Events.Application.Categories.ArchiveCategory;
@@ -18,7 +19,7 @@ internal sealed class ArchiveCategoryEndpoint : IEndpoint
                 Result result = await sender.Send(new ArchiveCategoryCommand(id));
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
-            .RequireAuthorization(Permissions.ModifyCategories)
+            .RequireAuthorization(AppPolicies.PlatformAdmin)
             .WithTags(Tags.Categories)
             .WithName("Archive Category")
             .Produces(StatusCodes.Status204NoContent)

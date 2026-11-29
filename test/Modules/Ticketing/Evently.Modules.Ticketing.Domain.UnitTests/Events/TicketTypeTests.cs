@@ -14,6 +14,7 @@ public class TicketTypeTests : BaseTest
         DateTime startsAtUtc = DateTime.UtcNow;
         var @event = Event.Create(
             Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
@@ -39,6 +40,7 @@ public class TicketTypeTests : BaseTest
         //Arrange
         DateTime startsAtUtc = DateTime.UtcNow;
         var @event = Event.Create(
+            Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),
@@ -68,6 +70,7 @@ public class TicketTypeTests : BaseTest
         //Arrange
         DateTime startsAtUtc = DateTime.UtcNow;
         var @event = Event.Create(
+            Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             Faker.Music.Genre(),
             Faker.Music.Genre(),

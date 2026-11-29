@@ -2,11 +2,12 @@ using System.Data.Common;
 using Dapper;
 using Evently.Common.Application.Clock;
 using Evently.Common.Application.Data;
-using Evently.Common.Application.Messaging;
+using Evently.Common.Application.EventBus;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Orders;
-using Evently.Modules.Ticketing.Application.Orders.ExpireOrder;
+using Evently.Modules.Ticketing.Application.Orders.ReleaseOrder;
 using Evently.Modules.Ticketing.Domain.Orders;
+using Evently.Modules.Ticketing.IntegrationEvents.Orders.Fulfillment;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -16,8 +17,9 @@ using Quartz;
 namespace Evently.Modules.Ticketing.Infrastructure.Orders;
 
 /// <summary>
-/// The timeout of the order fulfillment saga: finds pending orders whose payment deadline has
-/// passed and expires them, which releases the reserved ticket inventory as compensation.
+/// The saga's clock. Finds pending orders past their payment deadline and tells the order
+/// fulfilment saga, which closes them (gateway session first, then stock). Orders placed
+/// before the saga existed are released directly.
 /// </summary>
 [DisallowConcurrentExecution]
 internal sealed class ProcessOrderExpirationsJob(
@@ -29,47 +31,63 @@ internal sealed class ProcessOrderExpirationsJob(
 {
     public async Task Execute(IJobExecutionContext context)
     {
-        logger.LogInformation("Ticketing - Beginning to expire stale orders");
-
         await using DbConnection connection = await dbConnectionFactory.OpenConnectionAsync();
 
-        IReadOnlyList<Guid> staleOrderIds = await GetStaleOrderIdsAsync(connection);
-
-        foreach (Guid orderId in staleOrderIds)
+        IReadOnlyList<DueOrder> dueOrders = await GetDueOrdersAsync(connection);
+        if (dueOrders.Count == 0)
         {
-            using IServiceScope scope = serviceScopeFactory.CreateScope();
+            return;
+        }
 
-            ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+        logger.LogInformation("Ticketing - {Count} order(s) passed their payment deadline", dueOrders.Count);
 
-            Result result = await sender.Send(new ExpireOrderCommand(orderId), context.CancellationToken);
+        using IServiceScope scope = serviceScopeFactory.CreateScope();
+        IEventBus eventBus = scope.ServiceProvider.GetRequiredService<IEventBus>();
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        foreach (DueOrder order in dueOrders)
+        {
+            if (order.TrackedBySaga)
+            {
+                await eventBus.PublishAsync(
+                    new OrderPaymentDeadlineReachedIntegrationEvent(Guid.CreateVersion7(), dateTimeProvider.UtcNow, order.Id),
+                    context.CancellationToken);
+
+                continue;
+            }
+
+            Result<ReleaseOutcome> result = await sender.Send(
+                new ReleaseOrderCommand(order.Id, ReleaseKind.Expire, null),
+                context.CancellationToken);
 
             if (result.IsFailure)
             {
-                logger.LogError(
-                    "Failed to expire the stale order {OrderId}: {Error}",
-                    orderId,
-                    result.Error.Description);
+                logger.LogError("Failed to expire order {OrderId}: {Error}", order.Id, result.Error.Description);
             }
         }
-
-        logger.LogInformation("Ticketing - Completed expiring stale orders");
     }
 
-    private async Task<IReadOnlyList<Guid>> GetStaleOrderIdsAsync(DbConnection connection)
+    private async Task<IReadOnlyList<DueOrder>> GetDueOrdersAsync(DbConnection connection)
     {
+        // Only orders still waiting for payment: once the saga moved on (Releasing etc.)
+        // the deadline has been handled and must not be re-announced every run.
         const string sql =
-            """
-            SELECT
-                id
-            FROM ticketing.orders
-            WHERE
-                status = @PendingStatus AND
-                payment_due_utc IS NOT NULL AND
-                payment_due_utc < @Now
-            LIMIT @BatchSize
-            """;
+            $"""
+             SELECT
+                 o.id AS {nameof(DueOrder.Id)},
+                 (f.correlation_id IS NOT NULL) AS {nameof(DueOrder.TrackedBySaga)}
+             FROM ticketing.orders o
+             LEFT JOIN ticketing.order_fulfillments f ON f.correlation_id = o.id
+             WHERE
+                 o.status = @PendingStatus AND
+                 o.payment_due_utc IS NOT NULL AND
+                 o.payment_due_utc < @Now AND
+                 (f.correlation_id IS NULL OR f.current_state = 'AwaitingPayment')
+             ORDER BY o.payment_due_utc
+             LIMIT @BatchSize
+             """;
 
-        IEnumerable<Guid> orderIds = await connection.QueryAsync<Guid>(
+        IEnumerable<DueOrder> orders = await connection.QueryAsync<DueOrder>(
             sql,
             new
             {
@@ -78,6 +96,8 @@ internal sealed class ProcessOrderExpirationsJob(
                 BatchSize = ordersOptions.Value.ExpirationBatchSize
             });
 
-        return orderIds.ToList();
+        return orders.AsList();
     }
+
+    private sealed record DueOrder(Guid Id, bool TrackedBySaga);
 }

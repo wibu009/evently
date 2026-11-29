@@ -1,4 +1,4 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 
 namespace Evently.Modules.Ticketing.Domain.Payments;
 
@@ -10,5 +10,28 @@ public static class PaymentErrors
     public static readonly Error NotEnoughFunds = Error.Problem("Payments.NotEnoughFunds", "There is not enough funds to refund");
     public static readonly Error NotPending = Error.Problem("Payments.NotPending", "The payment is not in pending status");
     public static readonly Error NotSucceeded = Error.Problem("Payments.NotSucceeded", "The payment is not in succeeded status and cannot be refunded");
+    public static readonly Error NotFoundByReference = Error.NotFound(
+        "Payments.NotFoundByReference",
+        "No payment matches the gateway reference");
+
+    public static readonly Error StillProcessing = Error.Conflict(
+        "Payments.StillProcessing",
+        "The payment is still being processed by the bank");
+
+    public static Error ProviderMismatch(string expected, string actual) =>
+        Error.Problem("Payments.ProviderMismatch", $"The payment belongs to the '{expected}' gateway, not '{actual}'");
+
+    public static readonly Error GatewayPaymentAlreadyAttached = Error.Conflict(
+        "Payments.GatewayPaymentAlreadyAttached",
+        "A different gateway payment is already attached to this payment");
+
+    public static readonly Error AmountMismatch = Error.Problem(
+        "Payments.AmountMismatch",
+        "The amount captured by the gateway does not match the order total");
+
+    public static readonly Error SessionClosed = Error.Conflict(
+        "Payments.SessionClosed",
+        "This payment can no longer be completed");
+
     public static readonly Error InvalidRefundAmount = Error.Problem("Payments.InvalidRefundAmount", "The refund amount must be greater than zero");
 }

@@ -1,4 +1,4 @@
-﻿using Evently.Common.Application.EventBus;
+using Evently.Common.Application.EventBus;
 using Evently.Modules.Events.IntegrationEvents.TicketTypes;
 
 namespace Evently.Modules.Events.IntegrationEvents.Events;
@@ -7,6 +7,7 @@ public sealed class EventPublishedIntegrationEvent(
     Guid id,
     DateTime occurredOnUtc,
     Guid eventId,
+    Guid organizationId,
     string title,
     string description,
     string location,
@@ -16,6 +17,9 @@ public sealed class EventPublishedIntegrationEvent(
     : IntegrationEvent(id, occurredOnUtc)
 {
     public Guid EventId { get; init; } = eventId;
+
+    /// <summary>Tenant owning the event; consumers scope organizer operations by it.</summary>
+    public Guid OrganizationId { get; init; } = organizationId;
     public string Title { get; init; } = title;
     public string Description { get; init; } = description;
     public string Location { get; init; } = location;

@@ -11,12 +11,12 @@ internal sealed class PromoCodeRepository(TicketingDbContext context) : IPromoCo
         return await context.PromoCodes.SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
     }
 
-    public async Task<PromoCode?> GetByCodeAsync(string code, CancellationToken cancellationToken = default)
+    public async Task<PromoCode?> GetByCodeAsync(Guid organizationId, string code, CancellationToken cancellationToken = default)
     {
         string normalizedCode = code.Trim().ToUpperInvariant();
 
         return await context.PromoCodes.SingleOrDefaultAsync(
-            p => p.Code == normalizedCode,
+            p => p.OrganizationId == organizationId && p.Code == normalizedCode,
             cancellationToken);
     }
 

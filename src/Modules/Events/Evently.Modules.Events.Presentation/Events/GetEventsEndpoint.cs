@@ -1,4 +1,5 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Application.Authorization;
+using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
 using Evently.Modules.Events.Application.Events.GetEvents;
@@ -18,12 +19,13 @@ internal sealed class GetEventsEndpoint : IEndpoint
                 Result<GetEventsResponse> result = await sender.Send(new GetEventsQuery(page, pageSize));
                 return result.Match(Results.Ok, ApiResults.Problem);
             })
-            .AllowAnonymous()
+            // Every organization's events, drafts included: platform staff only.
+            .RequireAuthorization(AppPolicies.PlatformAdmin)
             .WithTags(Tags.Events)
             .WithName("Get Events")
             .Produces<GetEventsResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status500InternalServerError)
-            .WithSummary("Retrieves a paged list of events")
+            .WithSummary("Lists every event on the platform (platform staff)")
             .WithDescription("Fetches the events ordered by their start date. Returns a paged result with the total count.");
     }
 }

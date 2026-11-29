@@ -1,4 +1,5 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Application.Authorization;
+using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
 using Evently.Modules.Events.Application.Categories.CreateCategory;
@@ -18,7 +19,7 @@ internal sealed class CreateCategoryEndpoint : IEndpoint
                 Result<Guid> result = await sender.Send(new CreateCategoryCommand(request.Name));
                 return result.Match(Results.Ok, ApiResults.Problem);
             })
-            .RequireAuthorization(Permissions.ModifyCategories)
+            .RequireAuthorization(AppPolicies.PlatformAdmin)
             .WithTags(Tags.Categories)
             .WithName("Create Category")
             .Produces<Guid>(StatusCodes.Status200OK)

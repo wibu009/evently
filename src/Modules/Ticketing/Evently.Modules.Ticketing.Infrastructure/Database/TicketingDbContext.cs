@@ -1,20 +1,26 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 using System.Reflection;
+using Evently.Common.Infrastructure.Auditing;
 using Evently.Common.Infrastructure.Inbox;
 using Evently.Common.Infrastructure.Outbox;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Orders;
+using Evently.Modules.Ticketing.Domain.Organizations;
 using Evently.Modules.Ticketing.Domain.Payments;
 using Evently.Modules.Ticketing.Domain.PromoCodes;
+using Evently.Modules.Ticketing.Domain.Revenue;
 using Evently.Modules.Ticketing.Domain.Tickets;
 using Evently.Modules.Ticketing.Domain.WaitingList;
 using Evently.Modules.Ticketing.Infrastructure.Customers;
 using Evently.Modules.Ticketing.Infrastructure.Events;
 using Evently.Modules.Ticketing.Infrastructure.Orders;
+using Evently.Modules.Ticketing.Infrastructure.Orders.Fulfillment;
+using Evently.Modules.Ticketing.Infrastructure.Organizations;
 using Evently.Modules.Ticketing.Infrastructure.Payments;
 using Evently.Modules.Ticketing.Infrastructure.PromoCodes;
+using Evently.Modules.Ticketing.Infrastructure.Revenue;
 using Evently.Modules.Ticketing.Infrastructure.Tickets;
 using Evently.Modules.Ticketing.Infrastructure.WaitingList;
 using Microsoft.EntityFrameworkCore;
@@ -33,6 +39,11 @@ public sealed class TicketingDbContext(DbContextOptions<TicketingDbContext> opti
     internal DbSet<Payment> Payments { get; set; }
     internal DbSet<PromoCode> PromoCodes { get; set; }
     internal DbSet<WaitingListEntry> WaitingListEntries { get; set; }
+    internal DbSet<OrganizationMembership> OrganizationMemberships { get; set; }
+    internal DbSet<OrganizationStatusReplica> OrganizationStatuses { get; set; }
+    internal DbSet<SellerReplica> Sellers { get; set; }
+    internal DbSet<RevenueEntry> RevenueLedger { get; set; }
+    internal DbSet<TicketTransfer> TicketTransfers { get; set; }
     
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -51,6 +62,13 @@ public sealed class TicketingDbContext(DbContextOptions<TicketingDbContext> opti
         modelBuilder.ApplyConfiguration(new PaymentConfiguration());
         modelBuilder.ApplyConfiguration(new PromoCodeConfiguration());
         modelBuilder.ApplyConfiguration(new WaitingListEntryConfiguration());
+        modelBuilder.ApplyConfiguration(new OrderFulfillmentStateConfiguration());
+        modelBuilder.ApplyConfiguration(new OrganizationMembershipConfiguration());
+        modelBuilder.ApplyConfiguration(new OrganizationStatusReplicaConfiguration());
+        modelBuilder.ApplyConfiguration(new SellerReplicaConfiguration());
+        modelBuilder.ApplyConfiguration(new AuditLogEntryConfiguration());
+        modelBuilder.ApplyConfiguration(new RevenueEntryConfiguration());
+        modelBuilder.ApplyConfiguration(new TicketTransferConfiguration());
     }
 
     public async Task<DbTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)

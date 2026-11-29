@@ -18,7 +18,15 @@ internal sealed class UpdateEventAppearanceCommandHandler(
             return Result.Failure(EventErrors.NotFound(request.EventId));
         }
 
-        Result result = @event.UpdateAppearance(request.HeroBannerUrl, request.AccentColor);
+        Result result = @event.UpdateAppearance(new EventPageDesign(
+            request.Layout,
+            request.Typeface,
+            request.Texture,
+            request.AccentColor,
+            request.BackgroundColor,
+            request.ForegroundColor,
+            request.Tagline,
+            request.HeroBannerUrl));
         if (result.IsFailure)
         {
             return Result.Failure(result.Error);

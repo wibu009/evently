@@ -1,10 +1,21 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 
 namespace Evently.Modules.Ticketing.Domain.Payments;
 
-public sealed class PaymentRefundedDomainEvent(Guid paymentId, string transactionReference, string currency, decimal refundAmount) : DomainEvent
+public sealed class PaymentRefundedDomainEvent(
+    Guid paymentId,
+    Guid refundId,
+    string provider,
+    string transactionReference,
+    string currency,
+    decimal refundAmount) : DomainEvent
 {
     public Guid PaymentId { get; init; } = paymentId;
+
+    /// <summary>Unique per refund; the gateway idempotency key is derived from it.</summary>
+    public Guid RefundId { get; init; } = refundId;
+
+    public string Provider { get; init; } = provider;
 
     public string TransactionReference { get; init; } = transactionReference;
 
