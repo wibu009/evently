@@ -16,6 +16,15 @@ public sealed class Event : Entity
     public DateTime StartAtUtc { get; private set; }
     public DateTime? EndAtUtc { get; private set; }
     public bool Canceled { get; private set; }
+    public bool TakenDown { get; private set; }
+    public string? TakedownNotice { get; private set; }
+
+    /// <summary>Flagged by Evently's screening: visible, but nothing can be bought until staff clear it.</summary>
+    public bool SalesHeldForReview { get; private set; }
+
+    public void HoldSalesForReview() => SalesHeldForReview = true;
+
+    public void ReleaseSalesAfterReview() => SalesHeldForReview = false;
     
     public static Event Create(
         Guid id,
@@ -65,6 +74,20 @@ public sealed class Event : Entity
         Canceled = true;
         
         RaiseDomainEvent(new EventCanceledDomainEvent(Id));
+    }
+
+    /// <summary>Stops all sales and transfers. Returns false when the event was already taken down.</summary>
+    public bool TakeDown(string? notice)
+    {
+        if (TakenDown)
+        {
+            return false;
+        }
+
+        TakenDown = true;
+        TakedownNotice = string.IsNullOrWhiteSpace(notice) ? null : notice.Trim();
+
+        return true;
     }
     
     public void PaymentsRefunded()

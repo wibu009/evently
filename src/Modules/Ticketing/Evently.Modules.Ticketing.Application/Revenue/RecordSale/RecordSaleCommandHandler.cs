@@ -3,8 +3,10 @@ using Evently.Common.Application.Clock;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
+using Evently.Modules.Ticketing.Application.Abstractions.Organizations;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Orders;
+using Evently.Modules.Ticketing.Domain.Payments;
 using Evently.Modules.Ticketing.Domain.Revenue;
 using Microsoft.Extensions.Options;
 
@@ -13,7 +15,10 @@ namespace Evently.Modules.Ticketing.Application.Revenue.RecordSale;
 internal sealed class RecordSaleCommandHandler(
     IOrderRepository orderRepository,
     ITicketTypeRepository ticketTypeRepository,
+    IPaymentRepository paymentRepository,
     IRevenueLedgerRepository ledger,
+    ISellerFeeAccountRepository feeAccountRepository,
+    IOrganizationStatusStore statusStore,
     IDateTimeProvider dateTimeProvider,
     IOptions<PlatformFeeOptions> feeOptions,
     IUnitOfWork unitOfWork)
@@ -59,9 +64,50 @@ internal sealed class RecordSaleCommandHandler(
 
         ledger.InsertRange(amounts.Select(a => RevenueEntry.Sale(order.OrganizationId, order.Id, a, order.Currency, utcNow)));
 
+        decimal totalFee = amounts.Sum(a => a.Fee);
+        Payment? payment = await paymentRepository.GetForOrderAsync(order.Id, cancellationToken);
+
+        // The gateway already split part (or all) of the fee off the payment: only the rest is owed.
+        decimal collectedAtGateway = payment?.PlatformFeeCollected ?? decimal.Zero;
+        decimal owed = totalFee - collectedAtGateway;
+
+        if (owed < decimal.Zero)
+        {
+            // More was split off than the fee came to (the order fell under the free threshold): credit the seller.
+            SellerFeeAccount account = await GetOrCreateAccountAsync(order, utcNow, cancellationToken);
+            _ = account.TopUpCredits(-owed, utcNow);
+        }
+        else if (owed > decimal.Zero)
+        {
+            bool isVerified = await statusStore.IsVerifiedAsync(order.OrganizationId, cancellationToken);
+            bool autoSettled = payment?.PaymentConnectionId is null;
+
+            SellerFeeAccount account = await GetOrCreateAccountAsync(order, utcNow, cancellationToken);
+            account.RecordFeeAccrued(owed, isVerified, autoSettled, utcNow);
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return Result.Success();
+    }
+
+    private async Task<SellerFeeAccount> GetOrCreateAccountAsync(Order order, DateTime utcNow, CancellationToken cancellationToken)
+    {
+        SellerFeeAccount? account = await feeAccountRepository.GetAsync(order.OrganizationId, order.Currency, cancellationToken);
+        if (account is not null)
+        {
+            return account;
+        }
+
+        bool isVerified = await statusStore.IsVerifiedAsync(order.OrganizationId, cancellationToken);
+        account = SellerFeeAccount.Create(
+            order.OrganizationId,
+            order.Currency,
+            isVerified ? FeeBillingMode.MonthlyInvoice : FeeBillingMode.PrepaidCredits,
+            utcNow);
+        feeAccountRepository.Insert(account);
+
+        return account;
     }
 }

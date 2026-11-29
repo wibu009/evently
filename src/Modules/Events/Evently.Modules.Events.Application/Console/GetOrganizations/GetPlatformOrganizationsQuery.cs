@@ -15,4 +15,6 @@ public sealed record PlatformOrganizationResponse(
     DateTime CreatedAtUtc,
     int Members,
     int Events,
-    int LiveEvents);
+    int LiveEvents,
+    DateTime? VerificationRequestedAtUtc = null,
+    string? VerificationRequestNote = null);

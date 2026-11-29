@@ -40,6 +40,9 @@ public abstract class BaseIntegrationTest : IDisposable
             DELETE FROM ticketing.organizations;
             DELETE FROM ticketing.audit_log;
             DELETE FROM ticketing.revenue_ledger;
+            TRUNCATE ticketing.fee_settlements;
+            DELETE FROM ticketing.seller_fee_accounts;
+            DELETE FROM ticketing.payment_connections;
             DELETE FROM ticketing.ticket_transfers;
             DELETE FROM ticketing.events;
             DELETE FROM ticketing.ticket_types;

@@ -11,7 +11,7 @@ namespace Evently.Modules.Ticketing.Application.Payments.ReconcilePayment;
 internal sealed class ReconcilePaymentCommandHandler(
     IOrderRepository orderRepository,
     IPaymentRepository paymentRepository,
-    IPaymentGateway paymentGateway,
+    IPaymentGatewayResolver gatewayResolver,
     ISender sender)
     : ICommandHandler<ReconcilePaymentCommand, PaymentStatusResponse>
 {
@@ -21,7 +21,7 @@ internal sealed class ReconcilePaymentCommandHandler(
 
         if (request.TransactionReference is not null)
         {
-            payment = await paymentRepository.GetByTransactionReferenceAsync(request.TransactionReference, cancellationToken);
+            payment = await paymentRepository.GetByTransactionReferenceAsync(request.TransactionReference, request.PaymentConnectionId, cancellationToken);
             if (payment is null)
             {
                 return Result.Failure<PaymentStatusResponse>(PaymentErrors.NotFoundByReference);
@@ -42,16 +42,44 @@ internal sealed class ReconcilePaymentCommandHandler(
             }
         }
 
-        if (payment.TransactionReference is null ||
-            !string.Equals(payment.Provider, paymentGateway.Provider, StringComparison.Ordinal))
+        if (payment.TransactionReference is null)
         {
-            // No gateway session yet (or another gateway's payment): report what we have.
+            // No gateway session yet: report what we have.
             return await sender.Send(
                 new ApplyGatewayStateCommand(payment.Id, new GatewayPaymentState(GatewayPaymentStatus.AwaitingCustomer)),
                 cancellationToken);
         }
 
-        GatewayPaymentState state = await paymentGateway.GetStateAsync(payment.TransactionReference, cancellationToken);
+        ResolvedPaymentGateway? resolved = await gatewayResolver.ResolveForPaymentAsync(
+            payment.PaymentConnectionId,
+            payment.Provider,
+            cancellationToken);
+
+        if (resolved is null || !string.Equals(payment.Provider, resolved.Provider, StringComparison.Ordinal))
+        {
+            return await sender.Send(
+                new ApplyGatewayStateCommand(payment.Id, new GatewayPaymentState(GatewayPaymentStatus.AwaitingCustomer)),
+                cancellationToken);
+        }
+
+        GatewayPaymentState state;
+        try
+        {
+            state = await resolved.Gateway.GetStateAsync(payment.TransactionReference, cancellationToken);
+        }
+        catch (GatewayAuthenticationException exception)
+        {
+            if (payment.PaymentConnectionId is { } connectionId)
+            {
+                await gatewayResolver.MarkConnectionDegradedAsync(connectionId, exception.Message, cancellationToken);
+            }
+
+            return Result.Failure<PaymentStatusResponse>(PaymentErrors.ConnectionUnavailable);
+        }
+        catch (GatewayUnavailableException)
+        {
+            return Result.Failure<PaymentStatusResponse>(PaymentErrors.ConnectionUnavailable);
+        }
 
         return await sender.Send(new ApplyGatewayStateCommand(payment.Id, state), cancellationToken);
     }

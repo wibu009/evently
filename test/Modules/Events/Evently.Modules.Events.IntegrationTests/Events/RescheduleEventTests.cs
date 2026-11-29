@@ -16,9 +16,7 @@ public class RescheduleEventTests(IntegrationTestWebAppFactory factory) : BaseIn
         // Arrange
         var eventId = Guid.CreateVersion7();
 
-        var command = new PublishEventCommand(
-                CommandHelpers.ActorId,
-                eventId);
+        var command = new PublishEventCommand(CommandHelpers.ActorId, eventId, CommandHelpers.Attestation);
 
         // Act
         Result result = await Sender.Send(command);

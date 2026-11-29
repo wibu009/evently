@@ -15,6 +15,9 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
 
         builder.Property(p => p.TransactionReference).HasMaxLength(100).IsRequired(false);
 
+        builder.Property(p => p.CheckoutUrl).HasMaxLength(1000).IsRequired(false);
+        builder.Property(p => p.QrCodeData).HasMaxLength(2000).IsRequired(false);
+
         builder.Property(p => p.Currency).HasMaxLength(3);
 
         builder.Property(p => p.Status).IsRequired();
@@ -26,7 +29,14 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.Property(p => p.Provider).HasMaxLength(20).HasDefaultValue("fake").IsRequired();
         builder.Property(p => p.FailedAttempts).HasDefaultValue(0);
 
+        builder.HasIndex(p => p.PaymentConnectionId);
+
         // Null until the customer opens a gateway session; then the PaymentIntent id.
-        builder.HasIndex(p => p.TransactionReference).IsUnique();
+        // Gateway ids are unique per merchant account, not globally. NULLS NOT DISTINCT makes the platform gateway's
+        // payments (no connection) unique too; payments without a gateway session yet are left out.
+        builder.HasIndex(p => new { p.PaymentConnectionId, p.TransactionReference })
+            .IsUnique()
+            .AreNullsDistinct(false)
+            .HasFilter("transaction_reference IS NOT NULL");
     }
 }

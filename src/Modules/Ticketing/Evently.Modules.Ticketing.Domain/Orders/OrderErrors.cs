@@ -22,4 +22,12 @@ public static class OrderErrors
         "An order can only contain tickets from one organizer. Check out the other tickets separately.");
 
     public static readonly Error PaymentNotCompleted = Error.Problem("Orders.PaymentNotCompleted", "The payment for this order has not been completed yet");
+
+    public static readonly Error EventUnderReview = Error.Problem(
+        "Orders.EventUnderReview",
+        "This event is being reviewed by Evently and is not accepting orders yet.");
+
+    public static readonly Error EventTakenDown = Error.Problem(
+        "Orders.EventTakenDown",
+        "This event has been removed for policy or legal compliance reasons and is no longer accepting orders.");
 }

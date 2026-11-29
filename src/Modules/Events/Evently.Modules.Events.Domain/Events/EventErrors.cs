@@ -4,6 +4,10 @@ namespace Evently.Modules.Events.Domain.Events;
 
 public static class EventErrors
 {
+    public static readonly Error AttestationRequired = Error.Problem(
+        "Events.AttestationRequired",
+        "Accept the publishing declaration (current version and text) before publishing.");
+
     public static Error NotFound(Guid eventId)
         => Error.NotFound("Events.NotFound", $"Event with id {eventId} not found");
     
@@ -56,4 +60,26 @@ public static class EventErrors
 
     public static Error ImageLimitReached(int maxImages)
         => Error.Problem("Events.ImageLimitReached", $"An event can have at most {maxImages} media items");
+
+    public static readonly Error UnderLegalHold = Error.Conflict(
+        "Events.UnderLegalHold",
+        "This event is under legal hold following a policy takedown and can no longer be modified");
+
+    public static Error TakenDown(string? notice) => Error.Problem(
+        "Events.TakenDown",
+        string.IsNullOrWhiteSpace(notice)
+            ? "This event has been removed for policy or legal compliance reasons."
+            : notice);
+
+    public static readonly Error AttestationInvalid = Error.Conflict(
+        "Events.AttestationInvalid",
+        "The publish compliance attestation is outdated or does not match the server clauses");
+
+    public static Error ProhibitedContent(string reason) => Error.Problem(
+        "Events.ProhibitedContent",
+        $"This event cannot be published: {reason}");
+
+    public static readonly Error InvalidTakedown = Error.Problem(
+        "Events.InvalidTakedown",
+        "Provide both a reason code and a public takedown notice");
 }

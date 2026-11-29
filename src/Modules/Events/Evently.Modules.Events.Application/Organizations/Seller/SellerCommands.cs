@@ -4,6 +4,7 @@ using Evently.Common.Domain;
 using Evently.Common.Domain.Organizations;
 using Evently.Modules.Events.Application.Abstractions.Data;
 using Evently.Modules.Events.Application.Abstractions.Organizations;
+using Evently.Modules.Events.Domain.Moderation;
 using Evently.Modules.Events.Domain.Organizations;
 
 namespace Evently.Modules.Events.Application.Organizations.Seller;
@@ -27,11 +28,19 @@ public sealed record UpdateSellerProfileCommand(
 
 internal sealed class UpdateSellerProfileCommandHandler(
     IOrganizationRepository organizationRepository,
+    IBlockedIdentityRepository blockedIdentityRepository,
     IDateTimeProvider dateTimeProvider,
     IUnitOfWork unitOfWork) : ICommandHandler<UpdateSellerProfileCommand>
 {
     public async Task<Result> Handle(UpdateSellerProfileCommand request, CancellationToken cancellationToken)
     {
+        if (await blockedIdentityRepository.IsBlockedAsync(BlockedIdentityKind.BillingEmail, request.BillingEmail, cancellationToken) ||
+            (!string.IsNullOrWhiteSpace(request.TaxId) &&
+             await blockedIdentityRepository.IsBlockedAsync(BlockedIdentityKind.TaxId, request.TaxId, cancellationToken)))
+        {
+            return Result.Failure(OrganizationErrors.IdentityBlocked);
+        }
+
         Organization? organization = await organizationRepository.GetAsync(request.OrganizationId, cancellationToken);
         if (organization is null)
         {

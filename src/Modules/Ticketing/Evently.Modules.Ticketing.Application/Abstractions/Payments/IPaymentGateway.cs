@@ -1,14 +1,16 @@
+#pragma warning disable CA1054, CA1056 // Gateway redirect URLs are transported as validated strings by design.
+
 namespace Evently.Modules.Ticketing.Application.Abstractions.Payments;
 
 /// <summary>
 /// A card-payment provider. Card details never reach Evently: the customer enters them in
-/// the provider's own UI (e.g. Stripe Payment Element) using the client secret of a
-/// <see cref="GatewaySession"/>. The server only creates sessions, reads verified outcomes
-/// and issues cancellations / refunds — always with amounts taken from the database.
+/// the provider's own UI (e.g. Stripe Payment Element or PayOS checkout) using the client secret or
+/// checkout URL of a <see cref="GatewaySession"/>. The server only creates sessions, reads verified
+/// outcomes and issues cancellations / refunds — always with amounts taken from the database.
 /// </summary>
 public interface IPaymentGateway
 {
-    /// <summary>The provider key stored on every payment (e.g. <c>stripe</c>, <c>fake</c>).</summary>
+    /// <summary>The provider key stored on every payment (e.g. <c>stripe</c>, <c>payos</c>, <c>fake</c>).</summary>
     string Provider { get; }
 
     /// <summary>
@@ -26,6 +28,12 @@ public interface IPaymentGateway
     /// </summary>
     Task<GatewayPaymentState> CancelAsync(string transactionReference, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// False for providers without a refund API (e.g. PayOS VietQR bank transfers): the seller must pay the
+    /// buyer back outside Evently, so callers must not treat <see cref="RefundAsync"/> as moving money.
+    /// </summary>
+    bool SupportsRefunds => true;
+
     /// <summary>Refunds an amount of a captured payment. Idempotent per <paramref name="refundId"/>.</summary>
     Task RefundAsync(string transactionReference, decimal amount, string currency, Guid refundId, CancellationToken cancellationToken = default);
 }
@@ -37,9 +45,17 @@ public sealed record GatewaySessionRequest(
     string? ExistingTransactionReference,
     decimal Amount,
     string Currency,
-    string Description);
+    string Description,
+    string? ReturnUrl = null,
+    string? CancelUrl = null,
+    decimal PlatformFee = 0);
 
-public sealed record GatewaySession(string TransactionReference, string ClientSecret, GatewayPaymentState State);
+public sealed record GatewaySession(
+    string TransactionReference,
+    string ClientSecret,
+    GatewayPaymentState State,
+    string? CheckoutUrl = null,
+    string? QrCodeData = null);
 
 public enum GatewayPaymentStatus
 {

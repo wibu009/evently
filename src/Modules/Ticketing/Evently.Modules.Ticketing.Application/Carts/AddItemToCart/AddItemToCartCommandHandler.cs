@@ -3,6 +3,7 @@ using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Organizations;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
+using Evently.Modules.Ticketing.Domain.Revenue;
 
 namespace Evently.Modules.Ticketing.Application.Carts.AddItemToCart;
 
@@ -12,6 +13,7 @@ internal sealed class AddItemToCartCommandHandler(
     IEventRepository eventRepository,
     IOrganizationStatusStore organizationStatusStore,
     ISellerStore sellerStore,
+    ISellerFeeAccountRepository sellerFeeAccountRepository,
     ITicketTypeRepository ticketTypeRepository)
     : ICommandHandler<AddItemToCartCommand>
 {
@@ -23,23 +25,33 @@ internal sealed class AddItemToCartCommandHandler(
         {
             return Result.Failure(CustomerErrors.NotFound(request.CustomerId));
         }
-        
+
         // 2. Get ticket type
         TicketType? ticketType = await ticketTypeRepository.GetAsync(request.TicketTypeId, cancellationToken);
         if (ticketType is null)
         {
             return Result.Failure(TicketTypeErrors.NotFound(request.TicketTypeId));
         }
-        
+
         if (ticketType.AvailableQuantity < request.Quantity)
         {
             return Result.Failure(TicketTypeErrors.NotEnoughQuantity(ticketType.AvailableQuantity));
         }
-        
+
         Event? @event = await eventRepository.GetAsync(ticketType.EventId, cancellationToken);
         if (@event is null)
         {
             return Result.Failure(TicketTypeErrors.NotFound(request.TicketTypeId));
+        }
+
+        if (@event.TakenDown)
+        {
+            return Result.Failure(CartErrors.EventTakenDown);
+        }
+
+        if (@event.SalesHeldForReview)
+        {
+            return Result.Failure(CartErrors.EventUnderReview);
         }
 
         if (await organizationStatusStore.IsSuspendedAsync(@event.OrganizationId, cancellationToken))
@@ -51,6 +63,11 @@ internal sealed class AddItemToCartCommandHandler(
         if (ticketType.Price > 0 && !await sellerStore.CanSellPaidTicketsAsync(@event.OrganizationId, cancellationToken))
         {
             return Result.Failure(CartErrors.SellerNotReady);
+        }
+
+        if (ticketType.Price > 0 && await sellerFeeAccountRepository.IsOrganizationBlockedAsync(@event.OrganizationId, cancellationToken))
+        {
+            return Result.Failure(CartErrors.OrganizerBillingBlocked);
         }
 
         // One organizer per cart: each order is paid to (and refunded by) exactly one organizer.
@@ -78,7 +95,7 @@ internal sealed class AddItemToCartCommandHandler(
             Currency = ticketType.Currency
         };
         await cartService.AddItemAsync(customer.Id, cartItem, cancellationToken);
-        
+
         return Result.Success();
     }
 }

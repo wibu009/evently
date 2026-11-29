@@ -1,11 +1,15 @@
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Events.Application.Abstractions.Data;
+using Evently.Modules.Events.Domain.Events;
 using Evently.Modules.Events.Domain.TicketTypes;
 
 namespace Evently.Modules.Events.Application.TicketTypes.UpdateTicketTypeDetails;
 
-internal sealed class UpdateTicketTypeDetailsCommandHandler(ITicketTypeRepository ticketTypeRepository, IUnitOfWork unitOfWork)
+internal sealed class UpdateTicketTypeDetailsCommandHandler(
+    ITicketTypeRepository ticketTypeRepository,
+    IEventRepository eventRepository,
+    IUnitOfWork unitOfWork)
     : ICommandHandler<UpdateTicketTypeDetailsCommand>
 {
     public async Task<Result> Handle(UpdateTicketTypeDetailsCommand request, CancellationToken cancellationToken)
@@ -14,6 +18,12 @@ internal sealed class UpdateTicketTypeDetailsCommandHandler(ITicketTypeRepositor
         if (ticketType is null)
         {
             return Result.Failure(TicketTypeErrors.NotFound(request.TicketTypeId));
+        }
+
+        Event? @event = await eventRepository.GetAsync(ticketType.EventId, cancellationToken);
+        if (@event is { LegalHold: true } or { Status: EventStatus.TakenDown })
+        {
+            return Result.Failure(EventErrors.UnderLegalHold);
         }
 
         Result result = ticketType.UpdateDetails(

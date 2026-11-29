@@ -1,12 +1,14 @@
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { ArrowLeft, Ban, CheckCheck, ExternalLink, Rocket, ScanLine } from "lucide-react"
+import { ArrowLeft, Ban, CheckCheck, ExternalLink, Rocket, ScanLine, ShieldAlert } from "lucide-react"
 
 import type { EventDetail } from "@/features/catalog"
 import { ErrorState, LoadingState, PageHeader, StatusBadge } from "@/shared/components/states"
 import { Button } from "@/shared/ui/button"
+import { Input } from "@/shared/ui/input"
+import { Label } from "@/shared/ui/label"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,6 +20,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger
 } from "@/shared/ui/alert-dialog"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog"
 import { config } from "@/shared/lib/config"
 import { formatEventDate } from "@/shared/lib/format"
 import { errorMessage } from "@/shared/lib/http"
@@ -67,6 +70,99 @@ function CreateEvent() {
   )
 }
 
+function PublishAttestationDialog({ event, onPublished }: { event: EventDetail; onPublished: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [agreed, setAgreed] = useState(false)
+  const [permitRef, setPermitRef] = useState("")
+
+  const policy = useQuery({
+    queryKey: ["publish-attestation"],
+    queryFn: ({ signal }) => studioEventsApi.publishAttestation(signal),
+    enabled: open
+  })
+
+  const publish = useMutation({
+    mutationFn: () =>
+      studioEventsApi.publish(
+        event.id,
+        policy.data
+          ? {
+              attestationVersion: policy.data.version,
+              attestationHash: policy.data.textSha256,
+              permitReference: permitRef.trim() || null
+            }
+          : undefined
+      ),
+    onSuccess: () => {
+      toast.success("Published — it’s on the storefront")
+      setOpen(false)
+      setAgreed(false)
+      setPermitRef("")
+      onPublished()
+    },
+    onError: (error) => toast.error(errorMessage(error))
+  })
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="volt" disabled={event.ticketTypes.length === 0} title={event.ticketTypes.length === 0 ? "Add a ticket tier first" : undefined}>
+          <Rocket /> Publish
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="font-display text-2xl font-extrabold uppercase">Publish compliance attestation</DialogTitle>
+          <DialogDescription>
+            Confirm your permits, content rights, and legal responsibility before making {event.title} public.
+          </DialogDescription>
+        </DialogHeader>
+        {policy.isPending ? (
+          <LoadingState rows={2} />
+        ) : policy.isError ? (
+          <ErrorState error={policy.error} onRetry={() => void policy.refetch()} />
+        ) : (
+          <div className="space-y-4">
+            <ul className="max-h-56 space-y-2 overflow-y-auto rounded-md border-2 border-border bg-muted/40 p-3 text-xs">
+              {policy.data.clauses.map((c) => (
+                <li key={c.title}>
+                  <strong className="block text-foreground">{c.title}</strong>
+                  <span className="text-muted-foreground">{c.body}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="font-mono text-[10px] text-muted-foreground">
+              Version {policy.data.version} · SHA-256 {policy.data.textSha256.slice(0, 16)}…
+            </p>
+            <div>
+              <Label htmlFor="pub-permit">Permit / licence reference (optional)</Label>
+              <Input
+                id="pub-permit"
+                value={permitRef}
+                onChange={(e) => setPermitRef(e.target.value)}
+                placeholder="e.g. Municipal Permit #2026-441"
+                className="mt-1"
+              />
+            </div>
+            <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+              <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-1 size-4" />
+              <span>I confirm on behalf of the organization that this listing satisfies every clause above.</span>
+            </label>
+          </div>
+        )}
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={() => setOpen(false)}>
+            Cancel
+          </Button>
+          <Button variant="volt" disabled={!agreed || !policy.data || publish.isPending} onClick={() => publish.mutate()}>
+            <Rocket /> {publish.isPending ? "Publishing…" : "Confirm & publish"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function Lifecycle({ event }: { event: EventDetail }) {
   const queryClient = useQueryClient()
   const { can } = useOrg()
@@ -75,9 +171,9 @@ function Lifecycle({ event }: { event: EventDetail }) {
     void queryClient.invalidateQueries({ queryKey: ["org-events"] })
   }
   const run = useMutation({
-    mutationFn: (action: "publish" | "complete" | "cancel") => studioEventsApi[action](event.id),
+    mutationFn: (action: "complete" | "cancel") => studioEventsApi[action](event.id),
     onSuccess: (_, action) => {
-      toast.success(action === "publish" ? "Published — it’s on the storefront" : action === "complete" ? "Marked as completed" : "Event canceled — paid orders are refunded automatically")
+      toast.success(action === "complete" ? "Marked as completed" : "Event canceled — paid orders are refunded automatically")
       refresh()
     },
     onError: (error) => toast.error(errorMessage(error))
@@ -86,11 +182,7 @@ function Lifecycle({ event }: { event: EventDetail }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <StatusBadge status={event.status} />
-      {event.status === "Draft" && (
-        <Button variant="volt" disabled={run.isPending || event.ticketTypes.length === 0} onClick={() => run.mutate("publish")} title={event.ticketTypes.length === 0 ? "Add a ticket tier first" : undefined}>
-          <Rocket /> Publish
-        </Button>
-      )}
+      {event.status === "Draft" && <PublishAttestationDialog event={event} onPublished={refresh} />}
       {event.status === "Published" && (
         <>
           <Button asChild variant="outline">
@@ -202,9 +294,16 @@ function EditEvent({ eventId }: { eventId: string }) {
         </nav>
 
         <div className="min-w-0 space-y-8">
-          {!editable && (
+          {data.status === "TakenDown" ? (
+            <p className="flex items-start gap-2.5 rounded-md border-2 border-destructive bg-destructive/10 px-4 py-3 text-sm font-medium">
+              <ShieldAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
+              <span>
+                This event was taken down by Evently moderation and locked under <strong>Legal Hold</strong>. All listing fields, media, and ticket tiers are frozen as compliance evidence and can no longer be modified.
+              </span>
+            </p>
+          ) : !editable ? (
             <p className="rounded-md border-2 border-border bg-muted px-4 py-3 text-sm">This event is {data.status.toLowerCase()} — it can no longer be edited.</p>
-          )}
+          ) : null}
           <fieldset disabled={!editable} className="min-w-0 space-y-8 disabled:opacity-70">
             <div id="basics" className="scroll-mt-8">
               <Section title="Basics">{basics && <BasicsForm initial={basics} submitLabel="Save basics" busy={saveBasics.isPending} onSubmit={(v) => saveBasics.mutate(v)} />}</Section>

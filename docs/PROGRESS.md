@@ -377,6 +377,74 @@ the SBV payment-intermediary licence question and the agreement text need review
   per-order limit across cart adds, free tickets need no seller and are Paid).
 - Next per roadmap: batch 2 = A2 (BYOPG) + A3 (safe harbor); batch 3 = B3 (CI/CD + rate limiting), then B2.
 
+## Done: batch 2 — A2 BYOPG + A3 safe harbor (2026-11-29)
+- **A2 BYOPG (Bring Your Own Payment Gateway)**:
+  - Domain & vault (`Ticketing`): `PaymentConnection` aggregate (`PendingVerification`, `Active`, `NeedsAction`, `Disabled`), `PaymentConnectionProvider` (`Stripe`, `PayOs`, `Fake`, `VnPay`), `PaymentConnectionMode` (`Test`, `Live`), normalized ISO currencies, cooldown window (`ConnectionChangeCooldownHours`), and 24-hour dual-secret webhook rotation overlap (`PreviousWebhookSecretEncrypted` + `PreviousWebhookSecretExpiresAtUtc`). `AesGcmEnvelopeCredentialVault` encrypts JSON payloads with per-record 256-bit DEKs wrapped by the external KEK (`Ticketing:Payments:Vault:MasterKeyBase64`) and binds AAD to `organizationId:connectionId:provider`.
+  - Resolvers & gateways: `IPaymentGatewayResolver` resolves the active organization gateway or falls back to the platform gateway when `Ticketing:Payments:RequireOrganizerConnection` is `false`. Added `StripeDirectGateway`, `PayOsPaymentGateway` (hardcoded `https://api-merchant.payos.vn/` host against SSRF, VND VietQR checkout URL/QR, canonical HMAC-SHA256 webhook verification with dual-checksum overlap), `FakeOrganizationGateway` (`degrade_*` runtime key-revocation simulation, 5-minute replay protection), and `ConnectionCircuitBreaker` (`GatewayAuthenticationException` immediately marks `NeedsAction`; transient transport failures open a per-connection 60s circuit).
+  - Endpoints & routing: `PaymentConnectionEndpoints` (`GET/POST /organizations/{orgId}/payment-connections`, `/rotate`, `/verify`, `/disable`) and anonymous `ConnectionWebhookEndpoint` (`POST /payments/webhooks/{provider}/{connectionId}` + YARP route in `Evently.Gateway`). `StartPaymentCommandHandler` returns `CheckoutUrl` and `QrCodeData`, and `GetOrderReceiptQueryHandler` includes `PaymentProvider` + `DirectToSeller`.
+  - Independent platform fee billing: `SellerFeeAccount` + append-only `FeeSettlement` (`MonthlyInvoice` with 14-day grace period for verified sellers vs `PrepaidCredits` for unverified sellers). Unpaid/overdue accounts block `AddItemToCart` (`CartErrors.OrganizerBillingBlocked`) and `CreateOrder`. Staff/organizer endpoints live under `/organizations/{orgId}/fee-accounts` and `/platform/revenue/fee-accounts`.
+- **A3 Safe Harbor (Notice-and-Takedown + Compliance Trail)**:
+  - Pre-publish screening & attestation (`Events`): `EventContentScreener` blocks prohibited phrases and shortened redirect URLs and flags high-risk listings (`FlaggedForReview`); `EventPublishAttestation` records per-publish clickwrap acceptance against server-owned `EventPublishAttestationPolicy` clauses (version, SHA-256 hash, optional permit reference, IP, User-Agent).
+  - Append-only history & legal hold: `EventRevision` snapshots every publish and published mutation (`Published`, `UpdatedDetails`, `UpdatedVenue`, `Rescheduled`, `UpdatedAppearance`, `AddedMedia`, `RemovedImage`, `TakenDown`). PostgreSQL `BEFORE UPDATE OR DELETE` row triggers protect `events.event_revisions` and `events.event_publish_attestations` (`TRUNCATE` in test resets). `EventStatus.TakenDown` sets `LegalHold = true`, blocks all mutations (`Events.UnderLegalHold`), returns HTTP `410` + `X-Robots-Tag: noindex`, and propagates `EventTakenDownIntegrationEvent` to `Ticketing` to freeze cart/order sales, cancel pending ticket transfers, and email paid buyers with Seller of Record contact details.
+  - Moderation & blacklist: public `POST /events/{id}/reports` creates reference-numbered `ModerationReport` tickets; Console endpoints (`/platform/moderation/queue`, `/dismiss`, `/takedown`, `/clear-flag`, `/blocked-identities`, `/evidence`) manage takedowns, SHA-256 normalized `BlockedIdentity` enforcement on org creation/seller updates, and full legal evidence bundle JSON export.
+- **Migrations**: `Events` `Safe_Harbor_Revisions_Attestations_Moderation`; `Ticketing` `Byopg_Connections_Fee_Accounts_And_Takedown`.
+- **UI (`src/Web`)**: Studio **Payments** tab (`payments.page.tsx`) + publish compliance modal in `event-editor.page.tsx`; Storefront BYOPG Stripe key + PayOS QR checkout (`payment-panel.tsx`), HTTP 410 takedown notice (`event-detail.page.tsx`), Direct-to-Seller receipt note (`receipt.page.tsx`); Console **Moderation** queue, blacklist manager, evidence bundle modal (`moderation.page.tsx`), and fee account settlement controls (`revenue.page.tsx`).
+- **Verified**: `dotnet build Evently.sln -v q` (0 warnings, 0 errors); `Events.ArchitectureTests` (30), `Ticketing.ArchitectureTests` (30), `Events.Domain.UnitTests` (24), `Ticketing.Domain.UnitTests` (76), `Ticketing.Saga.UnitTests` (10), `Events.IntegrationTests` (73), `Ticketing.IntegrationTests` (93); Web `tsc -p tsconfig.app.json --noEmit`, `vitest run` (7 files, 29 tests), and `npm run build` (`storefront`, `studio`, `console`).
+
+## Fixed: batch 2 review (2026-11-29)
+Review of the batch 2 work found money and evidence holes; all fixed:
+- **Fee credits**: organizers could add prepaid credits / clear fee debt without paying. Top-ups are now staff-only
+  (`POST console/organizations/{id}/fee-credits`, Console "Add credits"); Studio only shows balances and how to pay.
+- **Vault key**: outside Development a missing `Ticketing:Payments:Vault:MasterKeyBase64` fails startup validation and
+  the vault refuses to use its built-in (public) development key.
+- **PayOS refunds**: `IPaymentGateway.SupportsRefunds` (false for PayOS). Refunds on such payments no longer pretend to
+  succeed: the seller gets a "manual refund required" email with buyer and amount, the buyer is told the seller pays
+  it back by bank transfer.
+- **PayOS order codes** are random (53-bit) instead of derived from the time-ordered order id; payment references are
+  unique per connection (`ix_payments_payment_connection_id_transaction_reference`, NULLS NOT DISTINCT, filtered to
+  non-null) and connection webhooks only reconcile payments of their own connection.
+- **Gateway changes**: the cooldown counts every connection made within it (disable + reconnect no longer skips it);
+  rotation must keep the same merchant account (`PaymentConnections.MerchantChanged`); the fake provider can only be
+  connected where the fake gateway exists (Development). Studio sessions already require MFA; a "recent sign-in"
+  (max_age) check for payout changes is still a TODO.
+- **Publishing declaration** is mandatory (`Events.AttestationRequired`); the seeder and tests send it.
+- **Review hold**: screening-flagged listings are published but `SalesHeldForReview` in Ticketing (cart/order refuse
+  `EventUnderReview`) until staff clear the flag (`EventReviewClearedIntegrationEvent`).
+- **Takedown** now closes checkouts in progress (release + gateway cancel), refunds paid orders through their own
+  gateway (manual-refund path for PayOS), sends the buyer notice once (redelivery repeats only the idempotent money
+  steps) and keeps going when one email fails. It does not raise the event-cancel saga events.
+- Migration: Ticketing `Payment_Reference_Per_Connection_And_Review_Hold`. Tests: `ByopgHardeningTests` (cooldown,
+  rotation, webhook scoping, takedown, review hold), vault refuses dev key in Production, publish without declaration.
+- Still open: rate limiting for the anonymous report endpoint (batch 3).
+
+## Done: easier payouts and growth-based sales limits (2026-11-30)
+- **Stripe Connect** replaces pasted Stripe keys (`PaymentConnectionProvider.StripeConnect`, key `stripe-connect`):
+  "Connect with Stripe" creates a Standard account, Stripe's own onboarding collects identity and bank details, and
+  Evently stores only the `acct_…` id (`payment_connections.external_account_id`). Payments are direct charges with
+  the platform key on that account; Evently's fee is quoted when the order is placed (`PlatformFeeQuote`,
+  `payments.platform_fee_collected`) and split off as the application fee, so nothing is invoiced; any difference
+  with the booked fee goes to the fee account; refunds return the fee pro rata (`refund_application_fee`). Studio
+  comes back to `/payments?stripe=return|refresh&connection=…` (`RefreshStripeConnectCommand`); the Connect webhook
+  (`POST payments/webhooks/stripe-connect`, `StripeConnect:WebhookSecret`) handles `account.updated` and payment
+  events by account. Creating connections from Stripe keys is refused (`PaymentConnections.UseStripeConnect`).
+  Development uses `FakeConnectedAccountOnboarding` (onboarding completes at once, charges via the fake gateway).
+  Storefront binds Stripe.js to the seller's account (`PaymentSessionResponse.StripeAccountId`).
+  Stripe does not open accounts for businesses registered in Vietnam: Vietnamese sellers use PayOS.
+- **PayOS setup** is a three-step wizard; after the keys are checked Evently registers its webhook itself
+  (`POST /confirm-webhook`), so nothing is copied by hand, and shows where the money lands
+  (`payout_destination`, e.g. bank · holder · ****6789). If registration fails the card shows the URL to paste.
+- **Sales limits** count money, not tickets: free tiers never count; paid face value per event is capped per level
+  (`SalesLevel` Starter ≈ USD 2,000 / VND 50M per event, 3 live events; Established ×5 and 5 live events after one
+  completed paid event, automatically; Verified unlimited). Price increases count too. `GET organizations/{id}/
+  sales-allowance` feeds a counter under the tier form (suggests a quantity that fits, no failed save) and a plan
+  card on Overview/Settings; owners can "Get verified" (`POST organizations/{id}/verification-request`), and the
+  Console organization list shows requests first. Errors `Organizations.LiveEventLimit` / `PaidValueLimit` replace
+  the unverified capacity errors.
+- Migrations: Events `Organization_Verification_Request`; Ticketing `Stripe_Connect_And_Payout_Destination`.
+  Tests: `StripeConnectTests`, new limit tests in `OrganizationLifecycleTests`.
+- Not done: paying Evently's PayOS fees by VietQR from Studio (needs Evently's own PayOS channel); the vault KEK in a
+  KMS (needs the cloud choice, batch 3); a waitlist (tier quantities cannot grow after publishing yet).
+
 ## Decision: multi-tenancy
 Marketplace with SaaS-style organizer side. **Logical multi-tenancy**: shared DB + shared schema,
 `organization_id` on seller data, enforced by one pipeline behavior per module, isolation tests,
@@ -384,4 +452,4 @@ later Postgres Row-Level Security as defense-in-depth. No DB/schema/deployment p
 
 ## Next (phase 1 order)
 - Phase 2 / to discuss: offline-first signed-QR door scanning, waiting room + realtime stock,
-  seat maps, Stripe Connect payouts, "AI stamp" (meaning to confirm with the user).
+  seat maps, "AI stamp" (meaning to confirm with the user).

@@ -60,6 +60,8 @@ public class IntegrationTestWebAppFactory : WebApplicationFactory<Program>, IAsy
                 ["Ticketing:Inbox:IntervalInSeconds"] = "3600",
                 ["Ticketing:Orders:ExpirationIntervalInSeconds"] = "3600",
                 ["SampleData:Enabled"] = "false",
+                // Exercise the "no instant payee switch while on sale" rule.
+                ["Ticketing:Payments:ConnectionChangeCooldownHours"] = "24",
                 // No `acr` claims in the direct-grant test flow — disable step-up (unit-tested).
                 ["Authentication:StepUp:Enforced"] = "false",
                 ["Authentication:EnforceClientApps"] = "false"

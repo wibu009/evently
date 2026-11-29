@@ -22,6 +22,11 @@ internal sealed class CreateEventCommandHandler(
             request.StartAtUtc,
             request.EndAtUtc);
         
+        if (request.SalesHeldForReview)
+        {
+            @event.HoldSalesForReview();
+        }
+
         eventRepository.Insert(@event);
         
         IEnumerable<TicketType> ticketTypes = request.TicketTypes

@@ -26,4 +26,7 @@ public sealed class EventPublishedIntegrationEvent(
     public DateTime StartAtUtc { get; init; } = startAtUtc;
     public DateTime? EndAtUtc { get; init; } = endAtUtc;
     public List<TicketTypeModel> TicketTypes { get; init; } = ticketTypes;
+
+    /// <summary>Flagged by screening: sales stay closed until <see cref="EventReviewClearedIntegrationEvent"/>.</summary>
+    public bool SalesHeldForReview { get; init; }
 }

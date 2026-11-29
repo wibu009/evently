@@ -62,6 +62,12 @@ function StatusLabel({ org, withReason = true }: { org: PlatformOrganization; wi
     <>
       <span className={cn("font-mono text-xs font-bold uppercase", org.status === "Verified" ? "text-sky" : org.status === "Suspended" ? "text-destructive" : "text-muted-foreground")}>{org.status}</span>
       {withReason && org.statusReason && <p className="max-w-56 truncate text-xs text-muted-foreground">{org.statusReason}</p>}
+      {org.verificationRequestedAtUtc && (
+        <p className="max-w-64 text-xs text-volt-ink [overflow-wrap:anywhere]" title={org.verificationRequestNote ?? undefined}>
+          Verification requested {new Date(org.verificationRequestedAtUtc).toLocaleDateString()}
+          {org.verificationRequestNote ? ` · “${org.verificationRequestNote}”` : ""}
+        </p>
+      )}
     </>
   )
 }

@@ -2,6 +2,8 @@ using Bogus;
 using Evently.Common.Domain;
 using Evently.Modules.Events.Application.Categories.CreateCategory;
 using Evently.Modules.Events.Application.Events.CreateEvent;
+using Evently.Modules.Events.Application.Events.PublishEvent;
+using Evently.Modules.Events.Domain.Events;
 using Evently.Modules.Events.Application.Organizations.CreateOrganization;
 using Evently.Modules.Events.Application.Organizations.Seller;
 using Evently.Modules.Events.Domain.Organizations;
@@ -12,6 +14,14 @@ namespace Evently.Modules.Events.IntegrationTests.Abstractions;
 
 internal static class CommandHelpers
 {
+    /// <summary>The organizer's publishing declaration, as Studio sends it.</summary>
+    internal static readonly PublishAttestationInput Attestation = new(
+        EventPublishAttestationPolicy.CurrentVersion,
+        EventPublishAttestationPolicy.TextSha256,
+        null,
+        "127.0.0.1",
+        "integration-tests");
+
     /// <summary>The organizer every test acts as; owner of the organizations created below.</summary>
     internal static readonly Guid ActorId = Guid.CreateVersion7();
 

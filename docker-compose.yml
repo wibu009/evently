@@ -93,6 +93,11 @@ services:
       - Ticketing__Payments__Stripe__SecretKey=${STRIPE_SECRET_KEY:-}
       - Ticketing__Payments__Stripe__PublishableKey=${STRIPE_PUBLISHABLE_KEY:-}
       - Ticketing__Payments__Stripe__WebhookSecret=${STRIPE_WEBHOOK_SECRET:-}
+      # Sellers connect their own Stripe accounts (needs Connect on the platform account). The fake gateway simulates it.
+      - Ticketing__Payments__StripeConnect__Enabled=${STRIPE_CONNECT_ENABLED:-false}
+      - Ticketing__Payments__StripeConnect__WebhookSecret=${STRIPE_CONNECT_WEBHOOK_SECRET:-}
+      # Sellers return here from Stripe's onboarding pages (the Studio container).
+      - Ticketing__Payments__StudioUrl=${STUDIO_URL:-http://localhost:3001}
       - Email__Smtp__Host=mailpit
       - Email__Smtp__Port=1025
     ports:

@@ -205,6 +205,10 @@ public static class TicketTransferErrors
         "TicketTransfers.EmailNotVerified",
         "Verify your email address to send or receive tickets");
 
+    public static readonly Error EventTakenDown = Error.Problem(
+        "TicketTransfers.EventTakenDown",
+        "Transfers are disabled because this event was removed for policy or legal compliance reasons");
+
     public static Error MessageTooLong(int max) => Error.Problem("TicketTransfers.MessageTooLong", $"Keep the message under {max} characters");
 }
 
@@ -213,6 +217,8 @@ public interface ITicketTransferRepository
     Task<TicketTransfer?> GetAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<TicketTransfer?> GetPendingAsync(Guid ticketId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<TicketTransfer>> GetPendingForEventAsync(Guid eventId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<TicketTransfer>> GetExpiredPendingAsync(DateTime utcNow, int take, CancellationToken cancellationToken = default);
 

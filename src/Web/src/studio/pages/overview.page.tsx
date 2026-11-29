@@ -8,6 +8,7 @@ import { Button } from "@/shared/ui/button"
 import { formatEventDate, formatMoney } from "@/shared/lib/format"
 import { organizationsApi, salesApi } from "../api"
 import { useCurrentOrg, useOrg } from "../org-context"
+import { PlanCard } from "../sales-plan"
 
 function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint?: React.ReactNode }) {
   return (
@@ -72,6 +73,12 @@ export function OverviewPage() {
           </>
         )}
       </div>
+
+      {can("ManageEvents") && (
+        <div className="mt-4">
+          <PlanCard organizationId={org.id} currency={main?.currency} />
+        </div>
+      )}
 
       <section className="mt-12">
         <div className="mb-4 flex items-end justify-between">

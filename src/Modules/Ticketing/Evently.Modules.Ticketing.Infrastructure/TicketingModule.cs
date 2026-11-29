@@ -134,6 +134,7 @@ public static class TicketingModule
         #region Revenue (platform fee + ledger)
 
         services.AddScoped<IRevenueLedgerRepository, RevenueLedgerRepository>();
+        services.AddScoped<ISellerFeeAccountRepository, SellerFeeAccountRepository>();
         services.AddOptions<PlatformFeeOptions>()
             .Bind(configuration.GetSection("Ticketing:PlatformFees"))
             .Validate(o => o.FreeRevenueThresholdPerYear >= 0 && o.Rate is >= 0 and < 1 && o.FixedPerPaidTicket >= 0 && o.CapRate is >= 0 and < 1,

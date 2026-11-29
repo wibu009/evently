@@ -18,6 +18,14 @@ export interface PaymentSession {
   gatewayStatus: string
   failedAttempts: number
   failureReason: string | null
+  publishableKey?: string | null
+  checkoutUrl?: string | null
+  qrCodeData?: string | null
+  testMode?: boolean
+  directToSeller?: boolean
+  sellerLegalName?: string | null
+  /** The seller's connected Stripe account: Stripe.js must confirm the payment on it. */
+  stripeAccountId?: string | null
 }
 
 export interface PaymentStatus {

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react"
 import { NavLink, Outlet, Route, Routes, useLocation } from "react-router"
-import { Building2, CircleDollarSign, FolderKanban, LogOut, Menu, ShieldCheck, X } from "lucide-react"
+import { Building2, CircleDollarSign, FolderKanban, LogOut, Menu, ShieldAlert, ShieldCheck, X } from "lucide-react"
 
 import { RouteErrorBoundary } from "@/app/error-boundary"
 import { RequireAuth, useAuthContext } from "@/features/auth"
@@ -16,9 +16,11 @@ const AuthCallbackPage = page(() => import("@/features/auth/pages/auth-callback.
 const OrganizationsPage = page(() => import("./pages/organizations.page"), "OrganizationsPage")
 const RevenuePage = page(() => import("./pages/revenue.page"), "RevenuePage")
 const CategoriesPage = page(() => import("./pages/categories.page"), "CategoriesPage")
+const ModerationPage = page(() => import("./pages/moderation.page"), "ModerationPage")
 
 const nav = [
   { to: "/", label: "Organizations", icon: Building2, end: true },
+  { to: "/moderation", label: "Moderation", icon: ShieldAlert },
   { to: "/revenue", label: "Platform revenue", icon: CircleDollarSign },
   { to: "/categories", label: "Categories", icon: FolderKanban }
 ]
@@ -105,6 +107,7 @@ export function ConsoleApp() {
       <Route element={<RequireAuth />}>
         <Route element={<ConsoleShell />}>
           <Route index element={<Page><OrganizationsPage /></Page>} />
+          <Route path="moderation" element={<Page><ModerationPage /></Page>} />
           <Route path="revenue" element={<Page><RevenuePage /></Page>} />
           <Route path="categories" element={<Page><CategoriesPage /></Page>} />
           <Route path="*" element={<Page><OrganizationsPage /></Page>} />

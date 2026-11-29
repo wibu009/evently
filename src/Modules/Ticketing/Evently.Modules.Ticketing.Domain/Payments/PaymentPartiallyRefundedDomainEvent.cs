@@ -8,7 +8,8 @@ public sealed class PaymentPartiallyRefundedDomainEvent(
     string provider,
     string transactionReference,
     string currency,
-    decimal refundAmount) : DomainEvent
+    decimal refundAmount,
+    Guid? paymentConnectionId = null) : DomainEvent
 {
     public Guid PaymentId { get; init; } = paymentId;
 
@@ -22,4 +23,6 @@ public sealed class PaymentPartiallyRefundedDomainEvent(
     public string Currency { get; init; } = currency;
 
     public decimal RefundAmount { get; init; } = refundAmount;
+
+    public Guid? PaymentConnectionId { get; init; } = paymentConnectionId;
 }

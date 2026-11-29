@@ -61,6 +61,22 @@ public sealed class Event : Entity
     /// <summary>A one-line hook shown under the title.</summary>
     public string? Tagline { get; private set; }
 
+    public bool LegalHold { get; private set; }
+
+    public DateTime? TakenDownAtUtc { get; private set; }
+
+    public Guid? TakenDownBy { get; private set; }
+
+    public string? TakedownReasonCode { get; private set; }
+
+    public string? TakedownPublicNotice { get; private set; }
+
+    public string? TakedownLegalBasisRef { get; private set; }
+
+    public bool FlaggedForReview { get; private set; }
+
+    public string? FlagReason { get; private set; }
+
     private readonly List<EventImage> _images = [];
     public IReadOnlyCollection<EventImage> Images => [.. _images];
 
@@ -98,6 +114,11 @@ public sealed class Event : Entity
 
     public Result Publish(DateTime utcNow)
     {
+        if (LegalHold || Status == EventStatus.TakenDown)
+        {
+            return Result.Failure(EventErrors.UnderLegalHold);
+        }
+
         if (Status != EventStatus.Draft)
         {
             return Result.Failure(EventErrors.NotDraft);
@@ -106,13 +127,18 @@ public sealed class Event : Entity
         Status = EventStatus.Published;
         PublishedAtUtc = utcNow;
         
-        RaiseDomainEvent(new EventPublishedDomainEvent(Id));
+        RaiseDomainEvent(new EventPublishedDomainEvent(Id, FlaggedForReview));
         
         return Result.Success();
     }
     
     public Result Reschedule(DateTime startAtUtc, DateTime? endAtUtc)
     {
+        if (LegalHold || Status == EventStatus.TakenDown)
+        {
+            return Result.Failure(EventErrors.UnderLegalHold);
+        }
+
         if (Status is EventStatus.Completed or EventStatus.Canceled)
         {
             return Result.Failure(EventErrors.CannotReschedule);
@@ -138,6 +164,11 @@ public sealed class Event : Entity
 
     public Result UpdateDetails(string title, string description, string location)
     {
+        if (LegalHold || Status == EventStatus.TakenDown)
+        {
+            return Result.Failure(EventErrors.UnderLegalHold);
+        }
+
         if (Status == EventStatus.Canceled)
         {
             return Result.Failure(EventErrors.CannotUpdate);
@@ -163,6 +194,11 @@ public sealed class Event : Entity
     /// </summary>
     public Result Complete(DateTime utcNow)
     {
+        if (LegalHold || Status == EventStatus.TakenDown)
+        {
+            return Result.Failure(EventErrors.UnderLegalHold);
+        }
+
         if (Status != EventStatus.Published)
         {
             return Result.Failure(EventErrors.NotPublished);
@@ -182,6 +218,11 @@ public sealed class Event : Entity
 
     public Result Cancel(DateTime utcNow)
     {
+        if (LegalHold || Status == EventStatus.TakenDown)
+        {
+            return Result.Failure(EventErrors.UnderLegalHold);
+        }
+
         if (Status == EventStatus.Canceled)
         {
             return Result.Failure(EventErrors.AlreadyCanceled);
@@ -206,6 +247,11 @@ public sealed class Event : Entity
 
     public Result<EventImage> AddMedia(string url, EventMediaKind? kind, string? caption, DateTime utcNow)
     {
+        if (LegalHold || Status == EventStatus.TakenDown)
+        {
+            return Result.Failure<EventImage>(EventErrors.UnderLegalHold);
+        }
+
         if (Status == EventStatus.Canceled)
         {
             return Result.Failure<EventImage>(EventErrors.CannotUpdate);
@@ -237,6 +283,11 @@ public sealed class Event : Entity
 
     public Result RemoveImage(Guid imageId)
     {
+        if (LegalHold || Status == EventStatus.TakenDown)
+        {
+            return Result.Failure(EventErrors.UnderLegalHold);
+        }
+
         EventImage? image = _images.Find(i => i.Id == imageId);
         if (image is null)
         {
@@ -256,6 +307,11 @@ public sealed class Event : Entity
 
     public Result SetCoverImage(Guid imageId)
     {
+        if (LegalHold || Status == EventStatus.TakenDown)
+        {
+            return Result.Failure(EventErrors.UnderLegalHold);
+        }
+
         EventImage? image = _images.Find(i => i.Id == imageId);
         if (image is null)
         {
@@ -278,6 +334,11 @@ public sealed class Event : Entity
     /// </summary>
     public Result UpdateAppearance(EventPageDesign design)
     {
+        if (LegalHold || Status == EventStatus.TakenDown)
+        {
+            return Result.Failure(EventErrors.UnderLegalHold);
+        }
+
         if (Status == EventStatus.Canceled)
         {
             return Result.Failure(EventErrors.CannotUpdate);
@@ -304,6 +365,11 @@ public sealed class Event : Entity
     /// <summary>Where the event happens: shown on a map with directions on the event page.</summary>
     public Result UpdateVenue(string? venueName, double? latitude, double? longitude, string? venueMapUrl)
     {
+        if (LegalHold || Status == EventStatus.TakenDown)
+        {
+            return Result.Failure(EventErrors.UnderLegalHold);
+        }
+
         if (Status == EventStatus.Canceled)
         {
             return Result.Failure(EventErrors.CannotUpdate);
@@ -340,5 +406,65 @@ public sealed class Event : Entity
         VenueMapUrl = mapUrl;
 
         return Result.Success();
+    }
+
+    /// <summary>
+    /// Staff policy or legal takedown: hides the listing, places it under legal hold so evidence
+    /// cannot be altered, and notifies downstream Ticketing to freeze sales and transfers.
+    /// </summary>
+    public Result Takedown(
+        Guid moderatorId,
+        string reasonCode,
+        string publicNotice,
+        string? legalBasisRef,
+        DateTime utcNow)
+    {
+        if (string.IsNullOrWhiteSpace(reasonCode) || string.IsNullOrWhiteSpace(publicNotice))
+        {
+            return Result.Failure(EventErrors.InvalidTakedown);
+        }
+
+        if (Status == EventStatus.TakenDown && LegalHold)
+        {
+            return Result.Success();
+        }
+
+        string cleanCode = reasonCode.Trim();
+        string cleanNotice = publicNotice.Trim();
+        string? cleanRef = string.IsNullOrWhiteSpace(legalBasisRef) ? null : legalBasisRef.Trim();
+
+        Status = EventStatus.TakenDown;
+        LegalHold = true;
+        TakenDownAtUtc = utcNow;
+        TakenDownBy = moderatorId;
+        TakedownReasonCode = cleanCode.Length > 60 ? cleanCode[..60] : cleanCode;
+        TakedownPublicNotice = cleanNotice.Length > 500 ? cleanNotice[..500] : cleanNotice;
+        TakedownLegalBasisRef = cleanRef is { Length: > 120 } ? cleanRef[..120] : cleanRef;
+        FlaggedForReview = false;
+        FlagReason = null;
+
+        RaiseDomainEvent(new EventTakenDownDomainEvent(Id, TakedownPublicNotice));
+
+        return Result.Success();
+    }
+
+    public void Flag(string reason)
+    {
+        FlaggedForReview = true;
+        string clean = reason.Trim();
+        FlagReason = clean.Length > 300 ? clean[..300] : clean;
+    }
+
+    public void ClearFlag()
+    {
+        bool wasHeld = FlaggedForReview && Status == EventStatus.Published;
+
+        FlaggedForReview = false;
+        FlagReason = null;
+
+        if (wasHeld)
+        {
+            RaiseDomainEvent(new EventReviewClearedDomainEvent(Id));
+        }
     }
 }

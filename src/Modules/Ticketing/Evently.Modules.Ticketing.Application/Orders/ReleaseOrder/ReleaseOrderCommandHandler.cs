@@ -14,7 +14,7 @@ namespace Evently.Modules.Ticketing.Application.Orders.ReleaseOrder;
 internal sealed class ReleaseOrderCommandHandler(
     IOrderRepository orderRepository,
     IPaymentRepository paymentRepository,
-    IPaymentGateway paymentGateway,
+    IPaymentGatewayResolver gatewayResolver,
     IDateTimeProvider dateTimeProvider,
     IUnitOfWork unitOfWork,
     ISender sender,
@@ -39,30 +39,37 @@ internal sealed class ReleaseOrderCommandHandler(
 
         Payment? payment = await paymentRepository.GetForOrderAsync(order.Id, cancellationToken);
 
-        if (payment is { Status: PaymentStatus.Pending, TransactionReference: not null } &&
-            string.Equals(payment.Provider, paymentGateway.Provider, StringComparison.Ordinal))
+        if (payment is { Status: PaymentStatus.Pending, TransactionReference: not null })
         {
-            // Close the door at the gateway before giving the seats away.
-            GatewayPaymentState state = await paymentGateway.CancelAsync(payment.TransactionReference, cancellationToken);
+            ResolvedPaymentGateway? resolved = await gatewayResolver.ResolveForPaymentAsync(
+                payment.PaymentConnectionId,
+                payment.Provider,
+                cancellationToken);
 
-            if (state.Status == GatewayPaymentStatus.Succeeded)
+            if (resolved is not null && string.Equals(payment.Provider, resolved.Provider, StringComparison.Ordinal))
             {
-                logger.LogInformation(
-                    "Order {OrderId} was paid while it was being released ({Kind}); recording the payment instead",
-                    order.Id,
-                    request.Kind);
+                // Close the door at the gateway before giving the seats away.
+                GatewayPaymentState state = await resolved.Gateway.CancelAsync(payment.TransactionReference, cancellationToken);
 
-                Result<PaymentStatusResponse> applied = await sender.Send(new ApplyGatewayStateCommand(payment.Id, state), cancellationToken);
+                if (state.Status == GatewayPaymentStatus.Succeeded)
+                {
+                    logger.LogInformation(
+                        "Order {OrderId} was paid while it was being released ({Kind}); recording the payment instead",
+                        order.Id,
+                        request.Kind);
 
-                return applied.IsSuccess
-                    ? ReleaseOutcome.PaidInstead
-                    : Result.Failure<ReleaseOutcome>(applied.Error);
-            }
+                    Result<PaymentStatusResponse> applied = await sender.Send(new ApplyGatewayStateCommand(payment.Id, state), cancellationToken);
 
-            if (state.Status == GatewayPaymentStatus.Processing)
-            {
-                // The bank is still deciding; retry the release later rather than guess.
-                return Result.Failure<ReleaseOutcome>(PaymentErrors.StillProcessing);
+                    return applied.IsSuccess
+                        ? ReleaseOutcome.PaidInstead
+                        : Result.Failure<ReleaseOutcome>(applied.Error);
+                }
+
+                if (state.Status == GatewayPaymentStatus.Processing)
+                {
+                    // The bank is still deciding; retry the release later rather than guess.
+                    return Result.Failure<ReleaseOutcome>(PaymentErrors.StillProcessing);
+                }
             }
         }
 

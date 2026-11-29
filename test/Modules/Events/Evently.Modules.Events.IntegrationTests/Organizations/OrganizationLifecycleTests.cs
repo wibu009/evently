@@ -6,10 +6,14 @@ using Evently.Modules.Events.Application.Console.GetOrganizations;
 using Evently.Modules.Events.Application.Events.PublishEvent;
 using Evently.Modules.Events.Application.Events.UpdateEvent;
 using Evently.Modules.Events.Application.Organizations.GetAuditLog;
+using Evently.Modules.Events.Application.Organizations.GetSalesAllowance;
+using Evently.Modules.Events.Application.Organizations.RequestVerification;
 using Evently.Modules.Events.Application.TicketTypes.CreateTicketType;
+using Evently.Modules.Events.Application.TicketTypes.UpdateTicketTypePrice;
 using Evently.Modules.Events.Domain.Organizations;
 using Evently.Modules.Events.IntegrationTests.Abstractions;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 
 namespace Evently.Modules.Events.IntegrationTests.Organizations;
 
@@ -65,28 +69,117 @@ public class OrganizationLifecycleTests(IntegrationTestWebAppFactory factory) : 
         for (int i = 0; i < UnverifiedOrganizationLimits.MaxLiveEvents; i++)
         {
             (_, Guid live) = await DraftEventWithTierAsync(orgId);
-            (await Sender.Send(new PublishEventCommand(CommandHelpers.ActorId, live))).IsSuccess.Should().BeTrue();
+            (await Sender.Send(new PublishEventCommand(CommandHelpers.ActorId, live, CommandHelpers.Attestation))).IsSuccess.Should().BeTrue();
         }
 
         (_, Guid oneTooMany) = await DraftEventWithTierAsync(orgId);
 
-        Result refused = await Sender.Send(new PublishEventCommand(CommandHelpers.ActorId, oneTooMany));
-        refused.Error.Should().Be(OrganizationErrors.UnverifiedLiveEventLimit);
+        Result refused = await Sender.Send(new PublishEventCommand(CommandHelpers.ActorId, oneTooMany, CommandHelpers.Attestation));
+        refused.Error.Should().Be(OrganizationErrors.LiveEventLimit(UnverifiedOrganizationLimits.MaxLiveEvents));
 
         (await ChangeStatusAsync(orgId, OrganizationStatusAction.Verify)).IsSuccess.Should().BeTrue();
 
-        Result accepted = await Sender.Send(new PublishEventCommand(CommandHelpers.ActorId, oneTooMany));
+        Result accepted = await Sender.Send(new PublishEventCommand(CommandHelpers.ActorId, oneTooMany, CommandHelpers.Attestation));
         accepted.IsSuccess.Should().BeTrue();
     }
 
     [Fact]
-    public async Task UnverifiedOrganization_IsLimitedInCapacityPerEvent()
+    public async Task StarterOrganization_IsLimitedInPaidValuePerEvent()
     {
-        (_, Guid eventId) = await DraftEventWithTierAsync(quantity: UnverifiedOrganizationLimits.MaxCapacityPerEvent);
+        // 100 × 20 USD fills the starter plan exactly.
+        (_, Guid eventId) = await DraftEventWithTierAsync(quantity: 100);
+        decimal max = UnverifiedOrganizationLimits.MaxPaidValuePerEvent(SalesLevel.Starter, "USD");
 
         Result<Guid> extraTier = await Sender.Send(new CreateTicketTypeCommand(CommandHelpers.ActorId, eventId, "VIP", 90m, "USD", 1));
 
-        extraTier.Error.Should().Be(OrganizationErrors.UnverifiedCapacityLimit);
+        extraTier.Error.Should().Be(OrganizationErrors.PaidValueLimit(max, 0, "USD"));
+    }
+
+    [Fact]
+    public async Task FreeTickets_NeverCountAgainstTheLimit()
+    {
+        Guid categoryId = await Sender.CreateCategoryAsync(Faker.Music.Genre());
+        Guid orgId = await Sender.CreateOrganizationAsync();
+        Guid eventId = await Sender.CreateEventAsync(categoryId, organizationId: orgId);
+
+        Result<Guid> freeTier = await Sender.Send(new CreateTicketTypeCommand(CommandHelpers.ActorId, eventId, "Free entry", 0m, "USD", 20_000));
+
+        freeTier.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task RaisingAPrice_CountsAgainstTheLimit()
+    {
+        Guid categoryId = await Sender.CreateCategoryAsync(Faker.Music.Genre());
+        Guid orgId = await Sender.CreateOrganizationAsync();
+        Guid eventId = await Sender.CreateEventAsync(categoryId, organizationId: orgId);
+        Guid tier = (await Sender.Send(new CreateTicketTypeCommand(CommandHelpers.ActorId, eventId, "General", 20m, "USD", 50))).Value;
+
+        Result withinPlan = await Sender.Send(new UpdateTicketTypePriceCommand(CommandHelpers.ActorId, tier, 40m));
+        Result abovePlan = await Sender.Send(new UpdateTicketTypePriceCommand(CommandHelpers.ActorId, tier, 41m));
+
+        withinPlan.IsSuccess.Should().BeTrue();
+        abovePlan.Error.Code.Should().Be("Organizations.PaidValueLimit");
+    }
+
+    [Fact]
+    public async Task CompletingAPaidEvent_GrowsTheLimits_WithoutStaff()
+    {
+        (Guid orgId, Guid pastEvent) = await DraftEventWithTierAsync();
+        (await Sender.Send(new PublishEventCommand(CommandHelpers.ActorId, pastEvent, CommandHelpers.Attestation))).IsSuccess.Should().BeTrue();
+        await DbContext.Database.ExecuteSqlAsync(
+            $"UPDATE events.events SET start_at_utc = now() - interval '2 days', end_at_utc = now() - interval '1 day' WHERE id = {pastEvent}");
+
+        (_, Guid nextEvent) = await DraftEventWithTierAsync(orgId);
+        Result<Guid> biggerTier = await Sender.Send(new CreateTicketTypeCommand(CommandHelpers.ActorId, nextEvent, "VIP", 100m, "USD", 50));
+
+        Result<SalesAllowanceResponse> allowance = await Sender.Send(new GetSalesAllowanceQuery(CommandHelpers.ActorId, orgId, nextEvent, null));
+
+        biggerTier.IsSuccess.Should().BeTrue();
+        allowance.Value.Level.Should().Be(nameof(SalesLevel.Established));
+        allowance.Value.MaxPaidValuePerEvent.Should().Be(UnverifiedOrganizationLimits.MaxPaidValuePerEvent(SalesLevel.Established, "USD"));
+        allowance.Value.EventPaidValue.Should().Be(7_000m);
+    }
+
+    [Fact]
+    public async Task SalesAllowance_ShowsWhatIsLeft_ForAnEvent()
+    {
+        (Guid orgId, Guid eventId) = await DraftEventWithTierAsync(quantity: 25);
+
+        Result<SalesAllowanceResponse> allowance = await Sender.Send(new GetSalesAllowanceQuery(CommandHelpers.ActorId, orgId, eventId, null));
+
+        allowance.Value.Should().BeEquivalentTo(new
+        {
+            Level = "Starter",
+            Unlimited = false,
+            Currency = "USD",
+            MaxPaidValuePerEvent = 2_000m,
+            EventPaidValue = 500m,
+            RemainingPaidValue = 1_500m,
+            NextLevel = "Established",
+            CompletedPaidEventsToNextLevel = 1
+        });
+    }
+
+    [Fact]
+    public async Task VerificationRequest_ReachesStaff_AndIsAnsweredByVerifying()
+    {
+        (Guid orgId, _) = await DraftEventWithTierAsync();
+
+        Result requested = await Sender.Send(new RequestVerificationCommand(CommandHelpers.ActorId, orgId, "We run a 2,000-seat venue."));
+        Result again = await Sender.Send(new RequestVerificationCommand(CommandHelpers.ActorId, orgId, null));
+        Result<IReadOnlyList<PlatformOrganizationResponse>> queue = await Sender.Send(new GetPlatformOrganizationsQuery("Unverified", null));
+
+        requested.IsSuccess.Should().BeTrue();
+        again.Error.Should().Be(OrganizationErrors.VerificationAlreadyRequested);
+        queue.Value[0].Id.Should().Be(orgId);
+        queue.Value[0].VerificationRequestNote.Should().Be("We run a 2,000-seat venue.");
+
+        (await ChangeStatusAsync(orgId, OrganizationStatusAction.Verify)).IsSuccess.Should().BeTrue();
+        Result<SalesAllowanceResponse> allowance = await Sender.Send(new GetSalesAllowanceQuery(CommandHelpers.ActorId, orgId, null, "USD"));
+
+        allowance.Value.Unlimited.Should().BeTrue();
+        allowance.Value.VerificationRequestedAtUtc.Should().BeNull();
     }
 
     [Fact]

@@ -11,6 +11,7 @@ namespace Evently.Modules.Ticketing.Application.Revenue.RecordRefund;
 internal sealed class RecordRefundCommandHandler(
     IPaymentRepository paymentRepository,
     IRevenueLedgerRepository ledger,
+    ISellerFeeAccountRepository feeAccountRepository,
     IDateTimeProvider dateTimeProvider,
     IUnitOfWork unitOfWork)
     : ICommandHandler<RecordRefundCommand>
@@ -51,6 +52,14 @@ internal sealed class RecordRefundCommandHandler(
             r.Fee,
             request.IsFinal,
             utcNow)));
+
+        decimal totalFeeRefunded = -refund.Sum(r => r.Fee);
+        // Fees split off at the gateway come back with the gateway refund (Stripe refund_application_fee).
+        if (totalFeeRefunded > decimal.Zero && payment.PaymentConnectionId is not null && payment.PlatformFeeCollected is null)
+        {
+            SellerFeeAccount? account = await feeAccountRepository.GetAsync(sale[0].OrganizationId, payment.Currency, cancellationToken);
+            account?.RecordFeeRefunded(totalFeeRefunded, utcNow);
+        }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

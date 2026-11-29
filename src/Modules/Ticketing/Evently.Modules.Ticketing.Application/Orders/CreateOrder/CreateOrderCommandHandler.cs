@@ -7,12 +7,14 @@ using Evently.Modules.Ticketing.Application.Abstractions.Organizations;
 using Evently.Modules.Ticketing.Application.Abstractions.Payments;
 using Evently.Modules.Ticketing.Application.Carts;
 using Evently.Modules.Ticketing.Application.Payments.RefundPayment;
+using Evently.Modules.Ticketing.Application.Revenue;
+using Evently.Modules.Ticketing.Application.Statements;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Payments;
 using Evently.Modules.Ticketing.Domain.PromoCodes;
-using Evently.Modules.Ticketing.Application.Statements;
+using Evently.Modules.Ticketing.Domain.Revenue;
 using Microsoft.Extensions.Options;
 
 namespace Evently.Modules.Ticketing.Application.Orders.CreateOrder;
@@ -31,16 +33,20 @@ namespace Evently.Modules.Ticketing.Application.Orders.CreateOrder;
 internal sealed class CreateOrderCommandHandler(
     ICustomerRepository customerRepository,
     IOrderRepository orderRepository,
+    IEventRepository eventRepository,
     ITicketTypeRepository ticketTypeRepository,
     IPaymentRepository paymentRepository,
     IPromoCodeRepository promoCodeRepository,
     IOrganizationStatusStore organizationStatusStore,
     ISellerStore sellerStore,
+    ISellerFeeAccountRepository sellerFeeAccountRepository,
     CartService cartService,
     IDateTimeProvider dateTimeProvider,
-    IPaymentGateway paymentGateway,
+    IPaymentGatewayResolver gatewayResolver,
     IOptions<OrdersOptions> ordersOptions,
     IOptions<PlatformEntityOptions> platform,
+    IOptions<PlatformFeeOptions> feeOptions,
+    IRevenueLedgerRepository ledger,
     IUnitOfWork unitOfWork)
     : ICommandHandler<CreateOrderCommand, Guid>
 {
@@ -77,6 +83,11 @@ internal sealed class CreateOrderCommandHandler(
             return Result.Failure<Guid>(CartErrors.SellerNotReady);
         }
 
+        if (cart.Items.Exists(i => i.Price > 0) && await sellerFeeAccountRepository.IsOrganizationBlockedAsync(organizationId, cancellationToken))
+        {
+            return Result.Failure<Guid>(CartErrors.OrganizerBillingBlocked);
+        }
+
         PromoCode? promoCode = null;
         if (!string.IsNullOrWhiteSpace(request.PromoCode))
         {
@@ -92,6 +103,7 @@ internal sealed class CreateOrderCommandHandler(
         DateTime paymentDueUtc = utcNow.AddMinutes(ordersOptions.Value.PaymentTimeoutMinutes);
 
         var order = Order.Create(customer, organizationId, utcNow, paymentDueUtc);
+        HashSet<Guid> checkedEvents = [];
 
         foreach (CartItem cartItem in cart.Items)
         {
@@ -109,6 +121,20 @@ internal sealed class CreateOrderCommandHandler(
             if (ticketType is null)
             {
                 return Result.Failure<Guid>(TicketTypeErrors.NotFound(cartItem.TicketTypeId));
+            }
+
+            if (checkedEvents.Add(ticketType.EventId))
+            {
+                Event? @event = await eventRepository.GetAsync(ticketType.EventId, cancellationToken);
+                if (@event is { TakenDown: true })
+                {
+                    return Result.Failure<Guid>(OrderErrors.EventTakenDown);
+                }
+
+                if (@event is { SalesHeldForReview: true })
+                {
+                    return Result.Failure<Guid>(OrderErrors.EventUnderReview);
+                }
             }
 
             // The limit may have dropped (or the cart been edited elsewhere) since the items were added.
@@ -154,13 +180,28 @@ internal sealed class CreateOrderCommandHandler(
         orderRepository.Insert(order);
 
         bool isFree = order.NetPrice == decimal.Zero;
+        ResolvedPaymentGateway? resolved = isFree
+            ? null
+            : await gatewayResolver.ResolveForOrganizationAsync(organizationId, order.Currency, cancellationToken);
+
+        if (!isFree && resolved is null)
+        {
+            return Result.Failure<Guid>(CartErrors.PaymentGatewayNotConfigured);
+        }
+
+        // Stripe Connect takes Evently's fee off the payment itself, so the seller never gets an invoice for it.
+        decimal? splitFee = resolved is { SplitsPlatformFee: true }
+            ? await PlatformFeeQuote.ForOrderAsync(order, ledger, feeOptions.Value.ToPolicy(), utcNow, cancellationToken)
+            : null;
 
         var payment = Payment.Create(
             order,
             order.NetPrice,
             order.Currency,
-            isFree ? GatewayRefund.NoGatewayProvider : paymentGateway.Provider,
-            utcNow);
+            isFree ? GatewayRefund.NoGatewayProvider : resolved!.Provider,
+            utcNow,
+            resolved?.ConnectionId,
+            splitFee);
 
         paymentRepository.Insert(payment);
 

@@ -8,15 +8,18 @@ using Evently.Common.Infrastructure.Configuration;
 using Evently.Common.Infrastructure.Outbox;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Modules.Events.Application.Abstractions.Data;
+using Evently.Modules.Events.Application.Abstractions.Events;
 using Evently.Modules.Events.Application.Abstractions.Organizations;
 using Evently.Modules.Events.Domain.Categories;
 using Evently.Modules.Events.Domain.Events;
+using Evently.Modules.Events.Domain.Moderation;
 using Evently.Modules.Events.Domain.Organizations;
 using Evently.Modules.Events.Domain.TicketTypes;
 using Evently.Modules.Events.Infrastructure.Categories;
 using Evently.Modules.Events.Infrastructure.Database;
 using Evently.Modules.Events.Infrastructure.Events;
 using Evently.Modules.Events.Infrastructure.Inbox;
+using Evently.Modules.Events.Infrastructure.Moderation;
 using Evently.Modules.Events.Infrastructure.Organizations;
 using Evently.Modules.Events.Infrastructure.Outbox;
 using Evently.Modules.Events.Infrastructure.TicketTypes;
@@ -65,6 +68,15 @@ public static class EventsModule
 
         services.AddScoped<IEventRepository, EventRepository>();
         services.AddScoped<IEventImageRepository, EventImageRepository>();
+        services.AddScoped<IEventRevisionRepository, EventRevisionRepository>();
+        services.AddScoped<IEventRevisionRecorder, EventRevisionRecorder>();
+
+        #endregion
+
+        #region Moderation
+
+        services.AddScoped<IModerationReportRepository, ModerationReportRepository>();
+        services.AddScoped<IBlockedIdentityRepository, BlockedIdentityRepository>();
 
         #endregion
 

@@ -29,11 +29,13 @@ internal sealed class GetPlatformOrganizationsQueryHandler(IDbConnectionFactory 
                  (SELECT COUNT(*) FROM events.organization_members m WHERE m.organization_id = o.id AND m.user_id IS NOT NULL)::int AS {nameof(PlatformOrganizationResponse.Members)},
                  (SELECT COUNT(*) FROM events.events e WHERE e.organization_id = o.id)::int AS {nameof(PlatformOrganizationResponse.Events)},
                  (SELECT COUNT(*) FROM events.events e WHERE e.organization_id = o.id AND e.status = 1
-                    AND COALESCE(e.end_at_utc, e.start_at_utc) > now())::int AS {nameof(PlatformOrganizationResponse.LiveEvents)}
+                    AND COALESCE(e.end_at_utc, e.start_at_utc) > now())::int AS {nameof(PlatformOrganizationResponse.LiveEvents)},
+                 o.verification_requested_at_utc AS {nameof(PlatformOrganizationResponse.VerificationRequestedAtUtc)},
+                 o.verification_request_note AS {nameof(PlatformOrganizationResponse.VerificationRequestNote)}
              FROM events.organizations o
              WHERE (@Status::int IS NULL OR o.status = @Status)
                AND (@Search::text IS NULL OR o.name ILIKE @Search OR o.slug ILIKE @Search)
-             ORDER BY o.created_at_utc DESC
+             ORDER BY (o.verification_requested_at_utc IS NULL), o.verification_requested_at_utc, o.created_at_utc DESC
              LIMIT 200
              """;
 

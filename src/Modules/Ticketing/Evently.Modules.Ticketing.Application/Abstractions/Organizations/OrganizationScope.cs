@@ -45,12 +45,14 @@ public interface IOrganizationAccessReader
     Task<Guid?> OwnerOfAsync(IOrganizationRequest request, CancellationToken cancellationToken);
 }
 
-/// <summary>Replica of organization statuses (only suspension matters to Ticketing: it stops sales).</summary>
+/// <summary>Replica of organization statuses (suspension stops sales; verification sets fee billing mode).</summary>
 public interface IOrganizationStatusStore
 {
     Task ApplyAsync(Guid organizationId, OrganizationStatus status, DateTime changedAtUtc, CancellationToken cancellationToken);
 
     Task<bool> IsSuspendedAsync(Guid organizationId, CancellationToken cancellationToken);
+
+    Task<bool> IsVerifiedAsync(Guid organizationId, CancellationToken cancellationToken);
 }
 
 /// <summary>The legal seller behind an organization, as replicated from the Events module.</summary>

@@ -15,6 +15,7 @@ import { formatDateTimeInput, formatMoney, normalizeDateTimeInput } from "@/shar
 import { cn } from "@/shared/lib/utils"
 import { categoriesApi, studioEventsApi, studioTiersApi, type PerkBody } from "../../api"
 import { contrastRatio, isHex, templates, type DesignState } from "./design"
+import { exceedsPlan, TierPlanHint, useSalesAllowance } from "../../sales-plan"
 
 export function Section({ title, description, children, actions }: { title: string; description?: string; children: React.ReactNode; actions?: React.ReactNode }) {
   return (
@@ -626,14 +627,17 @@ export function TicketsSection({ event }: { event: EventDetail }) {
   const [price, setPrice] = useState("")
   const [currency, setCurrency] = useState(event.ticketTypes[0]?.currency ?? "USD")
   const [quantity, setQuantity] = useState("")
+  const plan = useSalesAllowance(event.organizationId, event.id, currency.toUpperCase())
+  const queryClient = useQueryClient()
   const create = useEventMutation(
     event.id,
     () => studioTiersApi.create({ eventId: event.id, name: name.trim(), price: Number(price), currency: currency.toUpperCase(), quantity: Number(quantity) }),
     "Tier added"
   )
+  const overPlan = exceedsPlan(plan.data, Number(price), Number(quantity), currency)
 
   return (
-    <Section title="Ticket tiers" description="Each tier is a price, a zone and what’s included. Unverified organizations can sell up to 500 tickets per event.">
+    <Section title="Ticket tiers" description="Each tier is a price, a zone and what’s included.">
       <div className="space-y-3">
         {event.ticketTypes.map((tier) => (
           <TierEditor key={tier.ticketTypeId} eventId={event.id} tier={tier} />
@@ -648,6 +652,7 @@ export function TicketsSection({ event }: { event: EventDetail }) {
               setName("")
               setPrice("")
               setQuantity("")
+              void queryClient.invalidateQueries({ queryKey: ["sales-allowance", event.organizationId] })
             }
           })
         }}
@@ -656,10 +661,17 @@ export function TicketsSection({ event }: { event: EventDetail }) {
         <Input aria-label="Price" type="number" min={0} step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Price" />
         <Input aria-label="Currency" maxLength={3} value={currency} onChange={(e) => setCurrency(e.target.value)} className="font-mono uppercase" />
         <Input aria-label="Tickets" type="number" min={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="How many" />
-        <Button type="submit" disabled={create.isPending || !name.trim() || price === "" || !quantity}>
+        <Button type="submit" disabled={create.isPending || !name.trim() || price === "" || !quantity || overPlan}>
           <Plus /> Add tier
         </Button>
       </form>
+      <TierPlanHint
+        plan={plan.data}
+        price={Number(price)}
+        quantity={Number(quantity)}
+        currency={currency}
+        onUseQuantity={(n) => setQuantity(String(n))}
+      />
     </Section>
   )
 }

@@ -24,7 +24,7 @@ internal sealed class GetOrganizationEventsQueryHandler(IDbConnectionFactory dbC
                  e.location AS {nameof(EventResponse.Location)},
                  e.start_at_utc AS {nameof(EventResponse.StartAtUtc)},
                  e.end_at_utc AS {nameof(EventResponse.EndAtUtc)},
-                 CASE e.status WHEN 1 THEN 'Published' WHEN 2 THEN 'Completed' WHEN 3 THEN 'Canceled' ELSE 'Draft' END AS {nameof(EventResponse.Status)},
+                 CASE e.status WHEN 1 THEN 'Published' WHEN 2 THEN 'Completed' WHEN 3 THEN 'Canceled' WHEN 4 THEN 'TakenDown' ELSE 'Draft' END AS {nameof(EventResponse.Status)},
                  (
                      SELECT CASE ei.kind WHEN 2 THEN 'https://i.ytimg.com/vi/' || ei.external_id || '/hqdefault.jpg' ELSE ei.image_url END
                      FROM events.event_images ei

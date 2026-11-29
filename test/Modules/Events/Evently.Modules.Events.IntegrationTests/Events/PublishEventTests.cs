@@ -15,9 +15,7 @@ public class PublishEventTests(IntegrationTestWebAppFactory factory) : BaseInteg
         // Arrange
         var eventId = Guid.CreateVersion7();
 
-        var command = new PublishEventCommand(
-                CommandHelpers.ActorId,
-                eventId);
+        var command = new PublishEventCommand(CommandHelpers.ActorId, eventId, CommandHelpers.Attestation);
 
         // Act
         Result result = await Sender.Send(command);
@@ -33,9 +31,7 @@ public class PublishEventTests(IntegrationTestWebAppFactory factory) : BaseInteg
         Guid categoryId = await Sender.CreateCategoryAsync(Faker.Music.Genre());
         Guid eventId = await Sender.CreateEventAsync(categoryId);
 
-        var command = new PublishEventCommand(
-                CommandHelpers.ActorId,
-                eventId);
+        var command = new PublishEventCommand(CommandHelpers.ActorId, eventId, CommandHelpers.Attestation);
 
         // Act
         Result result = await Sender.Send(command);
@@ -52,14 +48,24 @@ public class PublishEventTests(IntegrationTestWebAppFactory factory) : BaseInteg
         Guid eventId = await Sender.CreateEventAsync(categoryId);
         await Sender.CreateTicketTypeAsync(eventId);
 
-        var command = new PublishEventCommand(
-                CommandHelpers.ActorId,
-                eventId);
+        var command = new PublishEventCommand(CommandHelpers.ActorId, eventId, CommandHelpers.Attestation);
 
         // Act
         Result result = await Sender.Send(command);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Should_RefusePublishing_WithoutThePublishingDeclaration()
+    {
+        Guid categoryId = await Sender.CreateCategoryAsync(Faker.Music.Genre());
+        Guid eventId = await Sender.CreateEventAsync(categoryId);
+        await Sender.CreateTicketTypeAsync(eventId);
+
+        Result result = await Sender.Send(new PublishEventCommand(CommandHelpers.ActorId, eventId));
+
+        result.Error.Should().Be(EventErrors.AttestationRequired);
     }
 }
