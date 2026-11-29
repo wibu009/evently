@@ -2,18 +2,27 @@ using Evently.Common.Application.Clock;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Events.Application.Abstractions.Data;
+using Evently.Modules.Events.Domain.Moderation;
 using Evently.Modules.Events.Domain.Organizations;
 
 namespace Evently.Modules.Events.Application.Organizations.CreateOrganization;
 
 internal sealed class CreateOrganizationCommandHandler(
     IOrganizationRepository organizationRepository,
+    IBlockedIdentityRepository blockedIdentityRepository,
     IDateTimeProvider dateTimeProvider,
     IUnitOfWork unitOfWork)
     : ICommandHandler<CreateOrganizationCommand, Guid>
 {
     public async Task<Result<Guid>> Handle(CreateOrganizationCommand request, CancellationToken cancellationToken)
     {
+        if (await blockedIdentityRepository.IsBlockedAsync(BlockedIdentityKind.OwnerUserId, request.ActorId.ToString(), cancellationToken) ||
+            (!string.IsNullOrWhiteSpace(request.ActorEmail) &&
+             await blockedIdentityRepository.IsBlockedAsync(BlockedIdentityKind.BillingEmail, request.ActorEmail, cancellationToken)))
+        {
+            return Result.Failure<Guid>(OrganizationErrors.IdentityBlocked);
+        }
+
         if (await organizationRepository.SlugExistsAsync(request.Slug.Trim().ToLowerInvariant(), cancellationToken))
         {
             return Result.Failure<Guid>(OrganizationErrors.SlugTaken);

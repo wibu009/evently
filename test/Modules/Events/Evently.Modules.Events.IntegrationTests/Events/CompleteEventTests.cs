@@ -57,9 +57,7 @@ public class CompleteEventTests(IntegrationTestWebAppFactory factory) : BaseInte
         Guid eventId = await Sender.CreateEventAsync(categoryId, DateTime.UtcNow.AddMinutes(10));
         await Sender.CreateTicketTypeAsync(eventId);
 
-        Result publishResult = await Sender.Send(new PublishEventCommand(
-                CommandHelpers.ActorId,
-                eventId));
+        Result publishResult = await Sender.Send(new PublishEventCommand(CommandHelpers.ActorId, eventId, CommandHelpers.Attestation));
         publishResult.IsSuccess.Should().BeTrue();
 
         var command = new CompleteEventCommand(
@@ -83,9 +81,7 @@ public class CompleteEventTests(IntegrationTestWebAppFactory factory) : BaseInte
         Guid eventId = await Sender.CreateEventAsync(categoryId);
         await Sender.CreateTicketTypeAsync(eventId);
 
-        Result publishResult = await Sender.Send(new PublishEventCommand(
-                CommandHelpers.ActorId,
-                eventId));
+        Result publishResult = await Sender.Send(new PublishEventCommand(CommandHelpers.ActorId, eventId, CommandHelpers.Attestation));
         publishResult.IsSuccess.Should().BeTrue();
 
         // Simulate the event having started.

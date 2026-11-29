@@ -8,8 +8,16 @@ namespace Evently.Modules.Ticketing.Infrastructure.Payments.StripeGateway;
 /// Stripe PaymentIntents with client-side confirmation (Payment Element). Card data goes
 /// straight from the browser to Stripe; this class only creates intents for server-side
 /// amounts, reads their state, cancels them and refunds them.
+/// <para>
+/// With <paramref name="connectedAccountId"/> it acts on a seller's connected account (Stripe Connect direct charges):
+/// the money settles in the seller's Stripe balance, Evently's fee is split off as an application fee and given back
+/// pro rata on refunds.
+/// </para>
 /// </summary>
-internal sealed class StripePaymentGateway(IStripeClient stripeClient, ILogger<StripePaymentGateway> logger) : IPaymentGateway
+internal sealed class StripePaymentGateway(
+    IStripeClient stripeClient,
+    ILogger<StripePaymentGateway> logger,
+    string? connectedAccountId = null) : IPaymentGateway
 {
     public const string ProviderName = "stripe";
 
@@ -17,13 +25,21 @@ internal sealed class StripePaymentGateway(IStripeClient stripeClient, ILogger<S
 
     public string Provider => ProviderName;
 
+    private RequestOptions Options(string? idempotencyKey = null) =>
+        new() { IdempotencyKey = idempotencyKey, StripeAccount = connectedAccountId };
+
     public async Task<GatewaySession> OpenSessionAsync(GatewaySessionRequest request, CancellationToken cancellationToken = default)
     {
         var service = new PaymentIntentService(stripeClient);
         long expectedAmount = CurrencyMinorUnits.ToMinorUnits(request.Amount, request.Currency);
+        long? applicationFee = null;
+        if (connectedAccountId is not null && request.PlatformFee > 0)
+        {
+            applicationFee = CurrencyMinorUnits.ToMinorUnits(request.PlatformFee, request.Currency);
+        }
 
         PaymentIntent intent = request.ExistingTransactionReference is not null
-            ? await service.GetAsync(request.ExistingTransactionReference, cancellationToken: cancellationToken)
+            ? await service.GetAsync(request.ExistingTransactionReference, requestOptions: Options(), cancellationToken: cancellationToken)
             : await service.CreateAsync(
                 new PaymentIntentCreateOptions
                 {
@@ -31,6 +47,7 @@ internal sealed class StripePaymentGateway(IStripeClient stripeClient, ILogger<S
                     Currency = request.Currency.ToLowerInvariant(),
                     Description = request.Description,
                     AutomaticPaymentMethods = new PaymentIntentAutomaticPaymentMethodsOptions { Enabled = true },
+                    ApplicationFeeAmount = applicationFee,
                     Metadata = new Dictionary<string, string>
                     {
                         ["payment_id"] = request.PaymentId.ToString(),
@@ -39,7 +56,7 @@ internal sealed class StripePaymentGateway(IStripeClient stripeClient, ILogger<S
                     }
                 },
                 // One intent per payment, even if two browser tabs start paying at once.
-                new RequestOptions { IdempotencyKey = $"evently-intent-{request.PaymentId:N}" },
+                Options($"evently-intent-{request.PaymentId:N}"),
                 cancellationToken);
 
         // Intents are never trusted blindly: amount and currency must match the order.
@@ -62,7 +79,10 @@ internal sealed class StripePaymentGateway(IStripeClient stripeClient, ILogger<S
 
     public async Task<GatewayPaymentState> GetStateAsync(string transactionReference, CancellationToken cancellationToken = default)
     {
-        PaymentIntent intent = await new PaymentIntentService(stripeClient).GetAsync(transactionReference, cancellationToken: cancellationToken);
+        PaymentIntent intent = await new PaymentIntentService(stripeClient).GetAsync(
+            transactionReference,
+            requestOptions: Options(),
+            cancellationToken: cancellationToken);
 
         return Map(intent);
     }
@@ -70,7 +90,7 @@ internal sealed class StripePaymentGateway(IStripeClient stripeClient, ILogger<S
     public async Task<GatewayPaymentState> CancelAsync(string transactionReference, CancellationToken cancellationToken = default)
     {
         var service = new PaymentIntentService(stripeClient);
-        PaymentIntent intent = await service.GetAsync(transactionReference, cancellationToken: cancellationToken);
+        PaymentIntent intent = await service.GetAsync(transactionReference, requestOptions: Options(), cancellationToken: cancellationToken);
 
         if (intent.Status is "succeeded" or "canceled" or "processing")
         {
@@ -82,13 +102,13 @@ internal sealed class StripePaymentGateway(IStripeClient stripeClient, ILogger<S
             intent = await service.CancelAsync(
                 transactionReference,
                 new PaymentIntentCancelOptions { CancellationReason = "abandoned" },
-                new RequestOptions { IdempotencyKey = $"evently-cancel-{transactionReference}" },
+                Options($"evently-cancel-{transactionReference}"),
                 cancellationToken);
         }
         catch (StripeException exception) when (exception.StripeError?.Code == UnexpectedStateCode)
         {
             // The customer completed the payment between our read and the cancel: re-read.
-            intent = await service.GetAsync(transactionReference, cancellationToken: cancellationToken);
+            intent = await service.GetAsync(transactionReference, requestOptions: Options(), cancellationToken: cancellationToken);
         }
 
         return Map(intent);
@@ -101,10 +121,12 @@ internal sealed class StripePaymentGateway(IStripeClient stripeClient, ILogger<S
             {
                 PaymentIntent = transactionReference,
                 Amount = CurrencyMinorUnits.ToMinorUnits(amount, currency),
-                Metadata = new Dictionary<string, string> { ["refund_id"] = refundId.ToString() }
+                Metadata = new Dictionary<string, string> { ["refund_id"] = refundId.ToString() },
+                // The fee comes back pro rata with the refund: Evently does not keep a fee on money returned to fans.
+                RefundApplicationFee = connectedAccountId is not null ? true : null
             },
             // Retries of the same refund (outbox redelivery) resolve to the same Stripe refund.
-            new RequestOptions { IdempotencyKey = $"evently-refund-{refundId:N}" },
+            Options($"evently-refund-{refundId:N}"),
             cancellationToken);
     }
 

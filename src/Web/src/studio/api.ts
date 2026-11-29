@@ -4,13 +4,19 @@ import type {
   AuditEntry,
   CheckInResult,
   EventStatistics,
+  GatewayCredentialsBody,
   ManagedEventRow,
   MyOrganization,
   Organization,
+  OrganizationFeeAccountOverview,
   OrdersPage,
   OrgRole,
+  PaymentConnection,
+  PaymentProviderOptions,
   PromoCodesPage,
+  PublishAttestationPolicy,
   RevenueSummary,
+  SalesAllowance,
   SellerAgreementText,
   SellerDetails,
   SellerEntityType,
@@ -42,6 +48,18 @@ export const organizationsApi = {
   // The acceptance quotes the exact text shown (version + SHA-256); the server refuses anything but the current text.
   acceptSellerAgreement: (id: string, version: string, textSha256: string) =>
     api.post<void>(`/organizations/${id}/seller/agreement`, { version, textSha256 })
+}
+
+export const salesPlanApi = {
+  allowance: (organizationId: string, query: { eventId?: string; currency?: string }, signal?: AbortSignal) => {
+    const params = new URLSearchParams()
+    if (query.eventId) params.set("eventId", query.eventId)
+    if (query.currency) params.set("currency", query.currency)
+    const suffix = params.size > 0 ? `?${params.toString()}` : ""
+    return api.get<SalesAllowance>(`/organizations/${organizationId}/sales-allowance${suffix}`, signal)
+  },
+  requestVerification: (organizationId: string, note: string | null) =>
+    api.post<void>(`/organizations/${organizationId}/verification-request`, { note })
 }
 
 export interface AppearanceBody {
@@ -82,7 +100,9 @@ export const studioEventsApi = {
     api.post<{ id: string }>(`/events/${eventId}/images`, body),
   removeMedia: (eventId: string, imageId: string) => api.delete<void>(`/events/${eventId}/images/${imageId}`),
   setCover: (eventId: string, imageId: string) => api.put<void>(`/events/${eventId}/images/${imageId}/cover`),
-  publish: (eventId: string) => api.put<void>(`/events/${eventId}/publish`),
+  publishAttestation: (signal?: AbortSignal) => api.get<PublishAttestationPolicy>("/events/publish-attestation", signal),
+  publish: (eventId: string, body?: { attestationVersion: string; attestationHash: string; permitReference?: string | null }) =>
+    api.put<void>(`/events/${eventId}/publish`, body),
   complete: (eventId: string) => api.put<void>(`/events/${eventId}/complete`),
   reschedule: (eventId: string, body: { startAtUtc: string; endAtUtc?: string | null }) => api.put<void>(`/events/${eventId}/reschedule`, body),
   cancel: (eventId: string) => api.delete<void>(`/events/${eventId}/cancel`),
@@ -147,3 +167,37 @@ export const salesApi = {
       `evently-ledger-${year}${month ? `-${String(month).padStart(2, "0")}` : ""}.csv`
     )
 }
+
+export const paymentConnectionsApi = {
+  options: (organizationId: string, signal?: AbortSignal) =>
+    api.ticketing.get<PaymentProviderOptions>(`/organizations/${organizationId}/payment-connections/options`, signal),
+  /** Returns Stripe's onboarding link; the seller comes back to /payments?stripe=return&connection=… */
+  startStripeConnect: (organizationId: string) =>
+    api.ticketing.post<{ connectionId: string; onboardingUrl: string }>(`/organizations/${organizationId}/payment-connections/stripe-connect`),
+  refreshStripeConnect: (organizationId: string, connectionId: string) =>
+    api.ticketing.post<PaymentConnection>(`/organizations/${organizationId}/payment-connections/${connectionId}/stripe-connect/refresh`),
+  list: (organizationId: string, signal?: AbortSignal) =>
+    api.ticketing.get<PaymentConnection[]>(`/organizations/${organizationId}/payment-connections`, signal),
+  create: (
+    organizationId: string,
+    body: {
+      provider: number
+      mode: number
+      displayLabel: string
+      supportedCurrencies: string[]
+      credentials: GatewayCredentialsBody
+    }
+  ) => api.ticketing.post<PaymentConnection>(`/organizations/${organizationId}/payment-connections`, body),
+  rotate: (organizationId: string, connectionId: string, credentials: GatewayCredentialsBody) =>
+    api.ticketing.post<PaymentConnection>(`/organizations/${organizationId}/payment-connections/${connectionId}/rotate`, { credentials }),
+  verify: (organizationId: string, connectionId: string) =>
+    api.ticketing.post<PaymentConnection>(`/organizations/${organizationId}/payment-connections/${connectionId}/verify`),
+  disable: (organizationId: string, connectionId: string) =>
+    api.ticketing.delete<void>(`/organizations/${organizationId}/payment-connections/${connectionId}`)
+}
+
+export const feeAccountApi = {
+  overview: (organizationId: string, signal?: AbortSignal) =>
+    api.ticketing.get<OrganizationFeeAccountOverview>(`/organizations/${organizationId}/fee-account`, signal)
+}
+

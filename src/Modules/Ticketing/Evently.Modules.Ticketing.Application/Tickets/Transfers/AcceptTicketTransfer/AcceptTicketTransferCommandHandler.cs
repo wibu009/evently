@@ -3,6 +3,7 @@ using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
 using Evently.Modules.Ticketing.Domain.Customers;
+using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Tickets;
 
 namespace Evently.Modules.Ticketing.Application.Tickets.Transfers.AcceptTicketTransfer;
@@ -10,6 +11,7 @@ namespace Evently.Modules.Ticketing.Application.Tickets.Transfers.AcceptTicketTr
 internal sealed class AcceptTicketTransferCommandHandler(
     ITicketTransferRepository transferRepository,
     ITicketRepository ticketRepository,
+    IEventRepository eventRepository,
     ICustomerRepository customerRepository,
     IDateTimeProvider dateTimeProvider,
     IUnitOfWork unitOfWork)
@@ -34,6 +36,12 @@ internal sealed class AcceptTicketTransferCommandHandler(
         if (ticket is null || holder is null || recipient is null)
         {
             return Result.Failure(TicketTransferErrors.NoLongerOpen);
+        }
+
+        Event? @event = await eventRepository.GetAsync(ticket.EventId, cancellationToken);
+        if (@event is { TakenDown: true })
+        {
+            return Result.Failure(TicketTransferErrors.EventTakenDown);
         }
 
         Result accepted = transfer.Accept(ticket, recipient, holder, dateTimeProvider.UtcNow);

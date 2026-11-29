@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { BadgeCheck, ExternalLink, Save } from "lucide-react"
+import { ExternalLink, Save } from "lucide-react"
 
 import { PageHeader } from "@/shared/components/states"
 import { Button } from "@/shared/ui/button"
@@ -11,11 +11,13 @@ import { Textarea } from "@/shared/ui/textarea"
 import { config } from "@/shared/lib/config"
 import { errorMessage } from "@/shared/lib/http"
 import { organizationsApi } from "../api"
-import { useCurrentOrg } from "../org-context"
+import { useCurrentOrg, useOrg } from "../org-context"
+import { PlanCard } from "../sales-plan"
 
 /** Public profile of the organization (shown on its storefront page and on every event). */
 export function SettingsPage() {
   const org = useCurrentOrg()
+  const { can } = useOrg()
   const queryClient = useQueryClient()
   const [name, setName] = useState(org.name)
   const [description, setDescription] = useState(org.description ?? "")
@@ -70,11 +72,11 @@ export function SettingsPage() {
           <Save /> {save.isPending ? "Saving…" : "Save profile"}
         </Button>
       </form>
-      <p className="mt-6 flex items-start gap-2 text-sm text-muted-foreground">
-        <BadgeCheck className="mt-0.5 size-4 shrink-0 text-sky" />
-        Status: <strong className="text-foreground">{org.status}</strong>. Evently staff verify organizations after reviewing their first events — verification lifts the
-        unverified limits.
-      </p>
+      {can("ManageEvents") && (
+        <div className="mt-6">
+          <PlanCard organizationId={org.id} />
+        </div>
+      )}
     </div>
   )
 }

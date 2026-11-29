@@ -12,9 +12,11 @@ internal sealed class PaymentRepository(TicketingDbContext context) : IPaymentRe
         return await context.Payments.SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
     }
 
-    public async Task<Payment?> GetByTransactionReferenceAsync(string transactionReference, CancellationToken cancellationToken = default)
+    public async Task<Payment?> GetByTransactionReferenceAsync(string transactionReference, Guid? paymentConnectionId, CancellationToken cancellationToken = default)
     {
-        return await context.Payments.SingleOrDefaultAsync(p => p.TransactionReference == transactionReference, cancellationToken);
+        return await context.Payments.SingleOrDefaultAsync(
+            p => p.TransactionReference == transactionReference && p.PaymentConnectionId == paymentConnectionId,
+            cancellationToken);
     }
 
     public async Task<Payment?> GetForOrderAsync(Guid orderId, CancellationToken cancellationToken = default)

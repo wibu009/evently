@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js"
 import { loadStripe, type Appearance, type Stripe } from "@stripe/stripe-js"
-import { CreditCard, FlaskConical, Lock, RefreshCcw, ShieldCheck, XCircle } from "lucide-react"
+import { Building2, CreditCard, ExternalLink, FlaskConical, Lock, QrCode, RefreshCcw, ShieldCheck, XCircle } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/shared/ui/button"
@@ -10,16 +10,20 @@ import { Skeleton } from "@/shared/ui/skeleton"
 import { formatMoney } from "@/shared/lib/format"
 import { errorMessage } from "@/shared/lib/http"
 import { cn } from "@/shared/lib/utils"
-import { checkoutApi, paymentConfigurationQuery, type PaymentSession, type PaymentStatus } from "./api"
+import { checkoutApi, paymentConfigurationQuery, type PaymentClientConfiguration, type PaymentSession, type PaymentStatus } from "./api"
 
 const stripeLoaders = new Map<string, Promise<Stripe | null>>()
 
-/** One Stripe.js instance per publishable key (loadStripe must not run per render). */
-function stripeFor(publishableKey: string) {
-  let loader = stripeLoaders.get(publishableKey)
+/**
+ * One Stripe.js instance per publishable key and seller account (loadStripe must not run per render). Payments to a
+ * seller's connected Stripe account are confirmed on that account, so Stripe.js is bound to it.
+ */
+function stripeFor(publishableKey: string, stripeAccount?: string | null) {
+  const key = `${publishableKey}|${stripeAccount ?? ""}`
+  let loader = stripeLoaders.get(key)
   if (!loader) {
-    loader = loadStripe(publishableKey)
-    stripeLoaders.set(publishableKey, loader)
+    loader = loadStripe(publishableKey, stripeAccount ? { stripeAccount } : undefined)
+    stripeLoaders.set(key, loader)
   }
   return loader
 }
@@ -48,6 +52,32 @@ function stripeAppearance(): Appearance {
       ".Input:focus": { border: `2px solid ${dark ? "#d7ff3c" : "#121210"}`, boxShadow: "none" },
       ".Label": { fontWeight: "600" }
     }
+  }
+}
+
+export function resolvePaymentPanelMode(
+  session: Pick<PaymentSession, "provider" | "publishableKey" | "testMode">,
+  configuration?: PaymentClientConfiguration
+): { kind: "stripe" | "payos" | "fake"; publishableKey: string | null; testMode: boolean } {
+  const provider = session.provider.toLowerCase()
+  if (provider === "stripe") {
+    return {
+      kind: "stripe",
+      publishableKey: session.publishableKey ?? configuration?.publishableKey ?? null,
+      testMode: session.testMode ?? configuration?.testMode ?? false
+    }
+  }
+  if (provider === "payos") {
+    return {
+      kind: "payos",
+      publishableKey: null,
+      testMode: session.testMode ?? false
+    }
+  }
+  return {
+    kind: "fake",
+    publishableKey: null,
+    testMode: true
   }
 }
 
@@ -101,6 +131,42 @@ function StripeForm({ session, onOutcome }: { session: PaymentSession; onOutcome
   )
 }
 
+function PayOsGateway({ session, onOutcome }: { session: PaymentSession; onOutcome: (status: PaymentStatus) => void }) {
+  const sync = useMutation({
+    mutationFn: () => checkoutApi.syncPayment(session.orderId),
+    onSuccess: onOutcome,
+    onError: (error) => toast.error(errorMessage(error))
+  })
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-md border-2 border-border-strong bg-muted/40 p-4 text-sm">
+        <p className="flex items-center gap-2 font-semibold">
+          <QrCode className="size-4 text-flare" /> PayOS / VietQR checkout
+        </p>
+        <p className="mt-1 text-muted-foreground">
+          Complete the bank transfer on the seller&apos;s PayOS checkout page, then verify payment status here.
+        </p>
+        {session.qrCodeData && (
+          <p className="mt-2 break-all rounded border border-border bg-background p-2 font-mono text-[11px]">{session.qrCodeData}</p>
+        )}
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {session.checkoutUrl && (
+          <Button asChild variant="volt" size="lg">
+            <a href={session.checkoutUrl} target="_blank" rel="noreferrer noopener">
+              <ExternalLink /> Open PayOS checkout
+            </a>
+          </Button>
+        )}
+        <Button variant="outline" size="lg" disabled={sync.isPending} onClick={() => sync.mutate()}>
+          <RefreshCcw /> {sync.isPending ? "Checking…" : "Check payment status"}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 function FakeGateway({ session, onOutcome }: { session: PaymentSession; onOutcome: (status: PaymentStatus) => void }) {
   const simulate = useMutation({
     mutationFn: (approve: boolean) => checkoutApi.simulatePayment(session.orderId, approve),
@@ -132,7 +198,7 @@ function FakeGateway({ session, onOutcome }: { session: PaymentSession; onOutcom
 
 /**
  * The customer-driven payment step of an order. The amount comes from the server session;
- * card details never touch Evently (Stripe Payment Element runs in Stripe's iframe).
+ * card details never touch Evently (Stripe Payment Element runs in Stripe's iframe or PayOS hosted page).
  */
 export function PaymentPanel({ orderId, className }: { orderId: string; className?: string }) {
   const queryClient = useQueryClient()
@@ -162,7 +228,7 @@ export function PaymentPanel({ orderId, className }: { orderId: string; classNam
     refreshOrder()
   }
 
-  // Coming back from a 3-D Secure redirect: ask the server what Stripe decided.
+  // Coming back from a 3-D Secure or PayOS redirect: ask the server what the gateway decided.
   useEffect(() => {
     if (!returnedFromRedirect.current) return
     returnedFromRedirect.current = false
@@ -173,9 +239,10 @@ export function PaymentPanel({ orderId, className }: { orderId: string; classNam
 
   const session = sessionQuery.data
   const configuration = configurationQuery.data
+  const mode = session ? resolvePaymentPanelMode(session, configuration) : null
   const stripePromise = useMemo(
-    () => (configuration?.provider === "stripe" && configuration.publishableKey ? stripeFor(configuration.publishableKey) : null),
-    [configuration]
+    () => (mode?.kind === "stripe" && mode.publishableKey ? stripeFor(mode.publishableKey, session?.stripeAccountId) : null),
+    [mode?.kind, mode?.publishableKey, session?.stripeAccountId]
   )
   // Recomputed per session so a theme switch between orders is picked up.
   const appearance = useMemo(() => stripeAppearance(), [session?.clientSecret])
@@ -190,11 +257,22 @@ export function PaymentPanel({ orderId, className }: { orderId: string; classNam
           Pay
         </h2>
         <span className="flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-widest text-muted-foreground uppercase">
-          <ShieldCheck className="size-3.5 text-success" /> {configuration?.provider === "stripe" ? "Secured by Stripe" : "Test mode"}
+          <ShieldCheck className="size-3.5 text-success" />
+          {mode?.kind === "stripe" ? "Secured by Stripe" : mode?.kind === "payos" ? "PayOS VietQR" : "Test mode"}
         </span>
       </header>
 
       <div className="space-y-4 p-5">
+        {session?.directToSeller && (
+          <p className="flex items-start gap-2 rounded-md border border-border-strong bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+            <Building2 className="mt-0.5 size-3.5 shrink-0 text-foreground" />
+            <span>
+              Payment is processed directly by <strong className="text-foreground">{session.sellerLegalName ?? "the organizer"}</strong> via{" "}
+              <span className="font-mono uppercase">{session.provider}</span>. Evently provides ticketing technology only.
+            </span>
+          </p>
+        )}
+
         {attempts > 0 && failure && lastOutcome?.paymentStatus !== "Succeeded" && (
           <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm">
             <span className="font-semibold">Attempt {attempts} declined:</span> {failure} Your seats are still held — try again.
@@ -214,15 +292,17 @@ export function PaymentPanel({ orderId, className }: { orderId: string; classNam
               <RefreshCcw /> Try again
             </Button>
           </div>
-        ) : session && configuration?.provider === "stripe" && stripePromise ? (
+        ) : session && mode?.kind === "stripe" && stripePromise ? (
           <Elements stripe={stripePromise} options={{ clientSecret: session.clientSecret, appearance }}>
             <StripeForm session={session} onOutcome={handleOutcome} />
           </Elements>
+        ) : session && mode?.kind === "payos" ? (
+          <PayOsGateway session={session} onOutcome={handleOutcome} />
         ) : session ? (
           <FakeGateway session={session} onOutcome={handleOutcome} />
         ) : null}
 
-        {configuration?.provider === "stripe" && configuration.testMode && (
+        {mode?.kind === "stripe" && mode.testMode && (
           <p className="font-mono text-[11px] leading-relaxed text-muted-foreground">
             Test mode · 4242 4242 4242 4242 approves · 4000 0000 0000 0002 declines · any future date &amp; CVC
           </p>

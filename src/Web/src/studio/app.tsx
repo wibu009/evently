@@ -19,6 +19,7 @@ const EventEditorPage = page(() => import("./pages/event-editor.page"), "EventEd
 const DoorPage = page(() => import("./pages/door.page"), "DoorPage")
 const PromoCodesPage = page(() => import("./pages/promo-codes.page"), "PromoCodesPage")
 const SalesPage = page(() => import("./pages/sales.page"), "SalesPage")
+const PaymentsPage = page(() => import("./pages/payments.page"), "PaymentsPage")
 const TeamPage = page(() => import("./pages/team.page"), "TeamPage")
 const ActivityPage = page(() => import("./pages/activity.page"), "ActivityPage")
 const SettingsPage = page(() => import("./pages/settings.page"), "SettingsPage")
@@ -88,6 +89,7 @@ export function StudioApp() {
               <Route path="door" element={<Page capability="CheckIn"><DoorPage /></Page>} />
               <Route path="promotions" element={<Page capability="ManagePromotions"><PromoCodesPage /></Page>} />
               <Route path="sales" element={<Page capability="ViewSales"><SalesPage /></Page>} />
+              <Route path="payments" element={<Page capability="ViewSales"><PaymentsPage /></Page>} />
               <Route path="team" element={<Page capability="ManageMembers"><TeamPage /></Page>} />
               <Route path="activity" element={<Page capability="ManageMembers"><ActivityPage /></Page>} />
               <Route path="settings" element={<Page capability="ManageMembers"><SettingsPage /></Page>} />

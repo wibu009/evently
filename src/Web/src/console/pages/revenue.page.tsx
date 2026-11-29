@@ -1,12 +1,13 @@
 import { useState } from "react"
-import { useMutation, useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { AlertTriangle, Download } from "lucide-react"
+import { AlertTriangle, CheckCircle2, Download } from "lucide-react"
 
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "@/shared/components/states"
 import { Button } from "@/shared/ui/button"
+import { Input } from "@/shared/ui/input"
 import { countryName } from "@/shared/lib/countries"
-import { formatMoney } from "@/shared/lib/format"
+import { formatDateTime, formatMoney } from "@/shared/lib/format"
 import { errorMessage } from "@/shared/lib/http"
 import { consoleApi } from "../api"
 
@@ -194,6 +195,160 @@ export function RevenuePage() {
       )}
 
       <FeeStatement year={year} />
+      <SellerFeeAccounts />
     </div>
+  )
+}
+
+function SellerFeeAccounts() {
+  const queryClient = useQueryClient()
+  const accounts = useQuery({ queryKey: ["console-fee-accounts"], queryFn: ({ signal }) => consoleApi.feeAccounts(false, signal) })
+  const [settlingKey, setSettlingKey] = useState<string | null>(null)
+  const [refText, setRefText] = useState("")
+  const [creditKey, setCreditKey] = useState<string | null>(null)
+  const [creditAmount, setCreditAmount] = useState("")
+
+  const settle = useMutation({
+    mutationFn: (vars: { orgId: string; currency: string; amount: number; reference: string }) =>
+      consoleApi.recordFeeSettlement(vars.orgId, { currency: vars.currency, amount: vars.amount, reference: vars.reference }),
+    onSuccess: () => {
+      toast.success("Fee settlement recorded")
+      setSettlingKey(null)
+      setRefText("")
+      void queryClient.invalidateQueries({ queryKey: ["console-fee-accounts"] })
+    },
+    onError: (error) => toast.error(errorMessage(error))
+  })
+
+  const addCredits = useMutation({
+    mutationFn: (vars: { orgId: string; currency: string; amount: number; reference: string }) =>
+      consoleApi.addFeeCredits(vars.orgId, { currency: vars.currency, amount: vars.amount, reference: vars.reference }),
+    onSuccess: () => {
+      toast.success("Fee credits recorded")
+      setCreditKey(null)
+      setCreditAmount("")
+      setRefText("")
+      void queryClient.invalidateQueries({ queryKey: ["console-fee-accounts"] })
+    },
+    onError: (error) => toast.error(errorMessage(error))
+  })
+
+  return (
+    <section className="mt-12" aria-labelledby="fee-accounts-heading">
+      <h2 id="fee-accounts-heading" className="text-display mb-2 text-3xl uppercase">
+        Seller fee accounts (BYOPG)
+      </h2>
+      <p className="mb-4 text-sm text-muted-foreground">
+        Accrued platform fees for organizers running direct gateways. Record invoice payments to clear balances, and prepaid credits once the seller's payment has arrived.
+      </p>
+      {accounts.isPending ? (
+        <LoadingState />
+      ) : accounts.isError ? (
+        <ErrorState error={accounts.error} onRetry={() => void accounts.refetch()} />
+      ) : accounts.data.length === 0 ? (
+        <EmptyState title="No BYOPG fee balances yet" />
+      ) : (
+        <div className="overflow-x-auto rounded-lg border-2 border-border-strong">
+          <table className="w-full min-w-[44rem] text-sm">
+            <thead className="bg-muted text-left font-mono text-[11px] tracking-wider uppercase">
+              <tr>
+                <th className="px-4 py-3">Organization</th>
+                <th className="px-4 py-3">Mode</th>
+                <th className="px-4 py-3 text-right">Credits</th>
+                <th className="px-4 py-3 text-right">Unpaid fees</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Settlement</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y-2 divide-border bg-card">
+              {accounts.data.map((a) => {
+                const key = `${a.organizationId}-${a.currency}`
+                return (
+                  <tr key={key}>
+                    <td className="px-4 py-3 font-semibold">{a.organizationName ?? a.organizationId}</td>
+                    <td className="px-4 py-3 font-mono text-xs">{a.billingMode}</td>
+                    <td className="px-4 py-3 text-right font-mono tabular-nums">{formatMoney(a.creditBalance, a.currency)}</td>
+                    <td className="px-4 py-3 text-right font-mono font-bold tabular-nums">{formatMoney(a.unpaidFeeBalance, a.currency)}</td>
+                    <td className="px-4 py-3 text-xs">
+                      {a.billingBlocked ? (
+                        <span className="rounded-full bg-destructive px-2 py-0.5 font-mono text-[10px] font-bold text-destructive-foreground uppercase">Blocked</span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold text-success uppercase">
+                          <CheckCircle2 className="size-3" /> Active
+                        </span>
+                      )}
+                      {a.gracePeriodEndsAtUtc && a.unpaidFeeBalance > 0 && (
+                        <span className="mt-1 block text-[11px] text-muted-foreground">Grace until {formatDateTime(a.gracePeriodEndsAtUtc)}</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {a.unpaidFeeBalance === 0 &&
+                        (creditKey === key ? (
+                          <div className="flex items-center justify-end gap-2">
+                            <Input
+                              type="number"
+                              min="0.01"
+                              step="0.01"
+                              value={creditAmount}
+                              onChange={(e) => setCreditAmount(e.target.value)}
+                              placeholder="Amount"
+                              aria-label="Credit amount"
+                              className="h-8 w-24 font-mono text-xs"
+                            />
+                            <Input
+                              value={refText}
+                              onChange={(e) => setRefText(e.target.value)}
+                              placeholder="Payment ref"
+                              aria-label="Payment reference"
+                              className="h-8 w-36 font-mono text-xs"
+                            />
+                            <Button
+                              size="sm"
+                              variant="volt"
+                              disabled={addCredits.isPending || !refText.trim() || !(Number(creditAmount) > 0)}
+                              onClick={() =>
+                                addCredits.mutate({ orgId: a.organizationId, currency: a.currency, amount: Number(creditAmount), reference: refText.trim() })
+                              }
+                            >
+                              Save
+                            </Button>
+                          </div>
+                        ) : (
+                          <Button size="sm" variant="outline" onClick={() => setCreditKey(key)}>
+                            Add credits
+                          </Button>
+                        ))}
+                      {a.unpaidFeeBalance > 0 &&
+                        (settlingKey === key ? (
+                          <div className="flex items-center justify-end gap-2">
+                            <Input
+                              value={refText}
+                              onChange={(e) => setRefText(e.target.value)}
+                              placeholder="Invoice / wire ref"
+                              className="h-8 w-40 font-mono text-xs"
+                            />
+                            <Button
+                              size="sm"
+                              variant="volt"
+                              disabled={settle.isPending || !refText.trim()}
+                              onClick={() => settle.mutate({ orgId: a.organizationId, currency: a.currency, amount: a.unpaidFeeBalance, reference: refText.trim() })}
+                            >
+                              Save
+                            </Button>
+                          </div>
+                        ) : (
+                          <Button size="sm" variant="outline" onClick={() => setSettlingKey(key)}>
+                            Mark paid
+                          </Button>
+                        ))}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   )
 }

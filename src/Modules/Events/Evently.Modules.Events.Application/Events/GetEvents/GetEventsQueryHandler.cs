@@ -46,6 +46,7 @@ internal sealed class GetEventsQueryHandler(IDbConnectionFactory dbConnectionFac
                      WHEN 1 THEN 'Published'
                      WHEN 2 THEN 'Completed'
                      WHEN 3 THEN 'Canceled'
+                     ELSE 'TakenDown'
                  END AS {nameof(EventResponse.Status)},
                  (
                      SELECT CASE ei.kind

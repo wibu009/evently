@@ -4,25 +4,45 @@ using Evently.Modules.Events.Domain.Organizations;
 
 namespace Evently.Modules.Events.Application.Abstractions.Organizations;
 
-/// <summary>Where an event's organization stands against the unverified limits and the seller requirements.</summary>
+/// <summary>Where an organization (and optionally one of its events) stands against the sales limits.</summary>
+/// <param name="OtherLiveEvents">Events on sale now, not counting the event of the snapshot.</param>
+/// <param name="EventPaidValue">Face value of the event's paid tiers (price × quantity).</param>
+/// <param name="EventCurrency">Currency of the event's paid tiers, when it has any.</param>
+/// <param name="CompletedPaidEvents">Paid events of the organization that ran to the end (not canceled or taken down).</param>
 /// <param name="SellerReady">The organization has a legal seller profile and accepted the current seller agreement.</param>
 /// <param name="EventHasPaidTiers">At least one tier of the event costs money.</param>
+/// <param name="MaxTicketPrice">Highest tier price of the event (content screening).</param>
+/// <param name="VerificationRequestedAtUtc">When an owner asked Evently to verify the organization, if pending.</param>
 public sealed record OrganizationSalesSnapshot(
+    Guid OrganizationId,
     OrganizationStatus Status,
     int OtherLiveEvents,
-    decimal EventCapacity,
+    decimal EventPaidValue,
+    string? EventCurrency,
+    int CompletedPaidEvents,
     bool SellerReady = true,
-    bool EventHasPaidTiers = false);
+    bool EventHasPaidTiers = false,
+    decimal MaxTicketPrice = 0,
+    DateTime? VerificationRequestedAtUtc = null,
+    string? SellerCountryCode = null)
+{
+    public SalesLevel Level => UnverifiedOrganizationLimits.LevelOf(Status, CompletedPaidEvents);
+}
 
 public interface IOrganizationSalesSnapshotReader
 {
     Task<OrganizationSalesSnapshot?> ForEventAsync(Guid eventId, CancellationToken cancellationToken);
+
+    Task<OrganizationSalesSnapshot?> ForOrganizationAsync(Guid organizationId, CancellationToken cancellationToken);
 }
 
 public static class OrganizationSalesLimits
 {
-    /// <summary>Checks publishing the event, or adding <paramref name="additionalCapacity"/> tickets to it.</summary>
-    public static Result Check(OrganizationSalesSnapshot snapshot, bool publishing, decimal additionalCapacity = 0)
+    /// <summary>
+    /// Checks publishing the event, or adding a tier worth <paramref name="additionalPaidValue"/> (price × quantity,
+    /// in <paramref name="currency"/>) to it. Free tiers add nothing.
+    /// </summary>
+    public static Result Check(OrganizationSalesSnapshot snapshot, bool publishing, decimal additionalPaidValue = 0, string? currency = null)
     {
         if (snapshot.Status == OrganizationStatus.Suspended)
         {
@@ -35,18 +55,29 @@ public static class OrganizationSalesLimits
             return Result.Failure(OrganizationErrors.SellerNotReady);
         }
 
-        if (snapshot.Status == OrganizationStatus.Verified)
+        SalesLevel level = snapshot.Level;
+        if (level == SalesLevel.Verified)
         {
             return Result.Success();
         }
 
-        if (publishing && snapshot.OtherLiveEvents >= UnverifiedOrganizationLimits.MaxLiveEvents)
+        int maxLive = UnverifiedOrganizationLimits.MaxLiveEventsFor(level);
+        if (publishing && snapshot.OtherLiveEvents >= maxLive)
         {
-            return Result.Failure(OrganizationErrors.UnverifiedLiveEventLimit);
+            return Result.Failure(OrganizationErrors.LiveEventLimit(maxLive));
         }
 
-        return snapshot.EventCapacity + additionalCapacity > UnverifiedOrganizationLimits.MaxCapacityPerEvent
-            ? Result.Failure(OrganizationErrors.UnverifiedCapacityLimit)
+        string? valueCurrency = snapshot.EventCurrency ?? currency;
+        if (valueCurrency is null)
+        {
+            return Result.Success();
+        }
+
+        decimal max = UnverifiedOrganizationLimits.MaxPaidValuePerEvent(level, valueCurrency);
+        decimal total = snapshot.EventPaidValue + Math.Max(additionalPaidValue, 0);
+
+        return total > max
+            ? Result.Failure(OrganizationErrors.PaidValueLimit(max, Math.Max(max - snapshot.EventPaidValue, 0), valueCurrency))
             : Result.Success();
     }
 }

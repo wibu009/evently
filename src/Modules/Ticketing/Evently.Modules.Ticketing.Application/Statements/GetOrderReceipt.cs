@@ -32,7 +32,9 @@ public sealed record OrderReceiptResponse(
     decimal Refunded,
     string Currency,
     string? PaymentReference,
-    string TimeZone);
+    string TimeZone,
+    string? PaymentProvider = null,
+    bool DirectToSeller = false);
 
 public sealed record ReceiptBuyer(string Name, string Email);
 
@@ -54,7 +56,9 @@ internal sealed class GetOrderReceiptQueryHandler(IDbConnectionFactory dbConnect
             SELECT o.id AS OrderId, o.organization_id AS OrganizationId, o.status AS Status, o.created_at_utc AS OrderedAtUtc,
                    o.total_price AS Total, o.discount_amount AS Discount, o.currency AS Currency, o.seller_snapshot::text AS SellerSnapshot,
                    c.first_name || ' ' || c.last_name AS BuyerName, c.email AS BuyerEmail,
-                   p.paid_at_utc AS PaidAtUtc, COALESCE(p.amount_refunded, 0) AS Refunded, p.transaction_reference AS PaymentReference
+                   p.paid_at_utc AS PaidAtUtc, COALESCE(p.amount_refunded, 0) AS Refunded,
+                   p.transaction_reference AS PaymentReference, p.provider AS PaymentProvider,
+                   (p.payment_connection_id IS NOT NULL) AS DirectToSeller
             FROM ticketing.orders o
             JOIN ticketing.customers c ON c.id = o.customer_id
             LEFT JOIN LATERAL (
@@ -122,7 +126,9 @@ internal sealed class GetOrderReceiptQueryHandler(IDbConnectionFactory dbConnect
             order.Refunded,
             order.Currency,
             order.PaymentReference,
-            timeZone);
+            timeZone,
+            order.PaymentProvider,
+            order.DirectToSeller);
     }
 
     /// <summary>Stable, human-readable and unique: year of the order plus the order id's random tail.</summary>
@@ -142,5 +148,7 @@ internal sealed class GetOrderReceiptQueryHandler(IDbConnectionFactory dbConnect
         string BuyerEmail,
         DateTime? PaidAtUtc,
         decimal Refunded,
-        string? PaymentReference);
+        string? PaymentReference,
+        string? PaymentProvider,
+        bool DirectToSeller);
 }

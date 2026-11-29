@@ -29,7 +29,7 @@ public class OrganizationIsolationTests(IntegrationTestWebAppFactory factory) : 
         await Sender.Send(new CreateOrganizationCommand(rival, "rival@evently.test", "Rival Live", $"rival-{Guid.NewGuid():N}"[..20]));
 
         Result update = await Sender.Send(new UpdateEventCommand(rival, eventId, "Hijacked", "x", "x"));
-        Result publish = await Sender.Send(new PublishEventCommand(rival, eventId));
+        Result publish = await Sender.Send(new PublishEventCommand(rival, eventId, CommandHelpers.Attestation));
 
         update.Error.Should().Be(OrganizationErrors.AccessDenied);
         publish.Error.Should().Be(OrganizationErrors.AccessDenied);

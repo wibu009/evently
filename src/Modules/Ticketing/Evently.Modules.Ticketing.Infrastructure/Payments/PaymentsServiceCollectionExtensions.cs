@@ -1,6 +1,9 @@
 using Evently.Modules.Ticketing.Application.Abstractions.Payments;
+using Evently.Modules.Ticketing.Domain.Payments;
 using Evently.Modules.Ticketing.Infrastructure.Payments.FakeGateway;
+using Evently.Modules.Ticketing.Infrastructure.Payments.Resilience;
 using Evently.Modules.Ticketing.Infrastructure.Payments.StripeGateway;
+using Evently.Modules.Ticketing.Infrastructure.Payments.Vault;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -19,6 +22,16 @@ internal static class PaymentsServiceCollectionExtensions
 
         services.AddSingleton<IValidateOptions<PaymentsOptions>, PaymentsOptionsValidator>();
         services.AddSingleton<IPaymentClientConfigurationProvider, PaymentClientConfigurationProvider>();
+        services.AddSingleton<ICredentialVault, AesGcmEnvelopeCredentialVault>();
+        services.AddSingleton<ConnectionCircuitBreaker>();
+
+        services.AddHttpClient("payos", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(10);
+        });
+
+        services.AddScoped<IPaymentConnectionRepository, PaymentConnectionRepository>();
+        services.AddScoped<IPaymentGatewayResolver, PaymentGatewayResolver>();
 
         PaymentsOptions options = configuration.GetSection(PaymentsOptions.SectionName).Get<PaymentsOptions>() ?? new PaymentsOptions();
 
@@ -26,8 +39,11 @@ internal static class PaymentsServiceCollectionExtensions
         {
             services.AddSingleton<IStripeClient>(sp =>
                 new StripeClient(sp.GetRequiredService<IOptions<PaymentsOptions>>().Value.Stripe.SecretKey));
-            services.AddSingleton<IPaymentGateway, StripePaymentGateway>();
+            services.AddSingleton<IPaymentGateway>(sp => new StripePaymentGateway(
+                sp.GetRequiredService<IStripeClient>(),
+                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<StripePaymentGateway>>()));
             services.AddSingleton<IPaymentWebhookReader, StripeWebhookReader>();
+            services.AddSingleton<IConnectedAccountOnboarding, StripeConnectOnboarding>();
         }
         else
         {
@@ -36,6 +52,7 @@ internal static class PaymentsServiceCollectionExtensions
             services.AddSingleton<FakePaymentGateway>();
             services.AddSingleton<IPaymentGateway>(sp => sp.GetRequiredService<FakePaymentGateway>());
             services.AddSingleton<IPaymentSimulator>(sp => sp.GetRequiredService<FakePaymentGateway>());
+            services.AddSingleton<IConnectedAccountOnboarding, FakeConnectedAccountOnboarding>();
         }
 
         return services;

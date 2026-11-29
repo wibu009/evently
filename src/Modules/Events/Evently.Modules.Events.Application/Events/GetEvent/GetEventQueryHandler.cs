@@ -3,7 +3,6 @@ using Dapper;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
-using Evently.Modules.Events.Application.Abstractions.Data;
 using Evently.Modules.Events.Domain.Events;
 
 namespace Evently.Modules.Events.Application.Events.GetEvent;
@@ -34,6 +33,7 @@ internal sealed class GetEventQueryHandler(
                      WHEN 1 THEN 'Published'
                      WHEN 2 THEN 'Completed'
                      WHEN 3 THEN 'Canceled'
+                     ELSE 'TakenDown'
                  END AS {nameof(EventResponse.Status)},
                  e.hero_banner_url AS {nameof(EventResponse.HeroBannerUrl)},
                  e.accent_color AS {nameof(EventResponse.AccentColor)},
@@ -47,6 +47,7 @@ internal sealed class GetEventQueryHandler(
                  e.latitude AS {nameof(EventResponse.Latitude)},
                  e.longitude AS {nameof(EventResponse.Longitude)},
                  e.venue_map_url AS {nameof(EventResponse.VenueMapUrl)},
+                 e.takedown_public_notice AS TakedownNotice,
                  tt.id AS {nameof(TicketTypeResponse.TicketTypeId)},
                  tt.name AS {nameof(TicketTypeResponse.Name)},
                  tt.price AS {nameof(TicketTypeResponse.Price)},
@@ -65,10 +66,12 @@ internal sealed class GetEventQueryHandler(
              WHERE e.id = @EventId AND (@PublicOnly = FALSE OR e.status <> 0)
              """;
         Dictionary<Guid, EventResponse> eventsDictionary = [];
-        await connection.QueryAsync<EventResponse, TicketTypeResponse?, PerksRow?, EventResponse>(
+        string? takedownNotice = null;
+        await connection.QueryAsync<EventResponse, NoticeRow?, TicketTypeResponse?, PerksRow?, EventResponse>(
             sql,
-            (@event, ticketType, perks) =>
+            (@event, notice, ticketType, perks) =>
             {
+                takedownNotice ??= notice?.TakedownNotice;
                 if (eventsDictionary.TryGetValue(@event.Id, out EventResponse? existingEvent))
                 {
                     @event = existingEvent;
@@ -87,11 +90,16 @@ internal sealed class GetEventQueryHandler(
                 return @event;
             },
             request,
-            splitOn: $"{nameof(TicketTypeResponse.TicketTypeId)},PerksJson");
+            splitOn: $"TakedownNotice,{nameof(TicketTypeResponse.TicketTypeId)},PerksJson");
 
-        if (!eventsDictionary.TryGetValue(request.EventId, out EventResponse eventDictionary))
+        if (!eventsDictionary.TryGetValue(request.EventId, out EventResponse? eventDictionary))
         {
             return Result.Failure<EventResponse>(EventErrors.NotFound(request.EventId));
+        }
+
+        if (request.PublicOnly && string.Equals(eventDictionary.Status, "TakenDown", StringComparison.Ordinal))
+        {
+            return Result.Failure<EventResponse>(EventErrors.TakenDown(takedownNotice));
         }
 
         const string imagesSql =
@@ -116,6 +124,8 @@ internal sealed class GetEventQueryHandler(
 
         return eventDictionary;
     }
-}
 
-internal sealed record PerksRow(string? PerksJson);
+    private sealed record NoticeRow(string? TakedownNotice);
+
+    private sealed record PerksRow(string? PerksJson);
+}

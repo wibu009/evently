@@ -2,6 +2,22 @@ export type OrgRole = "Owner" | "Manager" | "Finance" | "DoorStaff"
 export type OrgCapability = "View" | "ManageEvents" | "ManagePromotions" | "CheckIn" | "ViewSales" | "ManageFinance" | "ManageMembers"
 export type OrgStatus = "Unverified" | "Verified" | "Suspended"
 
+/** What the organization may still put on sale (GET /organizations/{id}/sales-allowance). */
+export interface SalesAllowance {
+  level: "Starter" | "Established" | "Verified"
+  unlimited: boolean
+  maxLiveEvents: number | null
+  liveEvents: number
+  currency: string
+  maxPaidValuePerEvent: number | null
+  eventPaidValue: number | null
+  remainingPaidValue: number | null
+  nextLevel: string | null
+  completedPaidEventsToNextLevel: number
+  nextLevelMaxPaidValuePerEvent: number | null
+  verificationRequestedAtUtc: string | null
+}
+
 export interface MyOrganization {
   id: string
   name: string
@@ -190,3 +206,87 @@ export interface SellerStatement {
   currencies: { currency: string; months: StatementMonth[]; totals: Omit<StatementMonth, "month"> }[]
   generatedAtUtc: string
 }
+
+/* ------------------------------------------------------------- BYOPG & fee billing */
+
+export type PaymentConnectionProvider = "fake" | "stripe" | "payos" | "vnpay" | "stripe-connect"
+export type PaymentConnectionMode = "Test" | "Live"
+export type PaymentConnectionStatus = "PendingVerification" | "Active" | "NeedsAction" | "Disabled"
+
+export interface PaymentConnection {
+  id: string
+  organizationId: string
+  provider: PaymentConnectionProvider | string
+  mode: PaymentConnectionMode | string
+  status: PaymentConnectionStatus | string
+  displayLabel: string
+  supportedCurrencies: string[]
+  publishableKey: string | null
+  keyHint: string | null
+  keyVersion: number
+  webhookUrl: string
+  lastVerifiedAtUtc: string | null
+  lastError: string | null
+  cooldownUntilUtc: string | null
+  createdAtUtc: string
+  updatedAtUtc: string
+  /** Stripe account id for connections made with Stripe Connect (no keys stored). */
+  externalAccountId: string | null
+  /** Where ticket money lands, masked (bank, holder, last digits). */
+  payoutDestination: string | null
+  /** Evently registered its webhook with the provider; otherwise the seller pastes the URL. */
+  webhookAutoRegistered: boolean
+}
+
+export interface PaymentProviderOptions {
+  stripeConnect: boolean
+  payOs: boolean
+  fake: boolean
+  stripeMode: string
+}
+
+export interface GatewayCredentialsBody {
+  secretKey?: string | null
+  publishableKey?: string | null
+  webhookSecret?: string | null
+  connectedAccountId?: string | null
+  clientId?: string | null
+  apiKey?: string | null
+  checksumKey?: string | null
+  terminalCode?: string | null
+}
+
+export interface FeeAccount {
+  id: string
+  organizationId: string
+  currency: string
+  billingMode: "MonthlyInvoice" | "PrepaidCredits" | string
+  creditBalance: number
+  unpaidFeeBalance: number
+  gracePeriodEndsAtUtc: string | null
+  billingBlocked: boolean
+  updatedAtUtc: string
+}
+
+export interface FeeSettlement {
+  id: string
+  organizationId: string
+  currency: string
+  source: "AutoSplit" | "InvoicePayment" | "CreditTopUp" | string
+  amount: number
+  reference: string
+  recordedBy: string
+  occurredAtUtc: string
+}
+
+export interface OrganizationFeeAccountOverview {
+  accounts: FeeAccount[]
+  settlements: FeeSettlement[]
+}
+
+export interface PublishAttestationPolicy {
+  version: string
+  textSha256: string
+  clauses: { title: string; body: string }[]
+}
+

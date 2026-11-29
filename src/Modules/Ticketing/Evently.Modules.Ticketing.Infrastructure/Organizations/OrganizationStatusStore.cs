@@ -36,4 +36,14 @@ internal sealed class OrganizationStatusStore(IDbConnectionFactory dbConnectionF
         return await connection.ExecuteScalarAsync<bool>(
             new CommandDefinition(sql, new { OrganizationId = organizationId }, cancellationToken: cancellationToken));
     }
+
+    public async Task<bool> IsVerifiedAsync(Guid organizationId, CancellationToken cancellationToken)
+    {
+        const string sql = "SELECT EXISTS (SELECT 1 FROM ticketing.organizations WHERE organization_id = @OrganizationId AND status = 1)";
+
+        await using DbConnection connection = await dbConnectionFactory.OpenConnectionAsync(cancellationToken);
+
+        return await connection.ExecuteScalarAsync<bool>(
+            new CommandDefinition(sql, new { OrganizationId = organizationId }, cancellationToken: cancellationToken));
+    }
 }

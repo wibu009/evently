@@ -35,6 +35,12 @@ public sealed partial class Organization : Entity
 
     public DateTime? StatusChangedAtUtc { get; private set; }
 
+    /// <summary>When an owner asked Evently to verify the organization; cleared once staff decide.</summary>
+    public DateTime? VerificationRequestedAtUtc { get; private set; }
+
+    /// <summary>What the owner told staff with the request (links, past events, expected sales).</summary>
+    public string? VerificationRequestNote { get; private set; }
+
     public DateTime CreatedAtUtc { get; private init; }
 
     /// <summary>The seller of record's legal identity; required before paid tickets go on sale.</summary>
@@ -258,6 +264,38 @@ public sealed partial class Organization : Entity
 
     public const int MaxStatusReasonLength = 500;
 
+    public const int MaxVerificationNoteLength = 1000;
+
+    /// <summary>An owner asks Evently to verify the organization and lift the sales limits.</summary>
+    public Result RequestVerification(string? note, DateTime utcNow)
+    {
+        if (Status == OrganizationStatus.Suspended)
+        {
+            return Result.Failure(OrganizationErrors.Suspended);
+        }
+
+        if (Status == OrganizationStatus.Verified)
+        {
+            return Result.Failure(OrganizationErrors.AlreadyVerified);
+        }
+
+        if (VerificationRequestedAtUtc is not null)
+        {
+            return Result.Failure(OrganizationErrors.VerificationAlreadyRequested);
+        }
+
+        string? trimmed = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        if (trimmed is { Length: > MaxVerificationNoteLength })
+        {
+            return Result.Failure(OrganizationErrors.InvalidVerificationNote(MaxVerificationNoteLength));
+        }
+
+        VerificationRequestedAtUtc = utcNow;
+        VerificationRequestNote = trimmed;
+
+        return Result.Success();
+    }
+
     /// <summary>Evently staff checked the organizer: the unverified limits no longer apply.</summary>
     public Result Verify(DateTime utcNow)
     {
@@ -296,6 +334,10 @@ public sealed partial class Organization : Entity
         Status = status;
         StatusReason = reason;
         StatusChangedAtUtc = utcNow;
+
+        // Staff decided (verified or suspended): the pending request is answered.
+        VerificationRequestedAtUtc = null;
+        VerificationRequestNote = null;
 
         RaiseDomainEvent(new OrganizationStatusChangedDomainEvent(Id, status));
 

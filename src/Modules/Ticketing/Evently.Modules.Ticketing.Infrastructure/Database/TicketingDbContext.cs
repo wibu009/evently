@@ -1,5 +1,4 @@
 using System.Data.Common;
-using System.Reflection;
 using Evently.Common.Infrastructure.Auditing;
 using Evently.Common.Infrastructure.Inbox;
 using Evently.Common.Infrastructure.Outbox;
@@ -37,18 +36,21 @@ public sealed class TicketingDbContext(DbContextOptions<TicketingDbContext> opti
     internal DbSet<OrderItem> OrderItems { get; set; }
     internal DbSet<Ticket> Tickets { get; set; }
     internal DbSet<Payment> Payments { get; set; }
+    internal DbSet<PaymentConnection> PaymentConnections { get; set; }
     internal DbSet<PromoCode> PromoCodes { get; set; }
     internal DbSet<WaitingListEntry> WaitingListEntries { get; set; }
     internal DbSet<OrganizationMembership> OrganizationMemberships { get; set; }
     internal DbSet<OrganizationStatusReplica> OrganizationStatuses { get; set; }
     internal DbSet<SellerReplica> Sellers { get; set; }
     internal DbSet<RevenueEntry> RevenueLedger { get; set; }
+    internal DbSet<SellerFeeAccount> SellerFeeAccounts { get; set; }
+    internal DbSet<FeeSettlement> FeeSettlements { get; set; }
     internal DbSet<TicketTransfer> TicketTransfers { get; set; }
-    
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schemas.Ticketing);
-        
+
         modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
         modelBuilder.ApplyConfiguration(new OutboxMessageConsumerConfiguration());
         modelBuilder.ApplyConfiguration(new InboxMessageConfiguration());
@@ -60,6 +62,7 @@ public sealed class TicketingDbContext(DbContextOptions<TicketingDbContext> opti
         modelBuilder.ApplyConfiguration(new OrderItemConfiguration());
         modelBuilder.ApplyConfiguration(new TicketConfiguration());
         modelBuilder.ApplyConfiguration(new PaymentConfiguration());
+        modelBuilder.ApplyConfiguration(new PaymentConnectionConfiguration());
         modelBuilder.ApplyConfiguration(new PromoCodeConfiguration());
         modelBuilder.ApplyConfiguration(new WaitingListEntryConfiguration());
         modelBuilder.ApplyConfiguration(new OrderFulfillmentStateConfiguration());
@@ -68,6 +71,8 @@ public sealed class TicketingDbContext(DbContextOptions<TicketingDbContext> opti
         modelBuilder.ApplyConfiguration(new SellerReplicaConfiguration());
         modelBuilder.ApplyConfiguration(new AuditLogEntryConfiguration());
         modelBuilder.ApplyConfiguration(new RevenueEntryConfiguration());
+        modelBuilder.ApplyConfiguration(new SellerFeeAccountConfiguration());
+        modelBuilder.ApplyConfiguration(new FeeSettlementConfiguration());
         modelBuilder.ApplyConfiguration(new TicketTransferConfiguration());
     }
 

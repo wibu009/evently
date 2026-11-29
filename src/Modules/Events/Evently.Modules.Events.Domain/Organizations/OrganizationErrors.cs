@@ -36,13 +36,22 @@ public static class OrganizationErrors
     public static Error InvalidStatusReason(int max) =>
         Error.Problem("Organizations.InvalidStatusReason", $"Give a reason of at most {max} characters");
 
-    public static readonly Error UnverifiedLiveEventLimit = Error.Problem(
-        "Organizations.UnverifiedLiveEventLimit",
-        $"Unverified organizations can have at most {UnverifiedOrganizationLimits.MaxLiveEvents} events on sale. Ask Evently to verify your organization.");
+    public static Error LiveEventLimit(int max) => Error.Problem(
+        "Organizations.LiveEventLimit",
+        $"Your current plan runs up to {max} events on sale at a time. Publish this one when another ends, or ask Evently to verify your organization.");
 
-    public static readonly Error UnverifiedCapacityLimit = Error.Problem(
-        "Organizations.UnverifiedCapacityLimit",
-        $"Unverified organizations can sell at most {UnverifiedOrganizationLimits.MaxCapacityPerEvent} tickets per event. Ask Evently to verify your organization.");
+    public static Error PaidValueLimit(decimal max, decimal remaining, string currency) => Error.Problem(
+        "Organizations.PaidValueLimit",
+        $"Your current plan puts up to {max:N0} {currency} of paid tickets on sale per event ({remaining:N0} {currency} left for this one). Free tickets don't count. Ask Evently to verify your organization to lift this.");
+
+    public static readonly Error VerificationAlreadyRequested = Error.Conflict(
+        "Organizations.VerificationAlreadyRequested",
+        "Evently already has your verification request and will reply by email");
+
+    public static readonly Error AlreadyVerified = Error.Conflict("Organizations.AlreadyVerified", "This organization is already verified");
+
+    public static Error InvalidVerificationNote(int max) =>
+        Error.Problem("Organizations.InvalidVerificationNote", $"Keep the note to at most {max} characters");
 
     public static Error InvalidSellerProfile(string detail) => Error.Problem("Organizations.InvalidSellerProfile", detail);
 
@@ -61,6 +70,10 @@ public static class OrganizationErrors
     public static readonly Error SellerNotReady = Error.Problem(
         "Organizations.SellerNotReady",
         "Paid tickets need the seller's legal details and the accepted seller agreement (Studio → Legal & tax)");
+
+    public static readonly Error IdentityBlocked = Error.Problem(
+        "Organizations.IdentityBlocked",
+        "This legal identity or account has been blocked from operating on Evently due to prior policy or legal violations");
 
     public static readonly Error AccessDenied = OrganizationAccess.Denied;
 }

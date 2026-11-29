@@ -12,6 +12,7 @@ namespace Evently.Modules.Ticketing.Infrastructure.Payments;
 /// <item>Stripe keys must be well-formed and from the same mode (test/live).</item>
 /// <item>Outside Development a webhook secret is mandatory and test keys need an explicit opt-in.</item>
 /// <item>Development refuses live keys, so local runs can never move real money.</item>
+/// <item>When a vault KEK is supplied (or required outside Development), it must decode to 32 bytes.</item>
 /// </list>
 /// </summary>
 internal sealed partial class PaymentsOptionsValidator(IHostEnvironment environment) : IValidateOptions<PaymentsOptions>
@@ -20,6 +21,27 @@ internal sealed partial class PaymentsOptionsValidator(IHostEnvironment environm
     {
         List<string> failures = [];
         bool isDevelopment = environment.IsDevelopment();
+
+        if (!string.IsNullOrWhiteSpace(options.Vault.MasterKeyBase64))
+        {
+            try
+            {
+                byte[] decoded = Convert.FromBase64String(options.Vault.MasterKeyBase64.Trim());
+                if (decoded.Length != 32)
+                {
+                    failures.Add("Ticketing:Payments:Vault:MasterKeyBase64 must decode to 32 bytes (256-bit AES key).");
+                }
+            }
+            catch (FormatException)
+            {
+                failures.Add("Ticketing:Payments:Vault:MasterKeyBase64 must be a valid base64 string.");
+            }
+        }
+        else if (!isDevelopment)
+        {
+            // Organizers can connect their own gateways in every environment, so their secrets always need a real key.
+            failures.Add("Ticketing:Payments:Vault:MasterKeyBase64 is required outside Development.");
+        }
 
         if (options.Provider == PaymentProvider.Fake)
         {
@@ -32,6 +54,11 @@ internal sealed partial class PaymentsOptionsValidator(IHostEnvironment environm
         }
 
         StripeSettings stripe = options.Stripe;
+
+        if (options.StripeConnect.Enabled && !isDevelopment && !options.StripeConnect.WebhookSecret.StartsWith("whsec_", StringComparison.Ordinal))
+        {
+            failures.Add("Ticketing:Payments:StripeConnect:WebhookSecret (whsec_...) is required when Stripe Connect is enabled outside Development.");
+        }
 
         if (!SecretKeyPattern().IsMatch(stripe.SecretKey))
         {

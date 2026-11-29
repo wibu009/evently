@@ -148,8 +148,9 @@ export function ReceiptPage() {
 
         <footer className="mt-8 space-y-1 text-xs text-muted-foreground">
           <p>
-            Tickets sold by {r.seller?.legalName ?? "the organizer"}. {r.marketplace.legalName || "Evently"} operates the marketplace and collected this
-            payment on the seller&apos;s behalf; it is not the seller or organizer of the event.
+            {r.directToSeller
+              ? `Tickets sold directly by ${r.seller?.legalName ?? "the organizer"} and processed via ${r.paymentProvider?.toUpperCase() ?? "the seller's gateway"}. ${r.marketplace.legalName || "Evently"} provides ticketing technology only and is not the seller or organizer of the event.`
+              : `Tickets sold by ${r.seller?.legalName ?? "the organizer"}. ${r.marketplace.legalName || "Evently"} operates the marketplace and collected this payment on the seller's behalf; it is not the seller or organizer of the event.`}
           </p>
           {r.seller?.vatRegistered ? (
             <p>Prices include any VAT charged by the seller. Ask the seller for a tax invoice if you need one.</p>

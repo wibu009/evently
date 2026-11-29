@@ -50,7 +50,11 @@ export const eventsApi = {
   /** Live stock per tier, straight from the inventory checkout locks. */
   availability: (eventId: string, signal?: AbortSignal) =>
     api.ticketing.get<EventAvailability>(`/events/${eventId}/availability`, signal),
-  organizer: (slug: string, signal?: AbortSignal) => api.get<OrganizerProfile>(`/organizers/${encodeURIComponent(slug)}`, signal)
+  organizer: (slug: string, signal?: AbortSignal) => api.get<OrganizerProfile>(`/organizers/${encodeURIComponent(slug)}`, signal),
+  report: (
+    eventId: string,
+    body: { category: number; details: string; evidenceUrl?: string | null; reporterEmail?: string | null }
+  ) => api.post<{ id: string; referenceNumber: string }>(`/events/${eventId}/reports`, body)
 }
 
 export const ticketTypesApi = {

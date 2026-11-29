@@ -42,7 +42,10 @@ internal sealed class EventPublishedDomainEventHandler(ISender sender, IEventBus
                     Currency = t.Currency,
                     Quantity = t.Quantity,
                     MaxPerOrder = t.MaxPerOrder
-                })]),
+                })])
+            {
+                SalesHeldForReview = domainEvent.SalesHeldForReview
+            },
             cancellationToken);
     }
 }

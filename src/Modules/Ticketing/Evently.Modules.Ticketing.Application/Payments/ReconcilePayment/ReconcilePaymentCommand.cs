@@ -9,10 +9,13 @@ namespace Evently.Modules.Ticketing.Application.Payments.ReconcilePayment;
 /// Exactly one of the selectors is used:
 /// <list type="bullet">
 /// <item><see cref="OrderId"/> + <see cref="CustomerId"/>: the customer's own order.</item>
-/// <item><see cref="TransactionReference"/>: a gateway id delivered by a signature-verified webhook.</item>
+/// <item><see cref="TransactionReference"/>: a gateway id delivered by a signature-verified webhook, looked up
+/// only among the payments of <see cref="PaymentConnectionId"/> (null = the platform gateway). Gateway ids are
+/// only unique per merchant account, and a webhook signed by one seller's secret must not touch another's payment.</item>
 /// </list>
 /// </summary>
 public sealed record ReconcilePaymentCommand(
     Guid? OrderId = null,
     Guid? CustomerId = null,
-    string? TransactionReference = null) : ICommand<PaymentStatusResponse>;
+    string? TransactionReference = null,
+    Guid? PaymentConnectionId = null) : ICommand<PaymentStatusResponse>;

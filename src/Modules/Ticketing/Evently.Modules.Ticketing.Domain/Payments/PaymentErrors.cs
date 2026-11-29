@@ -34,4 +34,8 @@ public static class PaymentErrors
         "This payment can no longer be completed");
 
     public static readonly Error InvalidRefundAmount = Error.Problem("Payments.InvalidRefundAmount", "The refund amount must be greater than zero");
+
+    public static readonly Error ConnectionUnavailable = Error.Problem(
+        "Payments.ConnectionUnavailable",
+        "The organizer's payment gateway is temporarily unavailable. Please try again later or contact the organizer.");
 }

@@ -27,12 +27,12 @@ public class SellerOfRecordTests(IntegrationTestWebAppFactory factory) : BaseInt
         Guid organizationId = await Sender.CreateOrganizationAsync(sellerReady: false);
         Guid paid = await EventWithTierAsync(organizationId, 25m);
 
-        Result refused = await Sender.Send(new PublishEventCommand(CommandHelpers.ActorId, paid));
+        Result refused = await Sender.Send(new PublishEventCommand(CommandHelpers.ActorId, paid, CommandHelpers.Attestation));
         refused.Error.Should().Be(OrganizationErrors.SellerNotReady);
 
         await Sender.MakeSellerReadyAsync(organizationId);
 
-        (await Sender.Send(new PublishEventCommand(CommandHelpers.ActorId, paid))).IsSuccess.Should().BeTrue();
+        (await Sender.Send(new PublishEventCommand(CommandHelpers.ActorId, paid, CommandHelpers.Attestation))).IsSuccess.Should().BeTrue();
     }
 
     [Fact]

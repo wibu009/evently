@@ -10,4 +10,5 @@ public sealed record CreateEventCommand(
     string Location,
     DateTime StartAtUtc,
     DateTime? EndAtUtc,
-    IEnumerable<TicketTypeRequest> TicketTypes) : ICommand;
+    IEnumerable<TicketTypeRequest> TicketTypes,
+    bool SalesHeldForReview = false) : ICommand;

@@ -17,6 +17,7 @@ using Evently.Modules.Events.Application.Categories.GetCategories;
 using Evently.Modules.Events.Application.Categories.GetCategory;
 using Evently.Modules.Events.Application.Events.CreateEvent;
 using Evently.Modules.Events.Application.Events.PublishEvent;
+using EventPublishAttestationPolicy = Evently.Modules.Events.Domain.Events.EventPublishAttestationPolicy;
 using Evently.Modules.Events.Application.Organizations.CreateOrganization;
 using Evently.Modules.Events.Application.TicketTypes.CreateTicketType;
 using Evently.Modules.Users.Application.Abstractions.Identity;
@@ -284,7 +285,15 @@ internal sealed class SampleDataSeeder(
             await SeedTierAsync(sender, actorId, eventId, seedEvent.Title, tier, cancellationToken);
         }
 
-        Succeeded(await sender.Send(new PublishEventCommand(actorId, eventId), cancellationToken), "publish", seedEvent.Title);
+        Succeeded(await sender.Send(new PublishEventCommand(
+            actorId,
+            eventId,
+            new PublishAttestationInput(
+                EventPublishAttestationPolicy.CurrentVersion,
+                EventPublishAttestationPolicy.TextSha256,
+                null,
+                null,
+                "sample-data-seeder")), cancellationToken), "publish", seedEvent.Title);
     }
 
     private async Task SeedTierAsync(

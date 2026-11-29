@@ -1,3 +1,5 @@
+#pragma warning disable CA1056 // Configuration URI properties are bound as strings from appsettings.
+
 namespace Evently.Modules.Ticketing.Infrastructure.Payments;
 
 public enum PaymentProvider
@@ -19,7 +21,38 @@ public sealed class PaymentsOptions
 
     public PaymentProvider Provider { get; init; } = PaymentProvider.Fake;
 
+    /// <summary>When true, paid orders require an active organizer BYOPG connection (no platform fallback).</summary>
+    public bool RequireOrganizerConnection { get; init; }
+
+    /// <summary>Minimum cooldown hours between replacing active gateways while events are on sale.</summary>
+    public int ConnectionChangeCooldownHours { get; init; }
+
+    /// <summary>Public Ticketing API base URL used to render copyable webhook endpoints in Studio.</summary>
+    public string PublicApiBaseUrl { get; init; } = "http://localhost:5004";
+
+    /// <summary>Studio base URL: sellers come back here from Stripe's onboarding pages.</summary>
+    public string StudioUrl { get; init; } = "http://localhost:5174";
+
     public StripeSettings Stripe { get; init; } = new();
+
+    public StripeConnectSettings StripeConnect { get; init; } = new();
+
+    public VaultSettings Vault { get; init; } = new();
+}
+
+public sealed class StripeConnectSettings
+{
+    /// <summary>Sellers may connect their own Stripe accounts (needs Connect enabled on Evently's Stripe account).</summary>
+    public bool Enabled { get; init; }
+
+    /// <summary>Signing secret (<c>whsec_…</c>) of the Connect webhook endpoint (events of connected accounts).</summary>
+    public string WebhookSecret { get; init; } = string.Empty;
+}
+
+public sealed class VaultSettings
+{
+    /// <summary>Base64-encoded 256-bit (32-byte) key-encryption key (KEK) from an external KMS or environment secret.</summary>
+    public string MasterKeyBase64 { get; init; } = string.Empty;
 }
 
 public sealed class StripeSettings

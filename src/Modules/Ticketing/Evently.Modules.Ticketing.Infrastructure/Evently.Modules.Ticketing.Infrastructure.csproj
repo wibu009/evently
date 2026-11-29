@@ -8,4 +8,7 @@
       <PackageReference Include="MassTransit.EntityFrameworkCore" Version="8.5.0" />
       <PackageReference Include="Stripe.net" Version="52.4.2" />
     </ItemGroup>
+    <ItemGroup>
+      <InternalsVisibleTo Include="Evently.Modules.Ticketing.IntegrationTests" />
+    </ItemGroup>
 </Project>

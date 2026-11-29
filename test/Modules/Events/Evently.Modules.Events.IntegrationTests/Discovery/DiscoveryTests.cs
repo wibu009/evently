@@ -15,12 +15,12 @@ namespace Evently.Modules.Events.IntegrationTests.Discovery;
 
 public class DiscoveryTests(IntegrationTestWebAppFactory factory) : BaseIntegrationTest(factory)
 {
-    private async Task<(Guid EventId, Guid TierId)> PublishedEventAsync(Guid organizationId, DateTime startsAtUtc, decimal price = 30m, decimal quantity = 100m)
+    private async Task<(Guid EventId, Guid TierId)> PublishedEventAsync(Guid organizationId, DateTime startsAtUtc, decimal price = 30m, decimal quantity = 50m)
     {
         Guid categoryId = await Sender.CreateCategoryAsync(Faker.Music.Genre());
         Guid eventId = await Sender.CreateEventAsync(categoryId, startsAtUtc, organizationId);
         Result<Guid> tier = await Sender.Send(new CreateTicketTypeCommand(CommandHelpers.ActorId, eventId, "GA", price, "USD", quantity));
-        (await Sender.Send(new PublishEventCommand(CommandHelpers.ActorId, eventId))).IsSuccess.Should().BeTrue();
+        (await Sender.Send(new PublishEventCommand(CommandHelpers.ActorId, eventId, CommandHelpers.Attestation))).IsSuccess.Should().BeTrue();
 
         return (eventId, tier.Value);
     }
@@ -65,7 +65,7 @@ public class DiscoveryTests(IntegrationTestWebAppFactory factory) : BaseIntegrat
     {
         Guid orgId = await Sender.CreateOrganizationAsync();
         await Sender.Send(new ChangeOrganizationStatusCommand(Guid.CreateVersion7(), orgId, OrganizationStatusAction.Verify, null));
-        (Guid hot, _) = await PublishedEventAsync(orgId, DateTime.UtcNow.AddDays(3));
+        (Guid hot, _) = await PublishedEventAsync(orgId, DateTime.UtcNow.AddDays(3), quantity: 100m);
         (Guid deal, Guid dealTier) = await PublishedEventAsync(orgId, DateTime.UtcNow.AddDays(4), price: 20m);
 
         await Sender.Send(new RecordEventSalesCommand(hot, DateOnly.FromDateTime(DateTime.UtcNow), 75m));
@@ -87,7 +87,7 @@ public class DiscoveryTests(IntegrationTestWebAppFactory factory) : BaseIntegrat
         // Regression: a full-price cheap tier was shown as "from 18, was 36" because a pricier tier had a sale.
         Guid orgId = await Sender.CreateOrganizationAsync();
         (Guid eventId, _) = await PublishedEventAsync(orgId, DateTime.UtcNow.AddDays(5), price: 18m);
-        Result<Guid> weekend = await Sender.Send(new CreateTicketTypeCommand(CommandHelpers.ActorId, eventId, "Weekend", 28m, "USD", 50m));
+        Result<Guid> weekend = await Sender.Send(new CreateTicketTypeCommand(CommandHelpers.ActorId, eventId, "Weekend", 28m, "USD", 30m));
         await Sender.Send(new UpdateTicketTypeDetailsCommand(CommandHelpers.ActorId, weekend.Value, null, null, 36m, 10, []));
 
         Result<BrowseEventsPage> page = await Sender.Send(new BrowseEventsQuery(null, null, null, null, null, false, BrowseSort.Soonest, null, 60));

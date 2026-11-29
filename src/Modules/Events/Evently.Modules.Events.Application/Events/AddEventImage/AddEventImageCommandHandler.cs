@@ -2,12 +2,14 @@ using Evently.Common.Application.Clock;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Events.Application.Abstractions.Data;
+using Evently.Modules.Events.Application.Abstractions.Events;
 using Evently.Modules.Events.Domain.Events;
 
 namespace Evently.Modules.Events.Application.Events.AddEventImage;
 
 internal sealed class AddEventImageCommandHandler(
     IEventRepository eventRepository,
+    IEventRevisionRecorder revisionRecorder,
     IDateTimeProvider dateTimeProvider,
     IUnitOfWork unitOfWork)
     : ICommandHandler<AddEventImageCommand, Guid>
@@ -33,6 +35,11 @@ internal sealed class AddEventImageCommandHandler(
             {
                 return Result.Failure<Guid>(coverResult.Error);
             }
+        }
+
+        if (@event.Status == EventStatus.Published)
+        {
+            await revisionRecorder.RecordAsync(@event, "AddedMedia", request.ActorId, cancellationToken: cancellationToken);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

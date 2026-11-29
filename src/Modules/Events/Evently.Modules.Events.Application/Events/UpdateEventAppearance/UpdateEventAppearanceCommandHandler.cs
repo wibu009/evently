@@ -1,18 +1,20 @@
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Events.Application.Abstractions.Data;
+using Evently.Modules.Events.Application.Abstractions.Events;
 using Evently.Modules.Events.Domain.Events;
 
 namespace Evently.Modules.Events.Application.Events.UpdateEventAppearance;
 
 internal sealed class UpdateEventAppearanceCommandHandler(
     IEventRepository eventRepository,
+    IEventRevisionRecorder revisionRecorder,
     IUnitOfWork unitOfWork)
     : ICommandHandler<UpdateEventAppearanceCommand>
 {
     public async Task<Result> Handle(UpdateEventAppearanceCommand request, CancellationToken cancellationToken)
     {
-        Event? @event = await eventRepository.GetAsync(request.EventId, cancellationToken);
+        Event? @event = await eventRepository.GetWithImagesAsync(request.EventId, cancellationToken);
         if (@event is null)
         {
             return Result.Failure(EventErrors.NotFound(request.EventId));
@@ -30,6 +32,11 @@ internal sealed class UpdateEventAppearanceCommandHandler(
         if (result.IsFailure)
         {
             return Result.Failure(result.Error);
+        }
+
+        if (@event.Status == EventStatus.Published)
+        {
+            await revisionRecorder.RecordAsync(@event, "UpdatedAppearance", request.ActorId, cancellationToken: cancellationToken);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

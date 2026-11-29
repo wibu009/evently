@@ -9,11 +9,13 @@ import {
   CalendarClock,
   Check,
   Clock3,
+  Flag,
   Gift,
   MapPin,
   Minus,
   Plus,
   Share2,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Ticket,
@@ -28,6 +30,10 @@ import { useAuthContext, useSignInPrompt } from "@/features/auth"
 import { EventPoster } from "@/shared/brand/poster"
 import { ErrorState, LoadingState, StatusBadge } from "@/shared/components/states"
 import { Button } from "@/shared/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog"
+import { Input } from "@/shared/ui/input"
+import { Label } from "@/shared/ui/label"
+import { Textarea } from "@/shared/ui/textarea"
 import { dateParts, isUpcoming, paletteFor } from "../catalog"
 import { eventDisplayClass, eventThemeStyle, TextureOverlay } from "../event-theme"
 import { MediaFrame, MediaGallery } from "../event-media"
@@ -319,6 +325,126 @@ function Hero({ event, heroMedia }: { event: EventDetail; heroMedia: React.React
   }
 }
 
+function ReportEventDialog({ event }: { event: EventDetail }) {
+  const [open, setOpen] = useState(false)
+  const [category, setCategory] = useState(0)
+  const [details, setDetails] = useState("")
+  const [evidenceUrl, setEvidenceUrl] = useState("")
+  const [email, setEmail] = useState("")
+  const [submittedRef, setSubmittedRef] = useState<string | null>(null)
+
+  const submit = useMutation({
+    mutationFn: () =>
+      eventsApi.report(event.id, {
+        category,
+        details: details.trim(),
+        evidenceUrl: evidenceUrl.trim() || null,
+        reporterEmail: email.trim() || null
+      }),
+    onSuccess: (res) => {
+      setSubmittedRef(res.referenceNumber)
+      toast.success("Report received", { description: `Reference ${res.referenceNumber}` })
+    },
+    onError: (error) => toast.error(errorMessage(error))
+  })
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (!next) {
+          setSubmittedRef(null)
+          setDetails("")
+          setEvidenceUrl("")
+        }
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button variant="ghost" size="sm" className="text-muted-foreground">
+          <Flag className="size-3.5" /> Report event
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="font-display text-2xl font-extrabold uppercase">Report listing</DialogTitle>
+          <DialogDescription>
+            Submit a notice-and-takedown report for fraud, unlawful activity, missing permits, or copyright infringement.
+          </DialogDescription>
+        </DialogHeader>
+        {submittedRef ? (
+          <div className="space-y-3 rounded-md border-2 border-border-strong bg-muted/40 p-4 text-sm">
+            <p className="font-semibold">Your report has been logged for compliance review.</p>
+            <p className="font-mono text-xs">Reference: {submittedRef}</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div>
+              <Label htmlFor="rpt-cat">Category</Label>
+              <select
+                id="rpt-cat"
+                value={category}
+                onChange={(e) => setCategory(Number(e.target.value))}
+                className="mt-1 h-10 w-full rounded-md border-2 border-input bg-background px-3 text-sm"
+              >
+                <option value={0}>Fraud / misleading listing</option>
+                <option value={1}>Illegal content or activity</option>
+                <option value={2}>Copyright / trademark infringement</option>
+                <option value={3}>Missing permits or safety violations</option>
+                <option value={4}>Regulatory or court order</option>
+                <option value={5}>Other policy violation</option>
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="rpt-details">Details (min 10 characters)</Label>
+              <Textarea
+                id="rpt-details"
+                rows={4}
+                maxLength={2000}
+                value={details}
+                onChange={(e) => setDetails(e.target.value)}
+                placeholder="Describe the issue clearly with dates or evidence."
+                className="mt-1"
+              />
+            </div>
+            <div>
+              <Label htmlFor="rpt-url">Supporting evidence URL (optional)</Label>
+              <Input
+                id="rpt-url"
+                value={evidenceUrl}
+                onChange={(e) => setEvidenceUrl(e.target.value)}
+                placeholder="https://..."
+                className="mt-1"
+              />
+            </div>
+            <div>
+              <Label htmlFor="rpt-email">Contact email (optional)</Label>
+              <Input
+                id="rpt-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="mt-1"
+              />
+            </div>
+          </div>
+        )}
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={() => setOpen(false)}>
+            Close
+          </Button>
+          {!submittedRef && (
+            <Button variant="destructive" disabled={submit.isPending || details.trim().length < 10} onClick={() => submit.mutate()}>
+              {submit.isPending ? "Submitting…" : "Submit report"}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export function EventDetailPage() {
   const { eventId = "" } = useParams()
   const { requireAuth, prompt } = useSignInPrompt()
@@ -339,6 +465,18 @@ export function EventDetailPage() {
   }
 
   if (eventQuery.isError) {
+    if (eventQuery.error instanceof ApiError && eventQuery.error.status === 410) {
+      return (
+        <div className="flex min-h-[60svh] flex-col items-center justify-center gap-4 px-4 text-center">
+          <ShieldAlert className="size-10 text-destructive" />
+          <p className="text-mega uppercase">Event removed.</p>
+          <p className="max-w-md text-muted-foreground">{eventQuery.error.detail || "This listing was removed for policy or legal compliance reasons."}</p>
+          <Button asChild>
+            <Link to="/events">Browse active events</Link>
+          </Button>
+        </div>
+      )
+    }
     if (eventQuery.error instanceof ApiError && eventQuery.error.status === 404) {
       return (
         <div className="flex min-h-[60svh] flex-col items-center justify-center gap-4 px-4 text-center">
@@ -473,13 +611,17 @@ export function EventDetailPage() {
             </div>
             <Link to={`/o/${event.organizerSlug}`} className="group flex items-center justify-between gap-3 rounded-lg border-2 border-border-strong bg-card p-5 hover:bg-muted">
               <div>
-                <p className="label-micro">Organizer</p>
+                <p className="label-micro">Organizer · Seller of record</p>
                 <p className="mt-1 flex items-center gap-1.5 font-display text-xl font-extrabold">
                   {event.organizerName} <BadgeCheck className="size-4 text-sky" aria-hidden />
                 </p>
+                <p className="mt-1 text-xs text-muted-foreground">Responsible for event content, permits, and refunds.</p>
               </div>
               <span className="font-mono text-xs font-semibold tracking-wider uppercase group-hover:underline">More events →</span>
             </Link>
+            <div className="flex justify-end">
+              <ReportEventDialog event={event} />
+            </div>
           </aside>
         </section>
 

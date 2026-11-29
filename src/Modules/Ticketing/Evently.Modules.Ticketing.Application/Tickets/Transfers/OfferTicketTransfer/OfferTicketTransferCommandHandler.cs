@@ -38,6 +38,11 @@ internal sealed class OfferTicketTransferCommandHandler(
             return Result.Failure<Guid>(TicketErrors.CannotTransferArchivedTicket);
         }
 
+        if (@event.TakenDown)
+        {
+            return Result.Failure<Guid>(TicketTransferErrors.EventTakenDown);
+        }
+
         DateTime utcNow = dateTimeProvider.UtcNow;
         TicketTransfer? pending = await transferRepository.GetPendingAsync(ticket.Id, cancellationToken);
         if (pending is not null)

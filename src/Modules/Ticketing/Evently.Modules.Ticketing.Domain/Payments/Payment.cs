@@ -1,4 +1,6 @@
-﻿using Evently.Common.Domain;
+#pragma warning disable CA1054, CA1056 // Hosted checkout URLs are EF-mapped validated strings by design.
+
+using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Domain.Orders;
 
 namespace Evently.Modules.Ticketing.Domain.Payments;
@@ -17,13 +19,28 @@ public sealed class Payment : Entity
 
     public Guid OrderId { get; private set; }
 
-    /// <summary>The gateway that holds this payment (e.g. <c>stripe</c>, <c>fake</c>).</summary>
+    /// <summary>The gateway that holds this payment (e.g. <c>stripe</c>, <c>payos</c>, <c>fake</c>).</summary>
     public string Provider { get; private set; }
+
+    /// <summary>The organizer's BYOPG connection that owns this payment, or null for platform-level fallback.</summary>
+    public Guid? PaymentConnectionId { get; private set; }
 
     /// <summary>The gateway's id for this payment (e.g. a Stripe PaymentIntent id).</summary>
     public string? TransactionReference { get; private set; }
 
+    /// <summary>Optional hosted checkout URL returned by redirect-based gateways (e.g. PayOS).</summary>
+    public string? CheckoutUrl { get; private set; }
+
+    /// <summary>Optional VietQR or QR payload returned by QR-based gateways (e.g. PayOS).</summary>
+    public string? QrCodeData { get; private set; }
+
     public decimal Amount { get; private set; }
+
+    /// <summary>
+    /// Evently's fee split off by the gateway at payment time (Stripe Connect application fee), quoted when the
+    /// order was placed. Null when the gateway does not split fees (the fee is then billed to the seller).
+    /// </summary>
+    public decimal? PlatformFeeCollected { get; private set; }
 
     public string Currency { get; private set; }
 
@@ -52,13 +69,22 @@ public sealed class Payment : Entity
 
     public decimal RefundableAmount => Status == PaymentStatus.Succeeded ? Amount - (AmountRefunded ?? decimal.Zero) : decimal.Zero;
 
-    public static Payment Create(Order order, decimal amount, string currency, string provider, DateTime utcNow)
+    public static Payment Create(
+        Order order,
+        decimal amount,
+        string currency,
+        string provider,
+        DateTime utcNow,
+        Guid? paymentConnectionId = null,
+        decimal? platformFeeCollected = null)
     {
         return new Payment
         {
             Id = Guid.CreateVersion7(),
             OrderId = order.Id,
             Provider = provider,
+            PaymentConnectionId = paymentConnectionId,
+            PlatformFeeCollected = platformFeeCollected is > 0 ? Math.Min(platformFeeCollected.Value, amount) : null,
             TransactionReference = null,
             Amount = amount,
             Currency = currency,
@@ -68,7 +94,11 @@ public sealed class Payment : Entity
     }
 
     /// <summary>Links the gateway payment session created for this payment.</summary>
-    public Result AttachGatewayPayment(string provider, string transactionReference)
+    public Result AttachGatewayPayment(
+        string provider,
+        string transactionReference,
+        string? checkoutUrl = null,
+        string? qrCodeData = null)
     {
         if (Status != PaymentStatus.Pending)
         {
@@ -86,6 +116,8 @@ public sealed class Payment : Entity
         }
 
         TransactionReference = transactionReference;
+        CheckoutUrl ??= checkoutUrl;
+        QrCodeData ??= qrCodeData;
 
         return Result.Success();
     }
@@ -200,11 +232,11 @@ public sealed class Payment : Entity
         if (Amount == AmountRefunded)
         {
             RefundedAtUtc = utcNow;
-            RaiseDomainEvent(new PaymentRefundedDomainEvent(Id, refundId, Provider, TransactionReference!, Currency, refundAmount));
+            RaiseDomainEvent(new PaymentRefundedDomainEvent(Id, refundId, Provider, TransactionReference!, Currency, refundAmount, PaymentConnectionId));
         }
         else
         {
-            RaiseDomainEvent(new PaymentPartiallyRefundedDomainEvent(Id, refundId, Provider, TransactionReference!, Currency, refundAmount));
+            RaiseDomainEvent(new PaymentPartiallyRefundedDomainEvent(Id, refundId, Provider, TransactionReference!, Currency, refundAmount, PaymentConnectionId));
         }
 
         return refundId;

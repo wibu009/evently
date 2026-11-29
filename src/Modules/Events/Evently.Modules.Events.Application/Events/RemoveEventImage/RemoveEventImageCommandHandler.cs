@@ -1,6 +1,7 @@
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Events.Application.Abstractions.Data;
+using Evently.Modules.Events.Application.Abstractions.Events;
 using Evently.Modules.Events.Domain.Events;
 
 namespace Evently.Modules.Events.Application.Events.RemoveEventImage;
@@ -8,6 +9,7 @@ namespace Evently.Modules.Events.Application.Events.RemoveEventImage;
 internal sealed class RemoveEventImageCommandHandler(
     IEventRepository eventRepository,
     IEventImageRepository imageRepository,
+    IEventRevisionRecorder revisionRecorder,
     IUnitOfWork unitOfWork)
     : ICommandHandler<RemoveEventImageCommand>
 {
@@ -32,6 +34,11 @@ internal sealed class RemoveEventImageCommandHandler(
         }
 
         imageRepository.Remove(image);
+
+        if (@event.Status == EventStatus.Published)
+        {
+            await revisionRecorder.RecordAsync(@event, "RemovedMedia", request.ActorId, cancellationToken: cancellationToken);
+        }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

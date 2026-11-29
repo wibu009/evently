@@ -12,6 +12,11 @@ internal sealed class TicketTransferRepository(TicketingDbContext context) : ITi
     public Task<TicketTransfer?> GetPendingAsync(Guid ticketId, CancellationToken cancellationToken = default) =>
         context.TicketTransfers.SingleOrDefaultAsync(t => t.TicketId == ticketId && t.Status == TicketTransferStatus.Pending, cancellationToken);
 
+    public async Task<IReadOnlyList<TicketTransfer>> GetPendingForEventAsync(Guid eventId, CancellationToken cancellationToken = default) =>
+        await context.TicketTransfers
+            .Where(t => t.EventId == eventId && t.Status == TicketTransferStatus.Pending)
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<TicketTransfer>> GetExpiredPendingAsync(DateTime utcNow, int take, CancellationToken cancellationToken = default) =>
         await context.TicketTransfers
             .Where(t => t.Status == TicketTransferStatus.Pending && t.ExpiresAtUtc <= utcNow)
