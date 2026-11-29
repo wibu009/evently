@@ -37,6 +37,8 @@ public abstract class BaseIntegrationTest : IDisposable
             DELETE FROM events.ticket_types;
             DELETE FROM events.event_images;
             DELETE FROM events.events;
+            -- The acceptance history is append-only (row triggers refuse DELETE); TRUNCATE is the test reset.
+            TRUNCATE events.organization_seller_agreements;
             DELETE FROM events.organization_members;
             DELETE FROM events.organizations;
             DELETE FROM events.audit_log;

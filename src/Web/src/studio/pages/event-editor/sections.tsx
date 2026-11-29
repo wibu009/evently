@@ -557,7 +557,7 @@ function TierEditor({ eventId, tier }: { eventId: string; tier: TicketTypeRespon
           {tier.zone && <span className="font-mono text-[10px] tracking-widest text-muted-foreground uppercase">{tier.zone}</span>}
         </span>
         <span className="font-mono text-xs whitespace-nowrap tabular-nums sm:text-sm">
-          {formatMoney(tier.price, tier.currency)} · {tier.quantity} tickets · {tier.perks.length} perks
+          {tier.price === 0 ? "Free" : formatMoney(tier.price, tier.currency)} · {tier.quantity} tickets · {tier.perks.length} perks
         </span>
       </summary>
       <div className="grid gap-4 border-t-2 border-dashed border-border p-4 sm:grid-cols-2 xl:grid-cols-4">

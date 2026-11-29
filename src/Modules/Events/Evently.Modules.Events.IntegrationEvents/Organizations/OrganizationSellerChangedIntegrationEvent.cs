@@ -4,7 +4,8 @@ namespace Evently.Modules.Events.IntegrationEvents.Organizations;
 
 /// <summary>
 /// The seller of record's legal details or agreement status changed. Ticketing keeps a copy so fan receipts and
-/// statements carry the seller's identity, and refuses paid sales while <see cref="CanSellPaidTickets"/> is false.
+/// statements carry the seller's identity. Ticketing compares <see cref="AcceptedAgreementVersion"/> with the current
+/// version itself at every sale, so a version bump stops paid sales without waiting for a new message.
 /// </summary>
 public sealed class OrganizationSellerChangedIntegrationEvent(
     Guid id,
@@ -18,7 +19,8 @@ public sealed class OrganizationSellerChangedIntegrationEvent(
     string address,
     string billingEmail,
     bool vatRegistered,
-    bool canSellPaidTickets)
+    string? acceptedAgreementVersion,
+    string timeZone)
     : IntegrationEvent(id, occurredOnUtc)
 {
     public Guid OrganizationId { get; init; } = organizationId;
@@ -40,5 +42,8 @@ public sealed class OrganizationSellerChangedIntegrationEvent(
 
     public bool VatRegistered { get; init; } = vatRegistered;
 
-    public bool CanSellPaidTickets { get; init; } = canSellPaidTickets;
+    public string? AcceptedAgreementVersion { get; init; } = acceptedAgreementVersion;
+
+    /// <summary>IANA zone the seller's statements are cut in.</summary>
+    public string TimeZone { get; init; } = timeZone;
 }

@@ -550,6 +550,60 @@ namespace Evently.Modules.Events.Infrastructure.Database.Migrations
                     b.ToTable("organization_members", "events");
                 });
 
+            modelBuilder.Entity("Evently.Modules.Events.Domain.Organizations.SellerAgreementAcceptance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("AcceptedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("accepted_at_utc");
+
+                    b.Property<Guid>("AcceptedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("accepted_by");
+
+                    b.Property<string>("AgreementTextSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("agreement_text_sha256");
+
+                    b.Property<string>("ClientIp")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("client_ip");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("SellerSnapshot")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("seller_snapshot");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("user_agent");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_organization_seller_agreements");
+
+                    b.HasIndex("OrganizationId", "AcceptedAtUtc")
+                        .HasDatabaseName("ix_organization_seller_agreements_organization_id_accepted_at_");
+
+                    b.ToTable("organization_seller_agreements", "events");
+                });
+
             modelBuilder.Entity("Evently.Modules.Events.Domain.TicketTypes.TicketType", b =>
                 {
                     b.Property<Guid>("Id")
@@ -686,6 +740,12 @@ namespace Evently.Modules.Events.Infrastructure.Database.Migrations
                                 .HasColumnType("character varying(40)")
                                 .HasColumnName("seller_tax_id");
 
+                            b1.Property<string>("TimeZone")
+                                .IsRequired()
+                                .HasMaxLength(64)
+                                .HasColumnType("character varying(64)")
+                                .HasColumnName("seller_time_zone");
+
                             b1.Property<bool>("VatRegistered")
                                 .HasColumnType("boolean")
                                 .HasColumnName("seller_vat_registered");
@@ -710,6 +770,16 @@ namespace Evently.Modules.Events.Infrastructure.Database.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_organization_members_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("Evently.Modules.Events.Domain.Organizations.SellerAgreementAcceptance", b =>
+                {
+                    b.HasOne("Evently.Modules.Events.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_organization_seller_agreements_organizations_organization_id");
                 });
 
             modelBuilder.Entity("Evently.Modules.Events.Domain.TicketTypes.TicketType", b =>

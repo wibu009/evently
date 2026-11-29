@@ -30,7 +30,8 @@ internal sealed class OrganizationSellerChangedDomainEventHandler(IOrganizationR
                 seller.Address,
                 seller.BillingEmail,
                 seller.VatRegistered,
-                organization.CanSellPaidTickets),
+                organization.SellerAgreementVersion,
+                seller.TimeZone),
             cancellationToken);
     }
 }

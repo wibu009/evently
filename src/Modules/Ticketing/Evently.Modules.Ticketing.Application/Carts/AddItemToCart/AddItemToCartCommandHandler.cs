@@ -60,6 +60,14 @@ internal sealed class AddItemToCartCommandHandler(
             return Result.Failure(CartErrors.DifferentOrganizer);
         }
 
+        // A tier's per-order limit counts what is already in the cart (it becomes one order).
+        decimal inCart = cart.Items.Where(i => i.TicketTypeId == ticketType.Id).Sum(i => i.Quantity);
+        Result withinLimit = ticketType.CheckOrderLimit(inCart + request.Quantity);
+        if (withinLimit.IsFailure)
+        {
+            return withinLimit;
+        }
+
         // 3. Add item to cart
         var cartItem = new CartItem
         {

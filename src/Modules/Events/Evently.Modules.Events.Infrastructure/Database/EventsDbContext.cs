@@ -20,6 +20,7 @@ public sealed class EventsDbContext(DbContextOptions<EventsDbContext> options) :
     internal DbSet<Category> Categories { get; set; }
     internal DbSet<TicketType> TicketTypes { get; set; }
     internal DbSet<Organization> Organizations { get; set; }
+    internal DbSet<SellerAgreementAcceptance> SellerAgreementAcceptances { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -35,6 +36,7 @@ public sealed class EventsDbContext(DbContextOptions<EventsDbContext> options) :
         modelBuilder.ApplyConfiguration(new EventImageConfiguration());
         modelBuilder.ApplyConfiguration(new TicketTypeConfiguration());
         modelBuilder.ApplyConfiguration(new OrganizationConfiguration());
+        modelBuilder.ApplyConfiguration(new SellerAgreementAcceptanceConfiguration());
         modelBuilder.ApplyConfiguration(new OrganizationMemberConfiguration());
     }
 }

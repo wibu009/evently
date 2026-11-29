@@ -9,6 +9,7 @@ using Serilog;
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+builder.AddTrustedForwardedHeaders();
 
 // Logging Setup
 builder.Host.UseSerilog((context, loggerConfig) => loggerConfig.ReadFrom.Configuration(context.Configuration));
@@ -37,6 +38,8 @@ builder.Services.AddAuthentication().AddJwtBearer();
 builder.Services.ConfigureOptions<JwtBearerConfigureOptions>();
 
 WebApplication app = builder.Build();
+
+app.UseForwardedHeaders();
 
 app.UseLogContextTraceLogging();
 app.UseSerilogRequestLogging();

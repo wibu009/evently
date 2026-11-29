@@ -583,8 +583,8 @@ internal static class SampleCatalog
             "ghost-kitchen",
             "Secret supper clubs in borrowed restaurants.",
             OrganizationSetup.Suspended,
-            new Seller(SellerEntityType.Business, "Công ty TNHH Ghost Kitchen (mẫu)", "VN", "0000000002",
-                "21 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh, Việt Nam", "billing@ghost-kitchen.example", VatRegistered: true),
+            new Seller(SellerEntityType.Business, "Ghost Kitchen Co., Ltd. (sample)", "VN", "0000000002",
+                "21 Nguyen Hue St, District 1, Ho Chi Minh City, Vietnam", "billing@ghost-kitchen.example", VatRegistered: true),
             [
                 new Event(
                     "Food & Drink",

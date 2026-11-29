@@ -2,10 +2,11 @@ import { Link, useParams } from "react-router"
 import { useQuery } from "@tanstack/react-query"
 import { ArrowLeft, Printer } from "lucide-react"
 
-import { ErrorState, LoadingState } from "@/shared/components/states"
+import { EmptyState, ErrorState, LoadingState } from "@/shared/components/states"
+import { ApiError } from "@/shared/lib/http"
 import { Button } from "@/shared/ui/button"
 import { countryName } from "@/shared/lib/countries"
-import { formatDateTime, formatMoney } from "@/shared/lib/format"
+import { formatDateTime, formatDateTimeInZone, formatMoney } from "@/shared/lib/format"
 import { ordersApi } from "../api"
 import type { ReceiptParty } from "../types"
 
@@ -37,7 +38,20 @@ export function ReceiptPage() {
   const receipt = useQuery({ queryKey: ["receipt", orderId], queryFn: ({ signal }) => ordersApi.receipt(orderId, signal), enabled: orderId.length > 0 })
 
   if (receipt.isPending) return <LoadingState rows={3} />
-  if (receipt.isError) return <ErrorState error={receipt.error} onRetry={() => void receipt.refetch()} />
+  if (receipt.isError) {
+    if (receipt.error instanceof ApiError && receipt.error.status === 409) {
+      return (
+        <EmptyState
+          title="No receipt yet"
+          description="A receipt is issued once the order is paid."
+          actionLabel="Back to the order"
+          actionTo={`/orders/${orderId}`}
+        />
+      )
+    }
+
+    return <ErrorState error={receipt.error} onRetry={() => void receipt.refetch()} />
+  }
 
   const r = receipt.data
 
@@ -60,8 +74,8 @@ export function ReceiptPage() {
             <p className="label-micro">Receipt</p>
             <h1 className="font-mono text-2xl font-bold">{r.receiptNumber}</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Ordered {formatDateTime(r.orderedAtUtc)}
-              {r.paidAtUtc && <> · paid {formatDateTime(r.paidAtUtc)}</>}
+              Ordered {formatDateTimeInZone(r.orderedAtUtc, r.timeZone)}
+              {r.paidAtUtc && <> · paid {formatDateTimeInZone(r.paidAtUtc, r.timeZone)}</>} ({r.timeZone.replaceAll("_", " ")})
             </p>
           </div>
           <p className="rounded-full border-2 border-border-strong px-3 py-1 font-mono text-xs font-bold uppercase">{r.status}</p>

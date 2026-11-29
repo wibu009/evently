@@ -25,7 +25,7 @@ internal sealed class CreateEventCommandHandler(
         eventRepository.Insert(@event);
         
         IEnumerable<TicketType> ticketTypes = request.TicketTypes
-            .Select(x => TicketType.Create(x.TicketTypeId, x.EventId, x.Name, x.Price, x.Currency, x.Quantity));
+            .Select(x => TicketType.Create(x.TicketTypeId, x.EventId, x.Name, x.Price, x.Currency, x.Quantity, x.MaxPerOrder));
         
         ticketTypeRepository.InsertRange(ticketTypes);
         

@@ -36,11 +36,12 @@ internal static class CommandHelpers
     }
 
     /// <summary>Replicates the seller of record the way the Events module's integration event does.</summary>
-    internal static async Task SetSellerAsync(this ISender sender, Guid organizationId, bool canSellPaidTickets)
+    internal static async Task SetSellerAsync(this ISender sender, Guid organizationId, bool canSellPaidTickets, string legalName = "Test Promotions GmbH")
     {
         var seller = new SellerSnapshot(
-            organizationId, "Test Promotions", 1, "Test Promotions GmbH", "DE", "DE123456789",
-            "Teststraße 1, 10115 Berlin", "billing@evently.test", VatRegistered: true, canSellPaidTickets);
+            organizationId, "Test Promotions", 1, legalName, "DE", "DE123456789",
+            "Teststraße 1, 10115 Berlin", "billing@evently.test", VatRegistered: true,
+            canSellPaidTickets ? Common.Domain.Organizations.SellerAgreementVersion.Current : null, "Europe/Berlin");
 
         Result result = await sender.Send(new ApplySellerChangeCommand(seller, DateTime.UtcNow));
 

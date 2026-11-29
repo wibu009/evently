@@ -265,7 +265,7 @@ internal sealed class SampleOrdersSeeder(
             int organizationStatuses = await connection.ExecuteScalarAsync<int>("SELECT count(*) FROM ticketing.organizations");
 
             // Paid sales need the seller of record; wait until the sellers that can sell have replicated.
-            int readySellers = await connection.ExecuteScalarAsync<int>("SELECT count(*) FROM ticketing.sellers WHERE can_sell_paid_tickets");
+            int readySellers = await connection.ExecuteScalarAsync<int>("SELECT count(*) FROM ticketing.sellers WHERE accepted_agreement_version = '" + Evently.Common.Domain.Organizations.SellerAgreementVersion.Current + "'");
 
             List<Tier> tiers = (await connection.QueryAsync<Tier>(
                 """
@@ -274,7 +274,7 @@ internal sealed class SampleOrdersSeeder(
                 FROM ticketing.ticket_types tt
                 JOIN ticketing.events e ON e.id = tt.event_id
                 LEFT JOIN ticketing.organizations o ON o.organization_id = e.organization_id
-                JOIN ticketing.sellers s ON s.organization_id = e.organization_id AND s.can_sell_paid_tickets
+                JOIN ticketing.sellers s ON s.organization_id = e.organization_id AND s.accepted_agreement_version IS NOT NULL
                 WHERE NOT e.canceled AND e.start_at_utc > now() AND COALESCE(o.status, 0) <> 2
                 ORDER BY e.title, tt.price
                 """)).AsList();

@@ -25,7 +25,7 @@ internal sealed class TicketTypeRepository(TicketingDbContext context) : ITicket
                 .TicketTypes
                 .FromSql(
                     $"""
-                     SELECT id, event_id, name, price, currency, quantity, available_quantity
+                     SELECT id, event_id, name, price, currency, quantity, available_quantity, max_per_order
                      FROM ticketing.ticket_types
                      WHERE id = {id}
                      FOR UPDATE

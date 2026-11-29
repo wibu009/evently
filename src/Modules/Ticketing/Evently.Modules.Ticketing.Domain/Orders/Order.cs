@@ -21,6 +21,12 @@ public sealed class Order : Entity
     public decimal DiscountAmount { get; private set; }
     public Guid? PromoCodeId { get; private set; }
     public string Currency { get; private set; }
+
+    /// <summary>
+    /// The seller of record and marketplace as they were when the order was placed (JSON). Receipts and statements
+    /// print this, so a later change of the seller's details never rewrites a document already issued.
+    /// </summary>
+    public string? SellerSnapshot { get; private set; }
     public bool TicketsIssued { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
 
@@ -50,6 +56,11 @@ public sealed class Order : Entity
         order.RaiseDomainEvent(new OrderCreatedDomainEvent(order.Id));
 
         return order;
+    }
+
+    public void FreezeSellerSnapshot(string snapshotJson)
+    {
+        SellerSnapshot ??= snapshotJson;
     }
 
     public void AddItem(TicketType ticketType, decimal quantity, decimal price, string currency)

@@ -40,7 +40,8 @@ internal sealed class EventPublishedDomainEventHandler(ISender sender, IEventBus
                     Name = t.Name,
                     Price = t.Price,
                     Currency = t.Currency,
-                    Quantity = t.Quantity
+                    Quantity = t.Quantity,
+                    MaxPerOrder = t.MaxPerOrder
                 })]),
             cancellationToken);
     }

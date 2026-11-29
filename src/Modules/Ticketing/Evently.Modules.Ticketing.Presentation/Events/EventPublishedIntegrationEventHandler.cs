@@ -30,7 +30,8 @@ internal sealed class EventPublishedIntegrationEventHandler(ISender sender) : In
                         t.Name,
                         t.Price,
                         t.Currency,
-                        t.Quantity))]),
+                        t.Quantity,
+                        t.MaxPerOrder))]),
             cancellationToken);
 
         if (result.IsFailure)

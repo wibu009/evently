@@ -40,7 +40,7 @@ internal static class CommandHelpers
         Result profile = await sender.Send(new UpdateSellerProfileCommand(
             ActorId, organizationId, SellerEntityType.Business, "Test Promotions GmbH", "DE", "DE123456789",
             "Teststraße 1, 10115 Berlin", "billing@evently.test", VatRegistered: true));
-        Result accepted = await sender.Send(new AcceptSellerAgreementCommand(ActorId, organizationId, SellerAgreement.CurrentVersion, "127.0.0.1"));
+        Result accepted = await sender.Send(new AcceptSellerAgreementCommand(ActorId, organizationId, SellerAgreement.CurrentVersion, SellerAgreement.TextSha256, "127.0.0.1", "integration-tests"));
 
         if (profile.IsFailure || accepted.IsFailure)
         {

@@ -17,6 +17,7 @@ using Serilog;
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+builder.AddTrustedForwardedHeaders();
 
 //Logging Setup
 builder.Host.UseSerilog((context, loggerConfig) => loggerConfig.ReadFrom.Configuration(context.Configuration));
@@ -55,6 +56,9 @@ builder.Services
     .AddUrlGroup(new Uri(builder.Configuration.GetValueOrThrow<string>("KeyCloak:HealthUrl")), HttpMethod.Get, "keycloak");
 
 WebApplication app = builder.Build();
+
+// First: every later step (audit, evidence, rate limits) sees the real client address.
+app.UseForwardedHeaders();
 
 // Production: only the three front ends (Storefront, Studio, Console) may call the API from a browser.
 string[] allowedOrigins = app.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];

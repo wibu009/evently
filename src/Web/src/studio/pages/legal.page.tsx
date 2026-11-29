@@ -14,8 +14,16 @@ import { errorMessage } from "@/shared/lib/http"
 import { cn } from "@/shared/lib/utils"
 import { organizationsApi } from "../api"
 import { useCurrentOrg, useOrg } from "../org-context"
-import { SELLER_AGREEMENT, SELLER_AGREEMENT_VERSION } from "../seller-agreement"
 import type { SellerEntityType } from "../types"
+
+/** Every IANA zone the browser knows, for sellers in countries that span several. */
+function timeZones(): string[] {
+  try {
+    return Intl.supportedValuesOf("timeZone")
+  } catch {
+    return ["UTC"]
+  }
+}
 
 const EU = new Set("AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK".split(" "))
 
@@ -23,7 +31,7 @@ const EU = new Set("AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT 
 function taxIdHint(country: string, type: SellerEntityType): { label: string; hint: string; required: boolean } {
   if (country === "VN") {
     return {
-      label: "Mã số thuế (MST)",
+      label: "Tax code (MST)",
       hint: type === "Business" ? "Your company's tax code." : "Your personal tax code (or citizen ID number used as tax code). Evently withholds tax on your sales and files it for you.",
       required: true
     }
@@ -49,6 +57,7 @@ export function LegalPage() {
   const isOwner = can("ManageMembers")
 
   const profile = useQuery({ queryKey: ["seller", org.id], queryFn: ({ signal }) => organizationsApi.seller(org.id, signal) })
+  const agreement = useQuery({ queryKey: ["seller-agreement"], queryFn: ({ signal }) => organizationsApi.sellerAgreement(signal), staleTime: 60_000 })
 
   const [entityType, setEntityType] = useState<SellerEntityType>("Business")
   const [legalName, setLegalName] = useState("")
@@ -57,6 +66,8 @@ export function LegalPage() {
   const [address, setAddress] = useState("")
   const [billingEmail, setBillingEmail] = useState("")
   const [vatRegistered, setVatRegistered] = useState(false)
+  // Empty = the default zone of the seller's country, chosen by the server.
+  const [timeZone, setTimeZone] = useState("")
   const [agreed, setAgreed] = useState(false)
 
   useEffect(() => {
@@ -69,6 +80,7 @@ export function LegalPage() {
     setAddress(s.address)
     setBillingEmail(s.billingEmail)
     setVatRegistered(s.vatRegistered)
+    setTimeZone(s.timeZone)
   }, [profile.data])
 
   const refresh = () => {
@@ -85,7 +97,8 @@ export function LegalPage() {
         taxId: taxId.trim() || null,
         address: address.trim(),
         billingEmail: billingEmail.trim(),
-        vatRegistered
+        vatRegistered,
+        timeZone: timeZone || null
       }),
     onSuccess: () => {
       toast.success("Seller details saved")
@@ -95,7 +108,7 @@ export function LegalPage() {
   })
 
   const accept = useMutation({
-    mutationFn: () => organizationsApi.acceptSellerAgreement(org.id, SELLER_AGREEMENT_VERSION),
+    mutationFn: () => organizationsApi.acceptSellerAgreement(org.id, agreement.data!.version, agreement.data!.textSha256),
     onSuccess: () => {
       toast.success("Seller agreement accepted", { description: "Paid tickets can go on sale." })
       setAgreed(false)
@@ -106,13 +119,25 @@ export function LegalPage() {
 
   const tax = taxIdHint(countryCode, entityType)
   const countryList = useMemo(() => countries(), [])
+  const zoneList = useMemo(() => timeZones(), [])
 
   if (profile.isPending) return <LoadingState rows={4} />
   if (profile.isError) return <ErrorState error={profile.error} onRetry={() => void profile.refetch()} />
 
   const data = profile.data
   const acceptedCurrent = data.acceptedAgreementVersion === data.currentAgreementVersion
-  const versionMismatch = data.currentAgreementVersion !== SELLER_AGREEMENT_VERSION
+  const versionMismatch = agreement.data !== undefined && data.currentAgreementVersion !== agreement.data.version
+  // The legal identity (who sells, name, country, tax number, VAT) is the owner's to set; changing it voids the
+  // acceptance. Finance members can still correct the address, billing email and time zone.
+  const canEditIdentity = canEdit && isOwner
+  const saved = data.seller
+  const identityChanged =
+    saved !== null &&
+    (saved.entityType !== entityType ||
+      saved.legalName !== legalName.trim() ||
+      saved.countryCode !== countryCode ||
+      (saved.taxId ?? "") !== taxId.trim() ||
+      saved.vatRegistered !== vatRegistered)
 
   return (
     <div className="max-w-3xl">
@@ -153,7 +178,13 @@ export function LegalPage() {
             save.mutate()
           }}
         >
-          <fieldset disabled={!canEdit} className="space-y-5">
+          <fieldset disabled={!canEditIdentity} className="space-y-5">
+            {canEdit && !isOwner && (
+              <p className="rounded-md border-2 border-border bg-muted p-3 text-xs text-muted-foreground">
+                Only an owner can change who the seller is (type, name, country, tax number, VAT). You can correct the address, billing email and
+                time zone.
+              </p>
+            )}
             <div className="space-y-1.5">
               <span className="text-sm font-medium">Who sells the tickets</span>
               <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Seller type">
@@ -208,6 +239,16 @@ export function LegalPage() {
               </div>
             </div>
 
+            <label className="flex items-start gap-3 text-sm">
+              <input type="checkbox" className="mt-1" checked={vatRegistered} onChange={(e) => setVatRegistered(e.target.checked)} />
+              <span>
+                <span className="font-semibold">The seller charges VAT on its sales.</span>
+                <span className="block text-xs text-muted-foreground">Ticket prices are then treated as including your VAT, which you declare yourself.</span>
+              </span>
+            </label>
+          </fieldset>
+
+          <fieldset disabled={!canEdit} className="space-y-5">
             <div className="space-y-1.5">
               <Label htmlFor="address">Registered address</Label>
               <Textarea id="address" required rows={3} maxLength={300} value={address} onChange={(e) => setAddress(e.target.value)} />
@@ -219,17 +260,34 @@ export function LegalPage() {
               <p className="text-xs text-muted-foreground">Statements and Evently's fee invoices go here.</p>
             </div>
 
-            <label className="flex items-start gap-3 text-sm">
-              <input type="checkbox" className="mt-1" checked={vatRegistered} onChange={(e) => setVatRegistered(e.target.checked)} />
-              <span>
-                <span className="font-semibold">The seller charges VAT on its sales.</span>
-                <span className="block text-xs text-muted-foreground">Ticket prices are then treated as including your VAT, which you declare yourself.</span>
-              </span>
-            </label>
+            <div className="space-y-1.5">
+              <Label htmlFor="time-zone">Accounting time zone</Label>
+              <select
+                id="time-zone"
+                className="h-10 w-full rounded-md border-2 border-input bg-background px-3 text-sm"
+                value={timeZone}
+                onChange={(e) => setTimeZone(e.target.value)}
+              >
+                <option value="">Default for the country</option>
+                {zoneList.map((zone) => (
+                  <option key={zone} value={zone}>
+                    {zone.replaceAll("_", " ")}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-muted-foreground">Your statement months start at midnight in this zone, so they match your tax periods.</p>
+            </div>
           </fieldset>
 
+          {identityChanged && acceptedCurrent && (
+            <p className="flex items-start gap-2 rounded-md border-2 border-flare/60 bg-flare/10 p-3 text-sm" role="alert">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-flare" />
+              Changing who the seller is withdraws the accepted agreement. Paid sales pause until an owner accepts it again for the new seller.
+            </p>
+          )}
+
           {canEdit ? (
-            <Button type="submit" variant="volt" disabled={save.isPending}>
+            <Button type="submit" variant="volt" disabled={save.isPending || (!isOwner && !saved)}>
               <Save /> {save.isPending ? "Saving…" : "Save seller details"}
             </Button>
           ) : (
@@ -242,10 +300,14 @@ export function LegalPage() {
         <h2 id="agreement-heading" className="text-display mb-1 text-3xl uppercase">
           Seller agreement
         </h2>
-        <p className="mb-4 font-mono text-xs text-muted-foreground">Version {SELLER_AGREEMENT_VERSION} · draft pending legal review</p>
+        <p className="mb-4 font-mono text-xs break-all text-muted-foreground">
+          Version {agreement.data?.version ?? data.currentAgreementVersion} · draft pending legal review
+          {agreement.data && <> · SHA-256 {agreement.data.textSha256.slice(0, 16)}…</>}
+        </p>
 
+        {agreement.isError && <ErrorState error={agreement.error} onRetry={() => void agreement.refetch()} />}
         <ol className="space-y-4 rounded-lg border-2 border-border-strong bg-card p-6">
-          {SELLER_AGREEMENT.map((clause, i) => (
+          {(agreement.data?.clauses ?? []).map((clause, i) => (
             <li key={clause.title} className="grid grid-cols-[2rem_1fr] gap-2">
               <span className="font-mono text-sm text-muted-foreground">{String(i + 1).padStart(2, "0")}</span>
               <div>
@@ -277,10 +339,10 @@ export function LegalPage() {
                   I accept the seller agreement on behalf of <strong>{data.seller.legalName}</strong> and confirm I'm authorised to do so.
                 </span>
               </label>
-              <Button variant="volt" disabled={!agreed || accept.isPending} onClick={() => accept.mutate()}>
+              <Button variant="volt" disabled={!agreed || accept.isPending || !agreement.data} onClick={() => accept.mutate()}>
                 <FileSignature /> {accept.isPending ? "Recording…" : "Accept seller agreement"}
               </Button>
-              <p className="text-xs text-muted-foreground">We record the version, your account, the time and your network address as evidence of acceptance.</p>
+              <p className="text-xs text-muted-foreground">We keep a permanent record of the exact text (version and fingerprint), your account, the time, your network address and browser as evidence of acceptance.</p>
             </div>
           )}
         </div>

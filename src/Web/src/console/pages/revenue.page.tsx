@@ -108,7 +108,7 @@ function FeeStatement({ year }: { year: number }) {
             </table>
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
-            Issuer: {statement.data.issuer.legalName || "not configured (Ticketing:Platform)"}
+            Month in {statement.data.timeZone.replaceAll("_", " ")} · Issuer: {statement.data.issuer.legalName || "not configured (Ticketing:Platform)"}
             {statement.data.issuer.taxId ? ` · ${statement.data.issuer.taxId}` : ""}
           </p>
         </>

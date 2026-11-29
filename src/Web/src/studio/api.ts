@@ -11,6 +11,7 @@ import type {
   OrgRole,
   PromoCodesPage,
   RevenueSummary,
+  SellerAgreementText,
   SellerDetails,
   SellerEntityType,
   SellerProfile,
@@ -35,9 +36,12 @@ export const organizationsApi = {
   salesAuditLog: (id: string, signal?: AbortSignal) => api.ticketing.get<AuditEntry[]>(`/organizations/${id}/sales-audit-log`, signal),
   seller: (id: string, signal?: AbortSignal) => api.get<SellerProfile>(`/organizations/${id}/seller`, signal),
   // The API binds the entity type as its enum number: 0 = individual, 1 = business.
-  updateSeller: (id: string, body: Omit<SellerDetails, "entityType"> & { entityType: SellerEntityType }) =>
+  updateSeller: (id: string, body: Omit<SellerDetails, "entityType" | "timeZone"> & { entityType: SellerEntityType; timeZone: string | null }) =>
     api.put<void>(`/organizations/${id}/seller`, { ...body, entityType: body.entityType === "Business" ? 1 : 0 }),
-  acceptSellerAgreement: (id: string, version: string) => api.post<void>(`/organizations/${id}/seller/agreement`, { version })
+  sellerAgreement: (signal?: AbortSignal) => api.get<SellerAgreementText>("/seller-agreement", signal),
+  // The acceptance quotes the exact text shown (version + SHA-256); the server refuses anything but the current text.
+  acceptSellerAgreement: (id: string, version: string, textSha256: string) =>
+    api.post<void>(`/organizations/${id}/seller/agreement`, { version, textSha256 })
 }
 
 export interface AppearanceBody {

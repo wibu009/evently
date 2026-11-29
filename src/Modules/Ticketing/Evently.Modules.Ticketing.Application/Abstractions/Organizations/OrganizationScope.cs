@@ -64,15 +64,23 @@ public sealed record SellerSnapshot(
     string Address,
     string BillingEmail,
     bool VatRegistered,
-    bool CanSellPaidTickets);
+    string? AcceptedAgreementVersion,
+    string TimeZone)
+{
+    /// <summary>A legal seller who accepted the agreement version in force right now.</summary>
+    public bool CanSellPaidTickets =>
+        LegalName.Length > 0 && string.Equals(AcceptedAgreementVersion, Common.Domain.Organizations.SellerAgreementVersion.Current, StringComparison.Ordinal);
+}
 
 /// <summary>Replica of each organization's seller of record (applied last-writer-wins).</summary>
 public interface ISellerStore
 {
     Task ApplyAsync(SellerSnapshot seller, DateTime changedAtUtc, CancellationToken cancellationToken);
 
-    /// <summary>False until the organization has a legal seller and accepted the current seller agreement.</summary>
+    /// <summary>False until the organization has a legal seller who accepted the current seller agreement.</summary>
     Task<bool> CanSellPaidTicketsAsync(Guid organizationId, CancellationToken cancellationToken);
+
+    Task<SellerSnapshot?> GetAsync(Guid organizationId, CancellationToken cancellationToken);
 }
 
 /// <summary>Applies membership changes published by the Events module (idempotent, ignores stale messages).</summary>

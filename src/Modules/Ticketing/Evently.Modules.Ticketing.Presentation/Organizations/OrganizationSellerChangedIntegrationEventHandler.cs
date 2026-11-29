@@ -23,7 +23,8 @@ internal sealed class OrganizationSellerChangedIntegrationEventHandler(ISender s
             integrationEvent.Address,
             integrationEvent.BillingEmail,
             integrationEvent.VatRegistered,
-            integrationEvent.CanSellPaidTickets);
+            integrationEvent.AcceptedAgreementVersion,
+            string.IsNullOrWhiteSpace(integrationEvent.TimeZone) ? "UTC" : integrationEvent.TimeZone);
 
         Result result = await sender.Send(new ApplySellerChangeCommand(seller, integrationEvent.OccurredOnUtc), cancellationToken);
         if (result.IsFailure)

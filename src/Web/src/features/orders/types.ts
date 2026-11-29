@@ -101,4 +101,6 @@ export interface OrderReceipt {
   refunded: number
   currency: string
   paymentReference: string | null
+  /** The seller's zone, frozen with the order: the receipt's dates are printed there. */
+  timeZone: string
 }

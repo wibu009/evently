@@ -49,30 +49,49 @@ internal sealed class GetSellerStatementEndpoint : IEndpoint
 internal sealed class ExportLedgerEndpoint : IEndpoint
 {
     private static readonly string[] Headers =
-        ["occurred_at_utc", "kind", "receipt_number", "order_id", "event", "ticket_type", "quantity", "gross", "evently_fee", "net", "currency"];
+    [
+        "occurred_at_utc", "occurred_at_local", "time_zone", "kind", "receipt_number", "order_id", "event", "ticket_type",
+        "quantity", "gross", "evently_fee", "net", "currency"
+    ];
 
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapGet("organizations/{id:guid}/ledger.csv", async (Guid id, int? year, int? month, ICurrentActor actor, ISender sender) =>
+        app.MapGet("organizations/{id:guid}/ledger.csv", async (Guid id, int? year, int? month, ICurrentActor actor, ISender sender, HttpContext http) =>
             {
-                (DateTime from, DateTime to) = StatementPeriod.Of(year, month);
-                Result<IReadOnlyList<LedgerLineResponse>> result = await sender.Send(new GetLedgerLinesQuery(actor.Id, id, from, to));
+                Result<LedgerExport> result = await sender.Send(new GetLedgerLinesQuery(actor.Id, id, year ?? DateTime.UtcNow.Year, month));
                 if (result.IsFailure)
                 {
                     return ApiResults.Problem(result);
                 }
 
-                byte[] csv = Csv.Write(
-                    Headers,
-                    result.Value.Select(l => (IReadOnlyList<object?>)
-                        [l.OccurredAtUtc, l.Kind, l.ReceiptNumber, l.OrderId, l.EventTitle, l.TicketType, l.Quantity, l.Gross, l.Fee, l.Net, l.Currency]));
+                LedgerExport export = result.Value;
+                http.Response.Headers.ContentDisposition = $"attachment; filename=\"evently-ledger-{export.PeriodLabel}.csv\"";
 
-                return Results.File(csv, "text/csv; charset=utf-8", $"evently-ledger-{StatementPeriod.Label(year, month)}.csv");
+                // Streamed row by row: a busy seller's year is exported whole, never cut at an arbitrary limit.
+                return Results.Stream(
+                    body => Csv.StreamAsync(
+                        body,
+                        Headers,
+                        Rows(export),
+                        http.RequestAborted),
+                    "text/csv; charset=utf-8");
             })
             .RequireAuthorization(AppPolicies.Organizer)
             .WithTags("Revenue")
             .WithName("Export Ledger")
-            .WithSummary("Every sale and refund line of a year or month as CSV (for the seller's accountant)");
+            .WithSummary("Every sale and refund line of a year or month (seller's time zone) as streamed CSV");
+    }
+
+    private static async IAsyncEnumerable<IReadOnlyList<object?>> Rows(LedgerExport export)
+    {
+        await foreach (LedgerLineResponse l in export.Lines)
+        {
+            yield return
+            [
+                l.OccurredAtUtc, l.OccurredAtLocal.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture), export.TimeZone,
+                l.Kind, l.ReceiptNumber, l.OrderId, l.EventTitle, l.TicketType, l.Quantity, l.Gross, l.Fee, l.Net, l.Currency
+            ];
+        }
     }
 }
 
@@ -131,28 +150,5 @@ internal sealed class ExportPlatformFeeStatementEndpoint : IEndpoint
             .WithTags("Console")
             .WithName("Export Platform Fee Statement")
             .WithSummary("The monthly fee statement as CSV (basis for Evently's fee invoices)");
-    }
-}
-
-internal static class StatementPeriod
-{
-    /// <summary>A calendar month, or the whole year when no month is given (UTC).</summary>
-    public static (DateTime From, DateTime To) Of(int? year, int? month)
-    {
-        int y = year is >= 2000 and <= 2100 ? year.Value : DateTime.UtcNow.Year;
-        if (month is >= 1 and <= 12)
-        {
-            var start = new DateTime(y, month.Value, 1, 0, 0, 0, DateTimeKind.Utc);
-            return (start, start.AddMonths(1));
-        }
-
-        var yearStart = new DateTime(y, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        return (yearStart, yearStart.AddYears(1));
-    }
-
-    public static string Label(int? year, int? month)
-    {
-        (DateTime from, _) = Of(year, month);
-        return month is >= 1 and <= 12 ? $"{from:yyyy-MM}" : $"{from:yyyy}";
     }
 }

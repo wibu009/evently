@@ -56,35 +56,68 @@ public sealed partial class Organization : Entity
 
     public IReadOnlyCollection<OrganizationMember> Members => [.. _members];
 
-    public void UpdateSeller(SellerProfile profile, DateTime utcNow)
+    /// <summary>
+    /// Sets the seller of record. Changing the legal identity (type, name, country, tax number, VAT status) is for
+    /// owners only and voids the accepted agreement: the new legal person must accept it themselves. Finance members
+    /// may only correct the address and billing email.
+    /// </summary>
+    public Result UpdateSeller(SellerProfile profile, OrganizationRole actorRole, DateTime utcNow)
     {
+        bool identityChanged = Seller is null || !Seller.SameIdentityAs(profile);
+        if (identityChanged && actorRole != OrganizationRole.Owner)
+        {
+            return Result.Failure(OrganizationErrors.SellerIdentityOwnersOnly);
+        }
+
+        if (identityChanged && Seller is not null)
+        {
+            SellerAgreementVersion = null;
+            SellerAgreementAcceptedAtUtc = null;
+            SellerAgreementAcceptedBy = null;
+            SellerAgreementAcceptedFromIp = null;
+        }
+
         Seller = profile;
         SellerUpdatedAtUtc = utcNow;
 
         RaiseDomainEvent(new OrganizationSellerChangedDomainEvent(Id));
+
+        return Result.Success();
     }
 
-    /// <summary>An owner accepts the marketplace terms on behalf of the seller of record.</summary>
-    public Result AcceptSellerAgreement(string version, Guid acceptedBy, string? ipAddress, DateTime utcNow)
+    /// <summary>
+    /// An owner accepts the marketplace terms on behalf of the seller of record. The caller states which version and
+    /// text (SHA-256) it showed; anything but the current text is refused. Returns the permanent acceptance record.
+    /// </summary>
+    public Result<SellerAgreementAcceptance> AcceptSellerAgreement(
+        string version,
+        string? textSha256,
+        Guid acceptedBy,
+        string? ipAddress,
+        string? userAgent,
+        DateTime utcNow)
     {
         if (Seller is null)
         {
-            return Result.Failure(OrganizationErrors.SellerProfileMissing);
+            return Result.Failure<SellerAgreementAcceptance>(OrganizationErrors.SellerProfileMissing);
         }
 
-        if (!string.Equals(version, SellerAgreement.CurrentVersion, StringComparison.Ordinal))
+        if (!string.Equals(version, SellerAgreement.CurrentVersion, StringComparison.Ordinal) ||
+            !string.Equals(textSha256, SellerAgreement.TextSha256, StringComparison.OrdinalIgnoreCase))
         {
-            return Result.Failure(OrganizationErrors.SellerAgreementOutdated);
+            return Result.Failure<SellerAgreementAcceptance>(OrganizationErrors.SellerAgreementOutdated);
         }
+
+        var acceptance = SellerAgreementAcceptance.Record(Id, Seller, acceptedBy, ipAddress, userAgent, utcNow);
 
         SellerAgreementVersion = version;
         SellerAgreementAcceptedAtUtc = utcNow;
         SellerAgreementAcceptedBy = acceptedBy;
-        SellerAgreementAcceptedFromIp = ipAddress is { Length: > 64 } ? ipAddress[..64] : ipAddress;
+        SellerAgreementAcceptedFromIp = acceptance.ClientIp;
 
         RaiseDomainEvent(new OrganizationSellerChangedDomainEvent(Id));
 
-        return Result.Success();
+        return acceptance;
     }
 
     public static Result<Organization> Create(string name, string slug, Guid founderUserId, string founderEmail, DateTime utcNow)
@@ -121,8 +154,15 @@ public sealed partial class Organization : Entity
             return validated;
         }
 
+        bool renamed = Name != name.Trim();
         Name = name.Trim();
         Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+
+        // The trading name is printed next to the legal seller on receipts and statements.
+        if (renamed && Seller is not null)
+        {
+            RaiseDomainEvent(new OrganizationSellerChangedDomainEvent(Id));
+        }
 
         return Result.Success();
     }

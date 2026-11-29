@@ -2,7 +2,8 @@ namespace Evently.Modules.Ticketing.Domain.Organizations;
 
 /// <summary>
 /// Replica of an organization's seller of record (Events module): who legally sells its tickets. Printed on fan
-/// receipts and statements; paid sales require <see cref="CanSellPaidTickets"/>.
+/// receipts and statements. Paid sales require a legal seller whose <see cref="AcceptedAgreementVersion"/> is the
+/// current version, compared live at every sale.
 /// </summary>
 public sealed class SellerReplica
 {
@@ -27,7 +28,10 @@ public sealed class SellerReplica
 
     public bool VatRegistered { get; private set; }
 
-    public bool CanSellPaidTickets { get; private set; }
+    public string? AcceptedAgreementVersion { get; private set; }
+
+    /// <summary>IANA zone the seller's statements are cut in.</summary>
+    public string TimeZone { get; private set; }
 
     public DateTime ChangedAtUtc { get; private set; }
 }

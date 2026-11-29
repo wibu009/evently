@@ -10,6 +10,29 @@ namespace Evently.Modules.Ticketing.Presentation.Statements;
 /// </summary>
 internal static class Csv
 {
+    /// <summary>Streams a CSV to <paramref name="body"/> as rows arrive (no size cap, nothing buffered in memory).</summary>
+    public static async Task StreamAsync(
+        Stream body,
+        IReadOnlyList<string> headers,
+        IAsyncEnumerable<IReadOnlyList<object?>> rows,
+        CancellationToken cancellationToken)
+    {
+        await using var writer = new StreamWriter(body, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true), bufferSize: 16 * 1024, leaveOpen: true);
+        var line = new StringBuilder();
+
+        AppendRow(line, headers);
+        await writer.WriteAsync(line, cancellationToken);
+
+        await foreach (IReadOnlyList<object?> row in rows.WithCancellation(cancellationToken))
+        {
+            line.Clear();
+            AppendRow(line, row);
+            await writer.WriteAsync(line, cancellationToken);
+        }
+
+        await writer.FlushAsync(cancellationToken);
+    }
+
     public static byte[] Write(IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<object?>> rows)
     {
         var builder = new StringBuilder();

@@ -168,7 +168,7 @@ internal sealed class SampleDataSeeder(
                 organization.Name))
         {
             Succeeded(
-                await sender.Send(new AcceptSellerAgreementCommand(owner.Value, organizationId, SellerAgreement.CurrentVersion, IpAddress: null), cancellationToken),
+                await sender.Send(new AcceptSellerAgreementCommand(owner.Value, organizationId, SellerAgreement.CurrentVersion, SellerAgreement.TextSha256, IpAddress: null, UserAgent: "sample-data-seeder"), cancellationToken),
                 "accept the seller agreement for",
                 organization.Name);
         }

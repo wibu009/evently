@@ -17,5 +17,7 @@ internal sealed class SellerReplicaConfiguration : IEntityTypeConfiguration<Sell
         builder.Property(s => s.TaxId).HasMaxLength(40);
         builder.Property(s => s.Address).HasMaxLength(300);
         builder.Property(s => s.BillingEmail).HasMaxLength(254);
+        builder.Property(s => s.AcceptedAgreementVersion).HasMaxLength(20);
+        builder.Property(s => s.TimeZone).HasMaxLength(64).HasDefaultValue("UTC");
     }
 }

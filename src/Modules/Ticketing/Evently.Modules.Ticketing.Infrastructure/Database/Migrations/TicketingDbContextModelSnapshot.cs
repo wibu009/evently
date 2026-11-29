@@ -304,6 +304,12 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("event_id");
 
+                    b.Property<int>("MaxPerOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(10)
+                        .HasColumnName("max_per_order");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")
@@ -367,6 +373,10 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                     b.Property<Guid?>("PromoCodeId")
                         .HasColumnType("uuid")
                         .HasColumnName("promo_code_id");
+
+                    b.Property<string>("SellerSnapshot")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("seller_snapshot");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer")
@@ -494,6 +504,11 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("organization_id");
 
+                    b.Property<string>("AcceptedAgreementVersion")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("accepted_agreement_version");
+
                     b.Property<string>("Address")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -505,10 +520,6 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)")
                         .HasColumnName("billing_email");
-
-                    b.Property<bool>("CanSellPaidTickets")
-                        .HasColumnType("boolean")
-                        .HasColumnName("can_sell_paid_tickets");
 
                     b.Property<DateTime>("ChangedAtUtc")
                         .HasColumnType("timestamp with time zone")
@@ -540,6 +551,14 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
                         .HasColumnName("tax_id");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("UTC")
+                        .HasColumnName("time_zone");
 
                     b.Property<bool>("VatRegistered")
                         .HasColumnType("boolean")

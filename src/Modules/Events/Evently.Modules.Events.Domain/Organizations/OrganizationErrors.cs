@@ -54,6 +54,10 @@ public static class OrganizationErrors
         "Organizations.SellerAgreementOutdated",
         "The seller agreement changed. Reload it and accept the current version");
 
+    public static readonly Error SellerIdentityOwnersOnly = Error.Problem(
+        "Organizations.SellerIdentityOwnersOnly",
+        "Only an owner can change the seller's legal identity (type, name, country, tax number, VAT status)");
+
     public static readonly Error SellerNotReady = Error.Problem(
         "Organizations.SellerNotReady",
         "Paid tickets need the seller's legal details and the accepted seller agreement (Studio → Legal & tax)");

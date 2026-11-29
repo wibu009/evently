@@ -175,6 +175,11 @@ public sealed class TicketType :Entity
         Description = normalizedDescription;
         Zone = normalizedZone;
         CompareAtPrice = compareAtPrice;
+        if (MaxPerOrder != maxPerOrder)
+        {
+            RaiseDomainEvent(new TicketTypeOrderLimitChangedDomainEvent(Id, maxPerOrder));
+        }
+
         MaxPerOrder = maxPerOrder;
         _perks.Clear();
         _perks.AddRange(normalizedPerks);

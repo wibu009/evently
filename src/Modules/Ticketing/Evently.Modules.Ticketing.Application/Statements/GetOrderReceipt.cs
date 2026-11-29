@@ -9,9 +9,10 @@ using Microsoft.Extensions.Options;
 namespace Evently.Modules.Ticketing.Application.Statements;
 
 /// <summary>
-/// The fan's receipt for a paid order. The organizer is the seller of record, so the receipt is issued in the
-/// seller's name; Evently appears only as the marketplace that took the payment for the seller. Scoped to the
-/// buyer: someone else's order reads as not found.
+/// The fan's receipt for a paid (or refunded) order. The organizer is the seller of record, so the receipt is issued in
+/// the seller's name as frozen on the order when it was placed; Evently appears only as the marketplace that took the
+/// payment for the seller. Scoped to the buyer: someone else's order reads as not found. Orders that were never paid
+/// (pending, expired, canceled) have no receipt.
 /// </summary>
 public sealed record GetOrderReceiptQuery(Guid OrderId, Guid CustomerId) : IQuery<OrderReceiptResponse>;
 
@@ -30,7 +31,8 @@ public sealed record OrderReceiptResponse(
     decimal Total,
     decimal Refunded,
     string Currency,
-    string? PaymentReference);
+    string? PaymentReference,
+    string TimeZone);
 
 public sealed record ReceiptBuyer(string Name, string Email);
 
@@ -39,6 +41,10 @@ public sealed record ReceiptLine(string EventTitle, DateTime EventStartsAtUtc, s
 internal sealed class GetOrderReceiptQueryHandler(IDbConnectionFactory dbConnectionFactory, IOptions<PlatformEntityOptions> platform)
     : IQueryHandler<GetOrderReceiptQuery, OrderReceiptResponse>
 {
+    internal static readonly Error NotIssued = Error.Conflict(
+        "Orders.ReceiptNotIssued",
+        "A receipt is issued once the order is paid");
+
     public async Task<Result<OrderReceiptResponse>> Handle(GetOrderReceiptQuery request, CancellationToken cancellationToken)
     {
         await using DbConnection connection = await dbConnectionFactory.OpenConnectionAsync(cancellationToken);
@@ -46,7 +52,7 @@ internal sealed class GetOrderReceiptQueryHandler(IDbConnectionFactory dbConnect
         const string orderSql =
             """
             SELECT o.id AS OrderId, o.organization_id AS OrganizationId, o.status AS Status, o.created_at_utc AS OrderedAtUtc,
-                   o.total_price AS Total, o.discount_amount AS Discount, o.currency AS Currency,
+                   o.total_price AS Total, o.discount_amount AS Discount, o.currency AS Currency, o.seller_snapshot::text AS SellerSnapshot,
                    c.first_name || ' ' || c.last_name AS BuyerName, c.email AS BuyerEmail,
                    p.paid_at_utc AS PaidAtUtc, COALESCE(p.amount_refunded, 0) AS Refunded, p.transaction_reference AS PaymentReference
             FROM ticketing.orders o
@@ -64,6 +70,12 @@ internal sealed class GetOrderReceiptQueryHandler(IDbConnectionFactory dbConnect
             return Result.Failure<OrderReceiptResponse>(OrderErrors.NotFound(request.OrderId));
         }
 
+        var status = (OrderStatus)order.Status;
+        if (status is not (OrderStatus.Paid or OrderStatus.Refunded))
+        {
+            return Result.Failure<OrderReceiptResponse>(NotIssued);
+        }
+
         const string linesSql =
             """
             SELECT e.title AS EventTitle, e.start_at_utc AS EventStartsAtUtc, e.location AS Venue, tt.name AS TicketType,
@@ -78,21 +90,30 @@ internal sealed class GetOrderReceiptQueryHandler(IDbConnectionFactory dbConnect
         List<ReceiptLine> lines = (await connection.QueryAsync<ReceiptLine>(
             new CommandDefinition(linesSql, new { request.OrderId }, cancellationToken: cancellationToken))).AsList();
 
-        SellerRow? seller = await connection.QuerySingleOrDefaultAsync<SellerRow>(new CommandDefinition(
-            $"SELECT {SellerRow.Columns} FROM ticketing.sellers s WHERE s.organization_id = @OrganizationId",
-            new { order.OrganizationId },
-            cancellationToken: cancellationToken));
+        // The frozen parties; orders placed before snapshots existed fall back to the current seller details.
+        var parties = DocumentParties.Parse(order.SellerSnapshot);
+        PartyResponse? seller = parties?.Seller;
+        string timeZone = parties?.TimeZone ?? "UTC";
+        if (parties is null)
+        {
+            SellerRow? current = await connection.QuerySingleOrDefaultAsync<SellerRow>(new CommandDefinition(
+                $"SELECT {SellerRow.Columns} FROM ticketing.sellers s WHERE s.organization_id = @OrganizationId",
+                new { order.OrganizationId },
+                cancellationToken: cancellationToken));
+            seller = current?.ToParty();
+            timeZone = current?.TimeZone ?? "UTC";
+        }
 
         decimal subtotal = lines.Sum(l => l.Amount);
 
         return new OrderReceiptResponse(
             ReceiptNumber(order.OrderedAtUtc, order.OrderId),
             order.OrderId,
-            ((OrderStatus)order.Status).ToString(),
+            status.ToString(),
             order.OrderedAtUtc,
             order.PaidAtUtc,
-            seller?.ToParty(),
-            platform.Value.ToParty(),
+            seller,
+            parties?.Marketplace ?? platform.Value.ToParty(),
             new ReceiptBuyer(order.BuyerName.Trim(), order.BuyerEmail),
             lines,
             subtotal,
@@ -100,7 +121,8 @@ internal sealed class GetOrderReceiptQueryHandler(IDbConnectionFactory dbConnect
             order.Total - order.Discount,
             order.Refunded,
             order.Currency,
-            order.PaymentReference);
+            order.PaymentReference,
+            timeZone);
     }
 
     /// <summary>Stable, human-readable and unique: year of the order plus the order id's random tail.</summary>
@@ -115,6 +137,7 @@ internal sealed class GetOrderReceiptQueryHandler(IDbConnectionFactory dbConnect
         decimal Total,
         decimal Discount,
         string Currency,
+        string? SellerSnapshot,
         string BuyerName,
         string BuyerEmail,
         DateTime? PaidAtUtc,

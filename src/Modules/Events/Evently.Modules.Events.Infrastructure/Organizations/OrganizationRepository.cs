@@ -19,4 +19,6 @@ internal sealed class OrganizationRepository(EventsDbContext context) : IOrganiz
             .ToListAsync(cancellationToken);
 
     public void Insert(Organization organization) => context.Organizations.Add(organization);
+
+    public void InsertAgreementAcceptance(SellerAgreementAcceptance acceptance) => context.SellerAgreementAcceptances.Add(acceptance);
 }

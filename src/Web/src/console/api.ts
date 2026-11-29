@@ -50,6 +50,7 @@ export interface FeeStatementLine {
 export interface FeeStatement {
   year: number
   month: number
+  timeZone: string
   issuer: LegalParty
   lines: FeeStatementLine[]
 }

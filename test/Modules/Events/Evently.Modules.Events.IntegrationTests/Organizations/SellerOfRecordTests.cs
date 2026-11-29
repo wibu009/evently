@@ -5,6 +5,7 @@ using Evently.Modules.Events.Application.TicketTypes.CreateTicketType;
 using Evently.Modules.Events.Domain.Organizations;
 using Evently.Modules.Events.IntegrationTests.Abstractions;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 
 namespace Evently.Modules.Events.IntegrationTests.Organizations;
 
@@ -39,23 +40,23 @@ public class SellerOfRecordTests(IntegrationTestWebAppFactory factory) : BaseInt
     {
         Guid organizationId = await Sender.CreateOrganizationAsync(sellerReady: false);
 
-        Result early = await Sender.Send(new AcceptSellerAgreementCommand(CommandHelpers.ActorId, organizationId, SellerAgreement.CurrentVersion, null));
+        Result early = await Sender.Send(new AcceptSellerAgreementCommand(CommandHelpers.ActorId, organizationId, SellerAgreement.CurrentVersion, SellerAgreement.TextSha256, null));
         early.Error.Should().Be(OrganizationErrors.SellerProfileMissing);
 
         (await Sender.Send(new UpdateSellerProfileCommand(
-            CommandHelpers.ActorId, organizationId, SellerEntityType.Individual, "Nguyễn Văn An", "VN", "079123456789",
-            "12 Lê Lợi, Quận 1, TP. Hồ Chí Minh", "an@example.vn", VatRegistered: false))).IsSuccess.Should().BeTrue();
+            CommandHelpers.ActorId, organizationId, SellerEntityType.Individual, "Nguyen Van An", "VN", "079123456789",
+            "12 Le Loi St, District 1, Ho Chi Minh City", "an@example.vn", VatRegistered: false))).IsSuccess.Should().BeTrue();
 
-        Result stale = await Sender.Send(new AcceptSellerAgreementCommand(CommandHelpers.ActorId, organizationId, "2020-01-01", null));
+        Result stale = await Sender.Send(new AcceptSellerAgreementCommand(CommandHelpers.ActorId, organizationId, "2020-01-01", SellerAgreement.TextSha256, null));
         stale.Error.Should().Be(OrganizationErrors.SellerAgreementOutdated);
 
-        (await Sender.Send(new AcceptSellerAgreementCommand(CommandHelpers.ActorId, organizationId, SellerAgreement.CurrentVersion, "203.0.113.7")))
+        (await Sender.Send(new AcceptSellerAgreementCommand(CommandHelpers.ActorId, organizationId, SellerAgreement.CurrentVersion, SellerAgreement.TextSha256, "203.0.113.7", "Mozilla/5.0 test")))
             .IsSuccess.Should().BeTrue();
 
         SellerProfileResponse profile = (await Sender.Send(new GetSellerProfileQuery(CommandHelpers.ActorId, organizationId))).Value;
         profile.CanSellPaidTickets.Should().BeTrue();
         profile.AcceptedAgreementVersion.Should().Be(SellerAgreement.CurrentVersion);
-        profile.Seller!.LegalName.Should().Be("Nguyễn Văn An");
+        profile.Seller!.LegalName.Should().Be("Nguyen Van An");
         profile.Seller.CountryCode.Should().Be("VN");
     }
 
@@ -71,5 +72,60 @@ public class SellerOfRecordTests(IntegrationTestWebAppFactory factory) : BaseInt
 
         read.Error.Should().Be(OrganizationErrors.AccessDenied);
         write.Error.Should().Be(OrganizationErrors.AccessDenied);
+    }
+
+    [Fact]
+    public async Task Acceptance_QuotesTheExactText_AndIsKeptAsAppendOnlyEvidence()
+    {
+        Guid organizationId = await Sender.CreateOrganizationAsync(sellerReady: false);
+        (await Sender.Send(new UpdateSellerProfileCommand(
+            CommandHelpers.ActorId, organizationId, SellerEntityType.Business, "Evidence GmbH", "DE", "DE999",
+            "Street 1, Berlin", "b@evidence.test", VatRegistered: true))).IsSuccess.Should().BeTrue();
+
+        Result wrongText = await Sender.Send(new AcceptSellerAgreementCommand(
+            CommandHelpers.ActorId, organizationId, SellerAgreement.CurrentVersion, new string('0', 64), "198.51.100.1"));
+        wrongText.Error.Should().Be(OrganizationErrors.SellerAgreementOutdated);
+
+        (await Sender.Send(new AcceptSellerAgreementCommand(
+            CommandHelpers.ActorId, organizationId, SellerAgreement.CurrentVersion, SellerAgreement.TextSha256, "198.51.100.1", "Mozilla/5.0 evidence")))
+            .IsSuccess.Should().BeTrue();
+
+        SellerAgreementAcceptance record = await DbContext.Set<SellerAgreementAcceptance>().SingleAsync(a => a.OrganizationId == organizationId);
+        record.AgreementTextSha256.Should().Be(SellerAgreement.TextSha256);
+        record.ClientIp.Should().Be("198.51.100.1");
+        record.UserAgent.Should().Be("Mozilla/5.0 evidence");
+        record.SellerSnapshot.Should().Contain("Evidence GmbH");
+
+        Func<Task> tamper = () => DbContext.Database.ExecuteSqlRawAsync(
+            "UPDATE events.organization_seller_agreements SET client_ip = '0.0.0.0' WHERE organization_id = {0}", organizationId);
+        await tamper.Should().ThrowAsync<Exception>().WithMessage("*append-only*");
+    }
+
+    [Fact]
+    public async Task ChangingTheLegalIdentity_RequiresAcceptingAgain()
+    {
+        Guid organizationId = await Sender.CreateOrganizationAsync();
+        (await Sender.Send(new GetSellerProfileQuery(CommandHelpers.ActorId, organizationId))).Value.CanSellPaidTickets.Should().BeTrue();
+
+        (await Sender.Send(new UpdateSellerProfileCommand(
+            CommandHelpers.ActorId, organizationId, SellerEntityType.Business, "Renamed Promotions GmbH", "DE", "DE123456789",
+            "Teststraße 1, 10115 Berlin", "billing@evently.test", VatRegistered: true))).IsSuccess.Should().BeTrue();
+
+        SellerProfileResponse profile = (await Sender.Send(new GetSellerProfileQuery(CommandHelpers.ActorId, organizationId))).Value;
+        profile.CanSellPaidTickets.Should().BeFalse();
+        profile.AcceptedAgreementVersion.Should().BeNull();
+        profile.Seller!.TimeZone.Should().Be("Europe/Berlin");
+    }
+
+    [Fact]
+    public async Task CorrectingTheAddress_KeepsTheAcceptance()
+    {
+        Guid organizationId = await Sender.CreateOrganizationAsync();
+
+        (await Sender.Send(new UpdateSellerProfileCommand(
+            CommandHelpers.ActorId, organizationId, SellerEntityType.Business, "Test Promotions GmbH", "DE", "DE123456789",
+            "Neue Straße 9, 10115 Berlin", "accounts@evently.test", VatRegistered: true))).IsSuccess.Should().BeTrue();
+
+        (await Sender.Send(new GetSellerProfileQuery(CommandHelpers.ActorId, organizationId))).Value.CanSellPaidTickets.Should().BeTrue();
     }
 }

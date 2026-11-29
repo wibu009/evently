@@ -151,6 +151,15 @@ export interface SellerDetails {
   address: string
   billingEmail: string
   vatRegistered: boolean
+  /** IANA zone the seller's statement months are cut in. */
+  timeZone: string
+}
+
+/** The server-owned seller agreement; an acceptance quotes its version and SHA-256. */
+export interface SellerAgreementText {
+  version: string
+  textSha256: string
+  clauses: { title: string; body: string }[]
 }
 
 export interface SellerProfile {
@@ -175,6 +184,7 @@ export interface StatementMonth {
 
 export interface SellerStatement {
   year: number
+  timeZone: string
   seller: LegalParty | null
   marketplace: LegalParty
   currencies: { currency: string; months: StatementMonth[]; totals: Omit<StatementMonth, "month"> }[]

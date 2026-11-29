@@ -1,5 +1,6 @@
 using Evently.Common.Domain;
 using Evently.Modules.Events.Domain.Organizations;
+using Evently.Common.Domain.Organizations;
 using FluentAssertions;
 
 namespace Evently.Modules.Events.Domain.UnitTests.Organizations;
@@ -38,10 +39,45 @@ public class SellerProfileTests
 
         organization.UpdateSeller(
             SellerProfile.Create(SellerEntityType.Business, "Club GmbH", "DE", "DE123", "Street 1", "b@club.test", true).Value,
-            DateTime.UtcNow);
+            OrganizationRole.Owner,
+            DateTime.UtcNow).IsSuccess.Should().BeTrue();
         organization.CanSellPaidTickets.Should().BeFalse();
 
-        organization.AcceptSellerAgreement(SellerAgreement.CurrentVersion, Guid.NewGuid(), "10.0.0.1", DateTime.UtcNow).IsSuccess.Should().BeTrue();
+        organization.AcceptSellerAgreement(SellerAgreement.CurrentVersion, SellerAgreement.TextSha256, Guid.NewGuid(), "10.0.0.1", "ua", DateTime.UtcNow)
+            .IsSuccess.Should().BeTrue();
         organization.CanSellPaidTickets.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Finance_CanCorrectTheAddress_ButNotTheLegalIdentity()
+    {
+        Organization organization = Organization.Create("Club", "club-night", Guid.NewGuid(), "owner@club.test", DateTime.UtcNow).Value;
+        SellerProfile original = SellerProfile.Create(SellerEntityType.Business, "Club GmbH", "DE", "DE123", "Street 1", "b@club.test", true).Value;
+        organization.UpdateSeller(original, OrganizationRole.Owner, DateTime.UtcNow);
+        organization.AcceptSellerAgreement(SellerAgreement.CurrentVersion, SellerAgreement.TextSha256, Guid.NewGuid(), null, null, DateTime.UtcNow);
+
+        SellerProfile moved = SellerProfile.Create(SellerEntityType.Business, "Club GmbH", "DE", "DE123", "Street 2", "new@club.test", true).Value;
+        SellerProfile renamed = SellerProfile.Create(SellerEntityType.Business, "Other GmbH", "DE", "DE123", "Street 2", "new@club.test", true).Value;
+
+        organization.UpdateSeller(moved, OrganizationRole.Finance, DateTime.UtcNow).IsSuccess.Should().BeTrue();
+        organization.CanSellPaidTickets.Should().BeTrue();
+
+        organization.UpdateSeller(renamed, OrganizationRole.Finance, DateTime.UtcNow).Error.Should().Be(OrganizationErrors.SellerIdentityOwnersOnly);
+        organization.Seller!.LegalName.Should().Be("Club GmbH");
+    }
+
+    [Fact]
+    public void TimeZone_DefaultsByCountry_AndRejectsUnknownZones()
+    {
+        SellerProfile.Create(SellerEntityType.Business, "Company A", "VN", "0312345678", "HCMC", "a@b.vn", false).Value.TimeZone.Should().Be("Asia/Ho_Chi_Minh");
+        SellerProfile.Create(SellerEntityType.Individual, "Jane", "US", null, "Austin", "j@x.us", false, "America/Chicago").Value.TimeZone.Should().Be("America/Chicago");
+        SellerProfile.Create(SellerEntityType.Individual, "Jane", "US", null, "Austin", "j@x.us", false, "Mars/Olympus").IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AgreementHash_IsStable_AndCoversTheText()
+    {
+        SellerAgreement.TextSha256.Should().MatchRegex("^[0-9a-f]{64}$");
+        SellerAgreement.Clauses.Should().NotBeEmpty();
     }
 }

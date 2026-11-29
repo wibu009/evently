@@ -74,7 +74,7 @@ export function StatementPage() {
       <header className="mb-8 border-b-2 border-border-strong pb-6">
         <p className="label-micro">Seller statement</p>
         <h1 className="font-display text-4xl font-extrabold tracking-tight">Year {data.year}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Generated {formatDateTime(data.generatedAtUtc)} (UTC ledger dates)</p>
+        <p className="mt-1 text-sm text-muted-foreground">Generated {formatDateTime(data.generatedAtUtc)} · months cut in {data.timeZone.replaceAll("_", " ")}</p>
         <div className="mt-6 grid gap-6 sm:grid-cols-2">
           <Party label="Seller of record" party={data.seller} />
           <Party label="Marketplace (collects payment for the seller)" party={data.marketplace} />

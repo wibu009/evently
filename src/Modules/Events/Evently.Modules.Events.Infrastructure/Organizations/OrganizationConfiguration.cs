@@ -23,6 +23,7 @@ internal sealed class OrganizationConfiguration : IEntityTypeConfiguration<Organ
             seller.Property(s => s.Address).HasColumnName("seller_address").HasMaxLength(SellerProfile.MaxAddressLength);
             seller.Property(s => s.BillingEmail).HasColumnName("seller_billing_email").HasMaxLength(SellerProfile.MaxEmailLength);
             seller.Property(s => s.VatRegistered).HasColumnName("seller_vat_registered");
+            seller.Property(s => s.TimeZone).HasColumnName("seller_time_zone").HasMaxLength(64);
         });
 
         builder.Property(o => o.SellerAgreementVersion).HasMaxLength(20);

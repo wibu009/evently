@@ -44,7 +44,8 @@ internal sealed class UpdateSellerProfileEndpoint : IEndpoint
                     request.TaxId,
                     request.Address,
                     request.BillingEmail,
-                    request.VatRegistered));
+                    request.VatRegistered,
+                    request.TimeZone));
 
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
@@ -61,7 +62,8 @@ internal sealed class UpdateSellerProfileEndpoint : IEndpoint
         string? TaxId,
         string Address,
         string BillingEmail,
-        bool VatRegistered);
+        bool VatRegistered,
+        string? TimeZone);
 }
 
 internal sealed class AcceptSellerAgreementEndpoint : IEndpoint
@@ -70,9 +72,12 @@ internal sealed class AcceptSellerAgreementEndpoint : IEndpoint
     {
         app.MapPost("organizations/{id:guid}/seller/agreement", async (Guid id, Request request, HttpContext http, ICurrentActor actor, ISender sender) =>
             {
-                // Evidence of acceptance: the client address as seen by the API (behind a proxy, configure forwarded headers).
-                string? ip = http.Connection.RemoteIpAddress?.ToString();
-                Result result = await sender.Send(new AcceptSellerAgreementCommand(actor.Id, id, request.Version, ip));
+                // Evidence of acceptance: the real client address (trusted proxies only, see ForwardedHeaders) and client.
+                // Behind the gateway this is the forwarded client address; IPv4 clients arrive IPv6-mapped.
+                System.Net.IPAddress? remote = http.Connection.RemoteIpAddress;
+                string? ip = remote is { IsIPv4MappedToIPv6: true } ? remote.MapToIPv4().ToString() : remote?.ToString();
+                string? userAgent = http.Request.Headers.UserAgent.ToString();
+                Result result = await sender.Send(new AcceptSellerAgreementCommand(actor.Id, id, request.Version, request.TextSha256, ip, userAgent));
 
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
@@ -82,5 +87,22 @@ internal sealed class AcceptSellerAgreementEndpoint : IEndpoint
             .WithSummary("An owner accepts the current seller agreement for the organization");
     }
 
-    internal sealed record Request(string Version);
+    internal sealed record Request(string Version, string? TextSha256);
+}
+
+internal sealed class GetSellerAgreementEndpoint : IEndpoint
+{
+    public void MapEndpoint(IEndpointRouteBuilder app)
+    {
+        app.MapGet("seller-agreement", async (ISender sender) =>
+            {
+                Result<SellerAgreementResponse> result = await sender.Send(new GetSellerAgreementQuery());
+
+                return result.Match(Results.Ok, ApiResults.Problem);
+            })
+            .RequireAuthorization(AppPolicies.Organizer)
+            .WithTags(Tags.Organizations)
+            .WithName("Get Seller Agreement")
+            .WithSummary("The current seller agreement text, version and SHA-256 an acceptance must quote");
+    }
 }

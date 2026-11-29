@@ -9,4 +9,6 @@ public interface IOrganizationRepository
     Task<IReadOnlyList<Organization>> GetWithPendingInvitationAsync(string email, CancellationToken cancellationToken = default);
 
     void Insert(Organization organization);
+
+    void InsertAgreementAcceptance(SellerAgreementAcceptance acceptance);
 }

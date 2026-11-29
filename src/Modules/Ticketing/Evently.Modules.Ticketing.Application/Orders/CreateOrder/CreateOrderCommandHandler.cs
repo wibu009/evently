@@ -12,6 +12,7 @@ using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Payments;
 using Evently.Modules.Ticketing.Domain.PromoCodes;
+using Evently.Modules.Ticketing.Application.Statements;
 using Microsoft.Extensions.Options;
 
 namespace Evently.Modules.Ticketing.Application.Orders.CreateOrder;
@@ -39,6 +40,7 @@ internal sealed class CreateOrderCommandHandler(
     IDateTimeProvider dateTimeProvider,
     IPaymentGateway paymentGateway,
     IOptions<OrdersOptions> ordersOptions,
+    IOptions<PlatformEntityOptions> platform,
     IUnitOfWork unitOfWork)
     : ICommandHandler<CreateOrderCommand, Guid>
 {
@@ -109,6 +111,13 @@ internal sealed class CreateOrderCommandHandler(
                 return Result.Failure<Guid>(TicketTypeErrors.NotFound(cartItem.TicketTypeId));
             }
 
+            // The limit may have dropped (or the cart been edited elsewhere) since the items were added.
+            Result withinLimit = ticketType.CheckOrderLimit(cart.Items.Where(i => i.TicketTypeId == ticketType.Id).Sum(i => i.Quantity));
+            if (withinLimit.IsFailure)
+            {
+                return Result.Failure<Guid>(withinLimit.Error);
+            }
+
             Result result = ticketType.UpdateQuantity(cartItem.Quantity);
             if (result.IsFailure)
             {
@@ -137,6 +146,10 @@ internal sealed class CreateOrderCommandHandler(
                 return Result.Failure<Guid>(applyResult.Error);
             }
         }
+
+        // Freeze who sold this order: documents print this snapshot, never today's seller details.
+        SellerSnapshot? seller = await sellerStore.GetAsync(organizationId, cancellationToken);
+        order.FreezeSellerSnapshot(DocumentParties.Freeze(seller, platform.Value, utcNow));
 
         orderRepository.Insert(order);
 

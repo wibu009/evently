@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Runtime.CompilerServices;
 using Dapper;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
@@ -11,7 +12,8 @@ namespace Evently.Modules.Ticketing.Application.Statements;
 
 /// <summary>
 /// A seller's annual statement from the append-only revenue ledger: per month and currency, what fans paid, what was
-/// refunded, Evently's fee and what the seller keeps. Refund lines are negative, so every column already nets out.
+/// refunded, Evently's fee and what the seller keeps. Months are calendar months in the seller's own time zone; the
+/// seller block is the identity frozen on the period's latest order. Refund lines are negative, so columns net out.
 /// </summary>
 public sealed record GetSellerStatementQuery(Guid ActorId, Guid OrganizationId, int Year)
     : IQuery<SellerStatementResponse>, IOrganizationScoped
@@ -21,6 +23,7 @@ public sealed record GetSellerStatementQuery(Guid ActorId, Guid OrganizationId, 
 
 public sealed record SellerStatementResponse(
     int Year,
+    string TimeZone,
     PartyResponse? Seller,
     PartyResponse Marketplace,
     IReadOnlyList<StatementCurrency> Currencies,
@@ -32,17 +35,31 @@ public sealed record StatementMonth(int Month, decimal Tickets, decimal Sales, d
 
 public sealed record StatementTotals(decimal Tickets, decimal Sales, decimal Refunds, decimal Gross, decimal Fees, decimal Net, int Orders);
 
+internal static class StatementSql
+{
+    /// <summary>The seller's time zone and current identity (fallback for periods without a frozen snapshot).</summary>
+    internal static async Task<SellerRow?> CurrentSellerAsync(DbConnection connection, Guid organizationId, CancellationToken cancellationToken) =>
+        await connection.QuerySingleOrDefaultAsync<SellerRow>(new CommandDefinition(
+            $"SELECT {SellerRow.Columns} FROM ticketing.sellers s WHERE s.organization_id = @OrganizationId",
+            new { OrganizationId = organizationId },
+            cancellationToken: cancellationToken));
+}
+
 internal sealed class GetSellerStatementQueryHandler(IDbConnectionFactory dbConnectionFactory, IOptions<PlatformEntityOptions> platform)
     : IQueryHandler<GetSellerStatementQuery, SellerStatementResponse>
 {
     public async Task<Result<SellerStatementResponse>> Handle(GetSellerStatementQuery request, CancellationToken cancellationToken)
     {
-        var from = new DateTime(request.Year, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        await using DbConnection connection = await dbConnectionFactory.OpenConnectionAsync(cancellationToken);
 
-        // kind 0 = sale (positive), 1 = refund (negative amounts).
+        SellerRow? current = await StatementSql.CurrentSellerAsync(connection, request.OrganizationId, cancellationToken);
+        TimeZoneInfo zone = StatementPeriod.Zone(current?.TimeZone);
+        (DateTime from, DateTime to) = StatementPeriod.Of(request.Year, null, zone);
+
+        // kind 0 = sale (positive), 1 = refund (negative amounts). Months are local to the seller.
         const string sql =
             """
-            SELECT currency AS Currency, EXTRACT(MONTH FROM occurred_at_utc)::int AS Month,
+            SELECT currency AS Currency, EXTRACT(MONTH FROM occurred_at_utc AT TIME ZONE @Tz)::int AS Month,
                    SUM(quantity) AS Tickets,
                    COALESCE(SUM(gross) FILTER (WHERE kind = 0), 0) AS Sales,
                    COALESCE(-SUM(gross) FILTER (WHERE kind = 1), 0) AS Refunds,
@@ -50,29 +67,32 @@ internal sealed class GetSellerStatementQueryHandler(IDbConnectionFactory dbConn
                    COUNT(DISTINCT order_id) FILTER (WHERE kind = 0)::int AS Orders
             FROM ticketing.revenue_ledger
             WHERE organization_id = @OrganizationId AND occurred_at_utc >= @From AND occurred_at_utc < @To
-            GROUP BY currency, EXTRACT(MONTH FROM occurred_at_utc)
-            ORDER BY currency, Month
+            GROUP BY currency, 2
+            ORDER BY currency, 2
             """;
-
-        await using DbConnection connection = await dbConnectionFactory.OpenConnectionAsync(cancellationToken);
 
         List<MonthRow> rows = (await connection.QueryAsync<MonthRow>(new CommandDefinition(
             sql,
-            new { request.OrganizationId, From = from, To = from.AddYears(1) },
+            new { request.OrganizationId, From = from, To = to, Tz = StatementPeriod.SqlName(zone) },
             cancellationToken: cancellationToken))).AsList();
 
-        SellerRow? seller = await connection.QuerySingleOrDefaultAsync<SellerRow>(new CommandDefinition(
-            $"SELECT {SellerRow.Columns} FROM ticketing.sellers s WHERE s.organization_id = @OrganizationId",
-            new { request.OrganizationId },
-            cancellationToken: cancellationToken));
+        const string snapshotSql =
+            """
+            SELECT seller_snapshot::text FROM ticketing.orders
+            WHERE organization_id = @OrganizationId AND created_at_utc >= @From AND created_at_utc < @To AND seller_snapshot IS NOT NULL
+            ORDER BY created_at_utc DESC
+            LIMIT 1
+            """;
+        var frozen = DocumentParties.Parse(await connection.ExecuteScalarAsync<string?>(new CommandDefinition(
+            snapshotSql,
+            new { request.OrganizationId, From = from, To = to },
+            cancellationToken: cancellationToken)));
 
         var currencies = rows
             .GroupBy(r => r.Currency, StringComparer.Ordinal)
             .Select(g =>
             {
-                var months = g
-                    .Select(r => new StatementMonth(r.Month, r.Tickets, r.Sales, r.Refunds, r.Gross, r.Fees, r.Net, r.Orders))
-                    .ToList();
+                var months = g.Select(r => new StatementMonth(r.Month, r.Tickets, r.Sales, r.Refunds, r.Gross, r.Fees, r.Net, r.Orders)).ToList();
 
                 return new StatementCurrency(
                     g.Key,
@@ -88,23 +108,33 @@ internal sealed class GetSellerStatementQueryHandler(IDbConnectionFactory dbConn
             })
             .ToList();
 
-        return new SellerStatementResponse(request.Year, seller?.ToParty(), platform.Value.ToParty(), currencies, DateTime.UtcNow);
+        return new SellerStatementResponse(
+            request.Year,
+            StatementPeriod.SqlName(zone),
+            frozen?.Seller ?? current?.ToParty(),
+            frozen?.Marketplace ?? platform.Value.ToParty(),
+            currencies,
+            DateTime.UtcNow);
     }
 
     private sealed record MonthRow(string Currency, int Month, decimal Tickets, decimal Sales, decimal Refunds, decimal Gross, decimal Fees, decimal Net, int Orders);
 }
 
-/// <summary>Every ledger line of an organization in a period — the source document behind the statement (CSV export).</summary>
-public sealed record GetLedgerLinesQuery(Guid ActorId, Guid OrganizationId, DateTime FromUtc, DateTime ToUtc)
-    : IQuery<IReadOnlyList<LedgerLineResponse>>, IOrganizationScoped
+/// <summary>
+/// Every ledger line of an organization in a year (or one month) of the seller's own calendar — the source document
+/// behind the statement. Streamed straight from the database, so there is no size cap and nothing is silently cut.
+/// </summary>
+public sealed record GetLedgerLinesQuery(Guid ActorId, Guid OrganizationId, int Year, int? Month = null)
+    : IQuery<LedgerExport>, IOrganizationScoped
 {
-    public const int MaxLines = 50_000;
-
     public OrganizationCapability RequiredCapability => OrganizationCapability.ViewSales;
 }
 
+public sealed record LedgerExport(string TimeZone, string PeriodLabel, IAsyncEnumerable<LedgerLineResponse> Lines);
+
 public sealed record LedgerLineResponse(
     DateTime OccurredAtUtc,
+    DateTime OccurredAtLocal,
     string Kind,
     string ReceiptNumber,
     Guid OrderId,
@@ -117,9 +147,29 @@ public sealed record LedgerLineResponse(
     string Currency);
 
 internal sealed class GetLedgerLinesQueryHandler(IDbConnectionFactory dbConnectionFactory)
-    : IQueryHandler<GetLedgerLinesQuery, IReadOnlyList<LedgerLineResponse>>
+    : IQueryHandler<GetLedgerLinesQuery, LedgerExport>
 {
-    public async Task<Result<IReadOnlyList<LedgerLineResponse>>> Handle(GetLedgerLinesQuery request, CancellationToken cancellationToken)
+    public async Task<Result<LedgerExport>> Handle(GetLedgerLinesQuery request, CancellationToken cancellationToken)
+    {
+        TimeZoneInfo zone;
+        await using (DbConnection connection = await dbConnectionFactory.OpenConnectionAsync(cancellationToken))
+        {
+            SellerRow? seller = await StatementSql.CurrentSellerAsync(connection, request.OrganizationId, cancellationToken);
+            zone = StatementPeriod.Zone(seller?.TimeZone);
+        }
+
+        (DateTime from, DateTime to) = StatementPeriod.Of(request.Year, request.Month, zone);
+        string label = request.Month is >= 1 and <= 12 ? $"{request.Year}-{request.Month:00}" : $"{request.Year}";
+
+        return new LedgerExport(StatementPeriod.SqlName(zone), label, StreamAsync(request.OrganizationId, from, to, zone, cancellationToken));
+    }
+
+    private async IAsyncEnumerable<LedgerLineResponse> StreamAsync(
+        Guid organizationId,
+        DateTime from,
+        DateTime to,
+        TimeZoneInfo zone,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         const string sql =
             """
@@ -130,21 +180,18 @@ internal sealed class GetLedgerLinesQueryHandler(IDbConnectionFactory dbConnecti
             JOIN ticketing.orders o ON o.id = r.order_id
             LEFT JOIN ticketing.ticket_types tt ON tt.id = r.ticket_type_id
             LEFT JOIN ticketing.events e ON e.id = r.event_id
-            WHERE r.organization_id = @OrganizationId AND r.occurred_at_utc >= @FromUtc AND r.occurred_at_utc < @ToUtc
+            WHERE r.organization_id = @OrganizationId AND r.occurred_at_utc >= @From AND r.occurred_at_utc < @To
             ORDER BY r.occurred_at_utc, r.id
-            LIMIT @Max
             """;
 
         await using DbConnection connection = await dbConnectionFactory.OpenConnectionAsync(cancellationToken);
 
-        IEnumerable<LineRow> rows = await connection.QueryAsync<LineRow>(new CommandDefinition(
-            sql,
-            new { request.OrganizationId, request.FromUtc, request.ToUtc, Max = GetLedgerLinesQuery.MaxLines },
-            cancellationToken: cancellationToken));
-
-        return rows
-            .Select(r => new LedgerLineResponse(
+        await foreach (LineRow r in connection.QueryUnbufferedAsync<LineRow>(sql, new { OrganizationId = organizationId, From = from, To = to })
+                           .WithCancellation(cancellationToken))
+        {
+            yield return new LedgerLineResponse(
                 r.OccurredAtUtc,
+                TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(r.OccurredAtUtc, DateTimeKind.Utc), zone),
                 r.Kind == 0 ? "Sale" : "Refund",
                 GetOrderReceiptQueryHandler.ReceiptNumber(r.OrderedAtUtc, r.OrderId),
                 r.OrderId,
@@ -154,8 +201,8 @@ internal sealed class GetLedgerLinesQueryHandler(IDbConnectionFactory dbConnecti
                 r.Gross,
                 r.Fee,
                 r.Net,
-                r.Currency))
-            .ToList();
+                r.Currency);
+        }
     }
 
     private sealed record LineRow(
@@ -173,12 +220,13 @@ internal sealed class GetLedgerLinesQueryHandler(IDbConnectionFactory dbConnecti
 }
 
 /// <summary>
-/// Evently's fee statement for one month: per seller and currency, the fees Evently earned (net of fee refunds),
-/// with the seller's legal details — the basis for Evently's own invoices (e-invoices) for its platform fee.
+/// Evently's fee statement for one month of Evently's own calendar (the platform's time zone): per seller and currency,
+/// the fees Evently earned (net of fee refunds), with the seller identity frozen on the month's latest order — the basis
+/// for Evently's own invoices (e-invoices) for its platform fee.
 /// </summary>
 public sealed record GetPlatformFeeStatementQuery(int Year, int Month) : IQuery<PlatformFeeStatementResponse>;
 
-public sealed record PlatformFeeStatementResponse(int Year, int Month, PartyResponse Issuer, IReadOnlyList<FeeStatementLine> Lines);
+public sealed record PlatformFeeStatementResponse(int Year, int Month, string TimeZone, PartyResponse Issuer, IReadOnlyList<FeeStatementLine> Lines);
 
 public sealed record FeeStatementLine(
     Guid OrganizationId,
@@ -201,38 +249,50 @@ internal sealed class GetPlatformFeeStatementQueryHandler(IDbConnectionFactory d
             return Result.Failure<PlatformFeeStatementResponse>(Error.Problem("Statements.InvalidPeriod", "Choose a valid month"));
         }
 
-        var from = new DateTime(request.Year, request.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        TimeZoneInfo zone = StatementPeriod.Zone(platform.Value.TimeZone);
+        (DateTime from, DateTime to) = StatementPeriod.Of(request.Year, request.Month, zone);
 
         string sql =
             $"""
-            SELECT r.organization_id AS OrganizationId, r.currency AS Currency, SUM(r.quantity) AS Tickets, SUM(r.gross) AS Gross,
-                   COALESCE(SUM(r.fee) FILTER (WHERE r.kind = 0), 0) AS Fees,
-                   COALESCE(-SUM(r.fee) FILTER (WHERE r.kind = 1), 0) AS FeeRefunds,
-                   SUM(r.fee) AS NetFees,
-                   COUNT(DISTINCT r.order_id) FILTER (WHERE r.kind = 0)::int AS Orders,
-                   s.organization_id IS NOT NULL AS HasSeller,
+            WITH fees AS (
+                SELECT r.organization_id, r.currency, SUM(r.quantity) AS tickets, SUM(r.gross) AS gross,
+                       COALESCE(SUM(r.fee) FILTER (WHERE r.kind = 0), 0) AS fees,
+                       COALESCE(-SUM(r.fee) FILTER (WHERE r.kind = 1), 0) AS fee_refunds,
+                       SUM(r.fee) AS net_fees,
+                       COUNT(DISTINCT r.order_id) FILTER (WHERE r.kind = 0)::int AS orders
+                FROM ticketing.revenue_ledger r
+                WHERE r.occurred_at_utc >= @From AND r.occurred_at_utc < @To
+                GROUP BY r.organization_id, r.currency),
+            frozen AS (
+                SELECT DISTINCT ON (o.organization_id) o.organization_id, o.seller_snapshot::text AS snapshot
+                FROM ticketing.orders o
+                WHERE o.created_at_utc >= @From AND o.created_at_utc < @To AND o.seller_snapshot IS NOT NULL
+                ORDER BY o.organization_id, o.created_at_utc DESC)
+            SELECT f.organization_id AS OrganizationId, f.currency AS Currency, f.tickets AS Tickets, f.gross AS Gross,
+                   f.fees AS Fees, f.fee_refunds AS FeeRefunds, f.net_fees AS NetFees, f.orders AS Orders,
+                   fr.snapshot AS Snapshot, s.organization_id IS NOT NULL AS HasSeller,
                    {SellerRow.Columns}
-            FROM ticketing.revenue_ledger r
-            LEFT JOIN ticketing.sellers s ON s.organization_id = r.organization_id
-            WHERE r.occurred_at_utc >= @From AND r.occurred_at_utc < @To
-            GROUP BY r.organization_id, r.currency, s.organization_id
-            ORDER BY SUM(r.fee) DESC
+            FROM fees f
+            LEFT JOIN frozen fr ON fr.organization_id = f.organization_id
+            LEFT JOIN ticketing.sellers s ON s.organization_id = f.organization_id
+            ORDER BY f.net_fees DESC
             """;
 
         await using DbConnection connection = await dbConnectionFactory.OpenConnectionAsync(cancellationToken);
 
         IEnumerable<FeeRow> rows = await connection.QueryAsync<FeeRow>(
-            new CommandDefinition(sql, new { From = from, To = from.AddMonths(1) }, cancellationToken: cancellationToken));
+            new CommandDefinition(sql, new { From = from, To = to }, cancellationToken: cancellationToken));
 
         return new PlatformFeeStatementResponse(
             request.Year,
             request.Month,
+            StatementPeriod.SqlName(zone),
             platform.Value.ToParty(),
             rows.Select(r => new FeeStatementLine(
                     r.OrganizationId,
-                    r.HasSeller
-                        ? new SellerRow(r.OrganizationName!, r.EntityType ?? 0, r.LegalName!, r.CountryCode!, r.TaxId, r.Address!, r.BillingEmail!, r.VatRegistered ?? false).ToParty()
-                        : null,
+                    DocumentParties.Parse(r.Snapshot)?.Seller ?? (r.HasSeller
+                        ? new SellerRow(r.OrganizationName!, r.EntityType ?? 0, r.LegalName!, r.CountryCode!, r.TaxId, r.Address!, r.BillingEmail!, r.VatRegistered ?? false, r.TimeZone ?? "UTC").ToParty()
+                        : null),
                     r.Currency,
                     r.Tickets,
                     r.Gross,
@@ -252,6 +312,7 @@ internal sealed class GetPlatformFeeStatementQueryHandler(IDbConnectionFactory d
         decimal FeeRefunds,
         decimal NetFees,
         int Orders,
+        string? Snapshot,
         bool HasSeller,
         string? OrganizationName,
         int? EntityType,
@@ -260,5 +321,6 @@ internal sealed class GetPlatformFeeStatementQueryHandler(IDbConnectionFactory d
         string? TaxId,
         string? Address,
         string? BillingEmail,
-        bool? VatRegistered);
+        bool? VatRegistered,
+        string? TimeZone);
 }

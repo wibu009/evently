@@ -31,7 +31,8 @@ internal static class CommandHelpers
         var organizationId = Guid.CreateVersion7();
         Result seller = await sender.Send(new ApplySellerChangeCommand(
             new SellerSnapshot(organizationId, "Test Promotions", 1, "Test Promotions GmbH", "DE", "DE123456789",
-                "Teststraße 1, 10115 Berlin", "billing@evently.test", VatRegistered: true, CanSellPaidTickets: true),
+                "Teststraße 1, 10115 Berlin", "billing@evently.test", VatRegistered: true,
+                Evently.Common.Domain.Organizations.SellerAgreementVersion.Current, "Europe/Berlin"),
             DateTime.UtcNow));
         seller.IsSuccess.Should().BeTrue();
 

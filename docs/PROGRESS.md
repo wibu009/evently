@@ -1,7 +1,7 @@
 # Evently — progress log (handoff)
 
 > Living log so any agent can pick up the work. Update after every meaningful step.
-> Product direction: `docs/marketplace-plan.md` (Vietnamese). Nothing is committed yet — the whole
+> Product direction: `docs/marketplace-plan.md`. Nothing is committed yet — the whole
 > working tree is uncommitted on branch `develop` (some of `src/Web/src` is `git add`-staged from file moves).
 
 ## How to build / test
@@ -339,6 +339,43 @@ the SBV payment-intermediary licence question and the agreement text need review
 
 - Note for testers: one realm = one Keycloak session per browser. Signed in as the organizer, the Console shows the
   staff-only page; use "Use a different account" (or a private window per app).
+
+## Done: batch 1 — B1 bugs + A1 seller-of-record hardening (2026-11-29)
+- **B1.1 max per order** is enforced in Ticketing: `TicketType.MaxPerOrder` (default 10) replicated from Events
+  (`TicketTypeModel.MaxPerOrder` on publish, `TicketTypeOrderLimitChangedIntegrationEvent` on edit). Cart add counts
+  what's already in the cart; CreateOrder re-checks per tier → `TicketTypes.MaxPerOrderExceeded`. NB: the locked
+  read in `TicketTypeRepository.GetWithLockAsync` lists columns by hand; add new columns there too.
+- **B1.2 free tiers**: price ≥ 0 in both modules' validators. Free tiers need no seller profile; a zero-total order
+  skips the gateway and is Paid immediately. Studio shows "Free".
+- **A1.1 frozen parties**: `orders.seller_snapshot` (jsonb, `DocumentParties`: seller + marketplace + time zone +
+  frozen-at) written once at CreateOrder. The receipt reads it (falls back to the live seller for older orders);
+  statements and the fee statement use the latest snapshot in the period.
+- **A1.2 owner-only identity**: entity type, legal name, country, tax ID and VAT flag can only be set or changed by an
+  owner (`Organizations.SellerIdentityOwnersOnly`); changing them clears the acceptance (paid sales pause until
+  re-accepted). Finance can still fix address, billing email and time zone. Renaming the organization re-publishes
+  the seller (trading name on documents).
+- **A1.3** Ticketing keeps `accepted_agreement_version` instead of a `can_sell_paid_tickets` flag and compares it
+  with `SellerAgreementVersion.Current` (Common.Domain), so a new agreement version stops sales everywhere at once.
+- **A1.4 evidence**: `events.organization_seller_agreements` — one row per acceptance: version, SHA-256 of the exact
+  text, user, time, client IP, user agent, seller snapshot. Append-only by DB trigger (UPDATE/DELETE raise). The
+  agreement text now lives on the server (`SellerAgreement.Clauses`, `GET seller-agreement`); the client must quote
+  version + hash or the acceptance is refused. Real client IPs: `UseForwardedHeaders` in Api, Ticketing and Gateway,
+  trusting only `ForwardedHeaders:KnownNetworks/KnownProxies` (dev: private Docker ranges). **Prod TODO**: set the
+  real proxy ranges, and revoke TRUNCATE on that table from the app's DB role (row triggers don't fire on TRUNCATE;
+  the test reset relies on that).
+- **A1.5** receipts only for Paid/Refunded orders (`Orders.ReceiptNotIssued`, 409; the storefront shows "No receipt
+  yet"); ledger.csv is streamed (`QueryUnbufferedAsync`, no row cap) with `occurred_at_local` + `time_zone`;
+  statement months are cut in the seller's zone (`SellerProfile.TimeZone`, default by country, VN →
+  Asia/Ho_Chi_Minh), Evently's fee statement in `Ticketing:Platform:TimeZone` (Asia/Ho_Chi_Minh).
+- Migrations: Events `Seller_Agreement_History_And_Time_Zone` (backfills zones by country, installs the trigger);
+  Ticketing `Seller_Version_Order_Snapshot_Order_Limit` (carries old `can_sell_paid_tickets` over as version
+  2026-11-29, then drops it).
+- UI: Studio Legal & tax renders the server agreement + hash, time-zone picker, identity fields locked for
+  non-owners, warning when a change will void the acceptance; statement/receipt/fee statement show the zone.
+- Tests added: domain (Finance vs owner, time-zone defaults, hash), Events IT (hash mismatch refused, history row +
+  trigger, identity change resets, address change keeps), Ticketing IT (snapshot frozen, no receipt when pending,
+  per-order limit across cart adds, free tickets need no seller and are Paid).
+- Next per roadmap: batch 2 = A2 (BYOPG) + A3 (safe harbor); batch 3 = B3 (CI/CD + rate limiting), then B2.
 
 ## Decision: multi-tenancy
 Marketplace with SaaS-style organizer side. **Logical multi-tenancy**: shared DB + shared schema,
