@@ -349,7 +349,7 @@ services:
 
   evently.trace:
     logging: *logging
-    image: jaegertracing/all-in-one:1.72.0
+    image: jaegertracing/all-in-one:1.76.0
     container_name: evently.jaeger
     # Traces are kept in memory; without a limit they grow until a restart.
     command: ["--memory.max-traces=5000"]
