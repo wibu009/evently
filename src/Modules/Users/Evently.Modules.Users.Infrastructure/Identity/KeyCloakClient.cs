@@ -4,6 +4,8 @@ namespace Evently.Modules.Users.Infrastructure.Identity;
 
 internal sealed class KeyCloakClient(HttpClient httpClient)
 {
+    private static readonly string[] NewPasswordActions = ["UPDATE_PASSWORD"];
+
     internal async Task<string> RegisterUserAsync(UserRepresentation user,
         CancellationToken cancellationToken = default)
     {
@@ -49,6 +51,35 @@ internal sealed class KeyCloakClient(HttpClient httpClient)
 
         response.EnsureSuccessStatusCode();
     }
+
+    internal async Task DeletePasswordsAsync(string identityId, CancellationToken cancellationToken = default)
+    {
+        string credentials = $"users/{Uri.EscapeDataString(identityId)}/credentials";
+
+        List<StoredCredential> stored = await httpClient.GetFromJsonAsync<List<StoredCredential>>(credentials, cancellationToken) ?? [];
+        foreach (StoredCredential password in stored.Where(c => c.Type == "password"))
+        {
+            HttpResponseMessage response = await httpClient.DeleteAsync($"{credentials}/{Uri.EscapeDataString(password.Id)}", cancellationToken);
+            response.EnsureSuccessStatusCode();
+        }
+    }
+
+    internal async Task EndSessionsAsync(string identityId, CancellationToken cancellationToken = default)
+    {
+        HttpResponseMessage response = await httpClient.PostAsync($"users/{Uri.EscapeDataString(identityId)}/logout", content: null, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    internal async Task SendNewPasswordEmailAsync(string identityId, CancellationToken cancellationToken = default)
+    {
+        HttpResponseMessage response = await httpClient.PutAsJsonAsync(
+            $"users/{Uri.EscapeDataString(identityId)}/execute-actions-email",
+            NewPasswordActions,
+            cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    private sealed record StoredCredential(string Id, string Type);
 
     private static string ExtractIdentityIdFromLocationHeader(HttpResponseMessage httpResponseMessage)
     {

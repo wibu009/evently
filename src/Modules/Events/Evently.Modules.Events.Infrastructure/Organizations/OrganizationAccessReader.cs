@@ -14,7 +14,7 @@ internal sealed class OrganizationAccessReader(IDbConnectionFactory dbConnection
         """
         SELECT o.id AS OrganizationId, m.role AS Role, o.status AS Status
         FROM events.organizations o
-        JOIN events.organization_members m ON m.organization_id = o.id AND m.user_id = @ActorId
+        JOIN events.organization_members m ON m.organization_id = o.id AND m.user_id = @ActorId AND m.is_member = TRUE
         """;
 
     public Task<OrganizationAccessGrant?> ForOrganizationAsync(Guid actorId, Guid organizationId, CancellationToken cancellationToken = default) =>

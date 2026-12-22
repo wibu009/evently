@@ -1,4 +1,5 @@
 using Evently.Common.Domain;
+using Evently.Common.Domain.Design;
 using Evently.Modules.Events.Domain.Events;
 
 #pragma warning disable CA1054 // Background image URLs are stored as validated strings by design (EF-mapped value, validated as absolute http(s) at the application boundary).
@@ -101,12 +102,13 @@ public sealed class TicketType :Entity
 
         if (!string.IsNullOrWhiteSpace(backgroundImageUrl))
         {
-            if (backgroundImageUrl.Trim().Length > 500)
+            Result<MediaSource> image = EventMedia.Parse(backgroundImageUrl, EventMediaKind.Image);
+            if (image.IsFailure)
             {
                 return Result.Failure(TicketTypeErrors.InvalidBackgroundImageUrl);
             }
 
-            BackgroundImageUrl = backgroundImageUrl.Trim();
+            BackgroundImageUrl = image.Value.Url;
         }
         else
         {

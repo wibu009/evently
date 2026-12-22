@@ -15,5 +15,11 @@ public sealed record CreatePromoCodeCommand(
     DateTime? ValidFromUtc,
     DateTime? ValidUntilUtc) : ICommand<Guid>, IOrganizationScoped
 {
+    private const int PercentageDiscount = 0;
+    private const decimal LargePercentage = 50m;
+
     public OrganizationCapability RequiredCapability => OrganizationCapability.ManagePromotions;
+
+    /// <summary>Half the price or more. A fixed amount counts too: it can be more than the ticket costs.</summary>
+    public bool IsLargeDiscount => DiscountType != PercentageDiscount || DiscountValue >= LargePercentage;
 }

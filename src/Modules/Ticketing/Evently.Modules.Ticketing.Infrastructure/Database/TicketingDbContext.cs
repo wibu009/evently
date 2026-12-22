@@ -35,8 +35,8 @@ public sealed class TicketingDbContext(DbContextOptions<TicketingDbContext> opti
     internal DbSet<Order> Orders { get; set; }
     internal DbSet<OrderItem> OrderItems { get; set; }
     internal DbSet<Ticket> Tickets { get; set; }
-    internal DbSet<Payment> Payments { get; set; }
-    internal DbSet<PaymentConnection> PaymentConnections { get; set; }
+    internal DbSet<OrderPaymentReplica> Payments { get; set; }
+    internal DbSet<PaymentConnectionReplica> PaymentConnections { get; set; }
     internal DbSet<PromoCode> PromoCodes { get; set; }
     internal DbSet<WaitingListEntry> WaitingListEntries { get; set; }
     internal DbSet<OrganizationMembership> OrganizationMemberships { get; set; }
@@ -61,8 +61,8 @@ public sealed class TicketingDbContext(DbContextOptions<TicketingDbContext> opti
         modelBuilder.ApplyConfiguration(new OrderConfiguration());
         modelBuilder.ApplyConfiguration(new OrderItemConfiguration());
         modelBuilder.ApplyConfiguration(new TicketConfiguration());
-        modelBuilder.ApplyConfiguration(new PaymentConfiguration());
-        modelBuilder.ApplyConfiguration(new PaymentConnectionConfiguration());
+        modelBuilder.ApplyConfiguration(new OrderPaymentReplicaConfiguration());
+        modelBuilder.ApplyConfiguration(new PaymentConnectionReplicaConfiguration());
         modelBuilder.ApplyConfiguration(new PromoCodeConfiguration());
         modelBuilder.ApplyConfiguration(new WaitingListEntryConfiguration());
         modelBuilder.ApplyConfiguration(new OrderFulfillmentStateConfiguration());

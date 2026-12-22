@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.RateLimiting;
+using Evently.Common.Security;
 using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
@@ -10,7 +12,7 @@ using Microsoft.AspNetCore.Routing;
 
 namespace Evently.Modules.Ticketing.Presentation.Statements;
 
-internal sealed class GetEventTransactionsEvidenceEndpoint : IEndpoint
+internal sealed class GetEventTransactionsEvidenceEndpoint : IConsoleEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
@@ -21,7 +23,9 @@ internal sealed class GetEventTransactionsEvidenceEndpoint : IEndpoint
 
                 return result.Match(Results.Ok, ApiResults.Problem);
             })
+            .RequireRateLimiting(RateLimitPolicies.Export)
             .RequireAuthorization(AppPolicies.PlatformAdmin)
+            .RequirePersonalDataAccess(PersonalDataAccessKind.Export, "event-transactions", "id")
             .WithTags("Console")
             .WithName("Get Event Transactions Evidence")
             .WithSummary("Exports order and gateway transaction references for compliance evidence bundles");

@@ -10,11 +10,11 @@ using Microsoft.AspNetCore.Routing;
 
 namespace Evently.Modules.Events.Presentation.Categories;
 
-internal sealed class CreateCategoryEndpoint : IEndpoint
+internal sealed class CreateCategoryEndpoint : IConsoleEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapPost("categories", async (Request request, ISender sender) =>
+        app.MapPost("console/categories", async (Request request, ISender sender) =>
             {
                 Result<Guid> result = await sender.Send(new CreateCategoryCommand(request.Name));
                 return result.Match(Results.Ok, ApiResults.Problem);

@@ -15,9 +15,9 @@ import { defineConfig } from "vite"
  * `--mode` also loads `.env.<mode>`, which sets the client id and `VITE_OIDC_ACR_VALUES`.
  */
 const apps = {
-  storefront: { root: __dirname, port: 5173 },
-  studio: { root: path.resolve(__dirname, "src/studio"), port: 5174 },
-  console: { root: path.resolve(__dirname, "src/console"), port: 5175 }
+  storefront: { root: path.resolve(__dirname, "src/apps/storefront"), port: 5173 },
+  studio: { root: path.resolve(__dirname, "src/apps/studio"), port: 5174 },
+  console: { root: path.resolve(__dirname, "src/apps/console"), port: 5175 }
 } as const
 
 type AppName = keyof typeof apps

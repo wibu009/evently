@@ -1,7 +1,7 @@
 ﻿using Evently.Common.Application.Exceptions;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
-using Evently.Modules.Ticketing.Application.Payments.RefundPaymentsForEvent;
+using Evently.Modules.Ticketing.Application.Events.RefundPaymentsForEvent;
 using Evently.Modules.Ticketing.Domain.Events;
 using MediatR;
 

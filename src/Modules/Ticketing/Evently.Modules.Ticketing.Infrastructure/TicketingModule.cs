@@ -23,6 +23,7 @@ using Evently.Modules.Ticketing.Domain.Payments;
 using Evently.Modules.Ticketing.Domain.PromoCodes;
 using Evently.Modules.Ticketing.Domain.Revenue;
 using Evently.Modules.Ticketing.Application.Revenue;
+using Evently.Modules.Ticketing.Application.Tickets;
 using Evently.Modules.Ticketing.Application.Tickets.Transfers;
 using Evently.Modules.Ticketing.Domain.Tickets;
 using Evently.Modules.Ticketing.Domain.WaitingList;
@@ -55,14 +56,21 @@ namespace Evently.Modules.Ticketing.Infrastructure;
 
 public static class TicketingModule
 {
-    public static void AddTicketingModule(this IServiceCollection services, IConfiguration configuration)
+    /// <param name="surface">
+    /// On the Console host only the staff endpoints and what their handlers need are registered: consumers, sagas and jobs
+    /// stay with the host that owns the module, which also processes the outbox rows a staff command writes.
+    /// </param>
+    public static void AddTicketingModule(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        HostSurface surface = HostSurface.Marketplace)
     {
         services.AddApplication();
-        services.AddInfrastructure(configuration);
-        services.AddPresentation();
+        services.AddInfrastructure(configuration, surface);
+        services.AddPresentation(surface);
     }
     
-    private static void AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    private static void AddInfrastructure(this IServiceCollection services, IConfiguration configuration, HostSurface surface)
     {
         #region Database
 
@@ -107,10 +115,17 @@ public static class TicketingModule
 
         #endregion
 
-        #region Payments
+        #region Payments (consumer replicas & HTTP client)
 
-        services.AddScoped<IPaymentRepository, PaymentRepository>();
-        services.AddPayments(configuration);
+        services.AddScoped<IOrderPaymentReplicaStore, OrderPaymentReplicaStore>();
+        services.AddScoped<IPaymentConnectionReplicaStore, PaymentConnectionReplicaStore>();
+        services.Configure<TicketingPaymentsOptions>(configuration.GetSection(TicketingPaymentsOptions.SectionName));
+        services.AddHttpClient<IPaymentsServiceClient, HttpPaymentsServiceClient>((sp, client) =>
+        {
+            TicketingPaymentsOptions options = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<TicketingPaymentsOptions>>().Value;
+            client.BaseAddress = new Uri(options.BaseUrl);
+            client.Timeout = TimeSpan.FromSeconds(10);
+        });
 
         #endregion
 
@@ -147,6 +162,13 @@ public static class TicketingModule
 
         services.AddScoped<ITicketTransferRepository, TicketTransferRepository>();
         services.Configure<TransferOptions>(configuration.GetSection("Ticketing:Transfers"));
+        services
+            .AddOptions<TicketCodeOptions>()
+            .Bind(configuration.GetSection("Ticketing:TicketCodes"))
+            .Validate(
+                o => o.ShowHoursBeforeStart is >= 1 and <= TicketCodeOptions.MaxHours,
+                $"Ticketing:TicketCodes:ShowHoursBeforeStart must be between 1 and {TicketCodeOptions.MaxHours}.")
+            .ValidateOnStart();
 
         // Evently's own legal identity on receipts and fee statements (production values come from configuration).
         services.Configure<Application.Statements.PlatformEntityOptions>(configuration.GetSection("Ticketing:Platform"));
@@ -189,7 +211,11 @@ public static class TicketingModule
         
         #region Authorization
 
-        services.AddScoped<IPermissionService, PermissionService>();
+        // Asks the Users module over the bus; staff permissions never come from the marketplace.
+        if (surface == HostSurface.Marketplace)
+        {
+            services.AddScoped<IPermissionService, PermissionService>();
+        }
 
         #endregion
     }
@@ -219,11 +245,16 @@ public static class TicketingModule
         }
     }
 
-    private static void AddPresentation(this IServiceCollection services)
+    private static void AddPresentation(this IServiceCollection services, HostSurface surface)
     {
         var presentationAssembly = Assembly.Load("Evently.Modules.Ticketing.Presentation");
         
-        services.AddEndpointsFromAssembly(presentationAssembly);
+        services.AddEndpointsFromAssembly(presentationAssembly, surface);
+
+        if (surface == HostSurface.Console)
+        {
+            return;
+        }
 
         services.AddMassTransit(cfg =>
         {

@@ -20,6 +20,9 @@
       "ExpirationIntervalInSeconds": 60,
       "ExpirationBatchSize": 100
     },
+    "TicketCodes": {
+      "ShowHoursBeforeStart": 24
+    },
     "Transfers": {
       "OfferLifetimeHours": 48,
       "LockBeforeStartHours": 2,
@@ -32,14 +35,11 @@
       "FixedPerPaidTicket": 0.25,
       "CapRate": 0.05
     },
-    "Payments": {
-      "Provider": "Stripe",
-      "Stripe": {
-        "SecretKey": "",
-        "PublishableKey": "",
-        "WebhookSecret": "",
-        "AllowTestKeysOutsideDevelopment": false
-      }
+    "PaymentsService": {
+      "BaseUrl": "http://localhost:5006",
+      "InternalApiKey": "evently-internal-dev-key",
+      "RequireOrganizerConnection": false,
+      "DefaultPlatformProvider": "stripe"
     }
   }
 }

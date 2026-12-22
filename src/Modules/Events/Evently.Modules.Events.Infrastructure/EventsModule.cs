@@ -1,6 +1,7 @@
 using Evently.Common.Application.Auditing;
 using Evently.Common.Infrastructure.Auditing;
 using System.Reflection;
+using Evently.Common.Application.Authorization;
 using Evently.Common.Application.EventBus;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Application;
@@ -39,11 +40,18 @@ namespace Evently.Modules.Events.Infrastructure;
 
 public static class EventsModule
 {
-    public static void AddEventsModule( this IServiceCollection services, IConfiguration configuration)
+    /// <param name="surface">
+    /// On the Console host only the staff endpoints and what their handlers need are registered: consumers, sagas and jobs
+    /// stay with the host that owns the module, which also processes the outbox rows a staff command writes.
+    /// </param>
+    public static void AddEventsModule(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        HostSurface surface = HostSurface.Marketplace)
     {
         services.AddApplication();
         services.AddInfrastructure(configuration);
-        services.AddPresentation(configuration);
+        services.AddPresentation(configuration, surface);
     }
 
     private static void AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
@@ -76,7 +84,6 @@ public static class EventsModule
         #region Moderation
 
         services.AddScoped<IModerationReportRepository, ModerationReportRepository>();
-        services.AddScoped<IBlockedIdentityRepository, BlockedIdentityRepository>();
 
         #endregion
 
@@ -90,7 +97,7 @@ public static class EventsModule
 
         services.AddScoped<ICategoryRepository, CategoryRepository>();
 
-        services.AddScoped<IOrganizationRepository, OrganizationRepository>();
+        services.AddScoped<IOrganizationReplicaStore, OrganizationReplicaStore>();
         services.AddScoped<IOrganizationAccessReader, OrganizationAccessReader>();
         
         #endregion
@@ -141,11 +148,16 @@ public static class EventsModule
         }
     }
 
-    private static void AddPresentation(this IServiceCollection services, IConfiguration configuration)
+    private static void AddPresentation(this IServiceCollection services, IConfiguration configuration, HostSurface surface)
     {
         var presentationAssembly = Assembly.Load("Evently.Modules.Events.Presentation");
 
-        services.AddEndpointsFromAssembly(presentationAssembly);
+        services.AddEndpointsFromAssembly(presentationAssembly, surface);
+
+        if (surface == HostSurface.Console)
+        {
+            return;
+        }
 
         string redisConnectionString = configuration.GetConnectionStringOrThrow("cache");
 

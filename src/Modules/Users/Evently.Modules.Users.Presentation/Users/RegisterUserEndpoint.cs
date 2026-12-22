@@ -1,4 +1,6 @@
-﻿using Evently.Common.Domain;
+﻿using Microsoft.AspNetCore.RateLimiting;
+using Evently.Common.Security;
+using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
 using Evently.Modules.Users.Application.Users.RegisterUser;
@@ -22,6 +24,7 @@ internal sealed class RegisterUserEndpoint : IEndpoint
                     request.LastName));
                 return result.Match(Results.Ok, ApiResults.Problem);
             })
+            .RequireRateLimiting(RateLimitPolicies.Sensitive)
             .AllowAnonymous()
             .WithTags(Tags.Users)
             .WithName("Register User")

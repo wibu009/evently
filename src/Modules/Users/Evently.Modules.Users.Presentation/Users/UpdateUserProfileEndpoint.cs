@@ -10,11 +10,11 @@ using Microsoft.AspNetCore.Routing;
 
 namespace Evently.Modules.Users.Presentation.Users;
 
-internal sealed class UpdateUserProfileEndpoint : IEndpoint
+internal sealed class UpdateUserProfileEndpoint : IConsoleEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapPut("users/{id}/profile", async (Guid id, Request request, ISender sender) =>
+        app.MapPut("console/users/{id:guid}/profile", async (Guid id, Request request, ISender sender) =>
             {
                 Result result = await sender.Send(new UpdateUserCommand(
                     id,
@@ -23,6 +23,7 @@ internal sealed class UpdateUserProfileEndpoint : IEndpoint
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
             .RequireAuthorization(AppPolicies.PlatformAdmin)
+            .RequireAuthorization(StepUpPolicies.RecentSensitiveAction)
             .WithTags(Tags.Users)
             .WithName("Update User Profile")
             .Produces(StatusCodes.Status204NoContent)

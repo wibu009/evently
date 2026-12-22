@@ -1,0 +1,47 @@
+title = "Evently secret scanning"
+
+[extend]
+useDefault = true
+
+# The repository is public, so scanning is strict: everything the default rules find is a failure unless it is listed here.
+# Each entry below is a development-only value that ships in the repository on purpose. It is unusable outside
+# Development (startup validators refuse it, seeders are opt-in). Keep entries exact: a path AND the shape of the value.
+# Never allowlist a whole directory of code.
+
+[[allowlists]]
+description = "Development Keycloak realm: the confidential client's local secret"
+condition = "AND"
+paths = [
+  '''^infra/keycloak/realm/evently-realm-export\.json$''',
+  '''^\.files/evently-realm-export\.json$''',
+]
+regexTarget = "line"
+regexes = ['''"secret"\s*:\s*"[^"]+"''']
+
+[[allowlists]]
+description = "Development configuration of the Users module: the local Keycloak client secret"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^src/API/Evently\.Api/modules\.users\.Development\.json$''']
+regexes = ['''"ConfidentialClientSecret"\s*:\s*"[^"]+"''']
+
+[[allowlists]]
+description = "The development secret is a constant so that startup can refuse it outside Development"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^src/Modules/Users/Evently\.Modules\.Users\.Infrastructure/Identity/KeyCloakOptions\.cs$''']
+regexes = ['''DevelopmentConfidentialClientSecret\s*=\s*"[^"]+"''']
+
+[[allowlists]]
+description = "AI agent accounts: the development-only authenticator secret and its test value"
+condition = "AND"
+regexTarget = "line"
+paths = [
+  '''^src/API/Evently\.Api/Seeding/DemoCredentials\.cs$''',
+  '''^test/Modules/Users/Evently\.Modules\.Users\.IntegrationTests/Users/RegisterUserTests\.cs$''',
+]
+regexes = ['''OtpSecret\s*[:=]\s*"[A-Za-z0-9]+"''']
+
+[[allowlists]]
+description = "History only: the removed Keycloak theme project once committed a build bundle of Keycloakify mock data (fake values)"
+paths = ['''^src/KeycloakTheme/dist/''']

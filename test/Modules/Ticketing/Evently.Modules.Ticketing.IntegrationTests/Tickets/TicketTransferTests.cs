@@ -24,7 +24,7 @@ public class TicketTransferTests(IntegrationTestWebAppFactory factory) : BaseInt
         await Sender.CreateEventWithTicketTypeAsync(Guid.CreateVersion7(), tier, 10m, price: 15m, startsAtUtc: startsAtUtc ?? DateTime.UtcNow.AddDays(7));
         await Sender.Send(new AddItemToCartCommand(holderId, tier, 1m));
         Result<Guid> order = await Sender.Send(new CreateOrderCommand(holderId));
-        await Sender.PayOrderAsync(PaymentSimulator, order.Value, holderId);
+        await PayOrderAsync(order.Value);
         await Sender.Send(new CreateTicketBatchCommand(order.Value)); // the saga issues them too; idempotent either way
 
         Ticket ticket = await DbContext.Set<Ticket>().AsNoTracking().FirstAsync(t => t.OrderId == order.Value);

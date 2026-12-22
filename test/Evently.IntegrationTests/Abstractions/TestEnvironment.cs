@@ -18,36 +18,44 @@ public sealed class TestEnvironment : IAsyncLifetime
         Environment.SetEnvironmentVariable("TESTCONTAINERS_RYUK_DISABLED", "true");
     }
 
-    private readonly PostgreSqlContainer _postgreSqlContainer = new PostgreSqlBuilder()
-        .WithImage("postgres:17.5")
+    private readonly PostgreSqlContainer _postgreSqlContainer = new PostgreSqlBuilder("postgres:17.5")
         .WithDatabase("evently")
         .WithUsername("postgres")
         .WithPassword("postgres")
         .Build();
-    private readonly MongoDbContainer _mongoDbContainer = new MongoDbBuilder()
-        .WithImage("mongo:8.2")
+    private readonly MongoDbContainer _mongoDbContainer = new MongoDbBuilder("mongo:8.2")
         .WithUsername("admin")
         .WithPassword("admin")
         .Build();
-    private readonly RedisContainer _redisContainer = new RedisBuilder()
-        .WithImage("redis:8.0.2")
+    private readonly RedisContainer _redisContainer = new RedisBuilder("redis:8.0.2")
         .Build();
-    private readonly KeycloakContainer _keycloakContainer = new KeycloakBuilder()
-        .WithImage("quay.io/keycloak/keycloak:26.4.0")
+    private readonly KeycloakContainer _keycloakContainer = new KeycloakBuilder("quay.io/keycloak/keycloak:26.4.0")
         .WithResourceMapping(
             new FileInfo(Path.Combine(
                 Directory.GetCurrentDirectory(),
-                "..","..","..","..","..",".files","evently-realm-export.json")),
-            new FileInfo("/opt/keycloak/data/import/realm.json"))
+                "..","..","..","..","..","infra","keycloak","realm","evently-realm-export.json")),
+            new FileInfo("/opt/keycloak/data/import/evently-realm.json"))
+        .WithResourceMapping(
+            new FileInfo(Path.Combine(
+                Directory.GetCurrentDirectory(),
+                "..","..","..","..","..","infra","keycloak","realm","evently-staff-realm-export.json")),
+            new FileInfo("/opt/keycloak/data/import/evently-staff-realm.json"))
+        // The sign-in flows of the realm use providers of this jar.
+        .WithResourceMapping(
+            new FileInfo(Path.Combine(
+                Directory.GetCurrentDirectory(),
+                "..","..","..","..","..","infra","keycloak","providers","evently-keycloak-extension.jar")),
+            new FileInfo("/opt/keycloak/providers/evently-keycloak-extension.jar"))
         .WithCommand("--import-realm")
         .Build();
-    private readonly RabbitMqContainer _rabbitMqContainer = new RabbitMqBuilder()
-        .WithImage("rabbitmq:4.1.3-management-alpine")
+    private readonly RabbitMqContainer _rabbitMqContainer = new RabbitMqBuilder("rabbitmq:4.1.3-management-alpine")
         .WithUsername("guest")
         .WithPassword("guest")
         .Build();
 
     private string? _keycloakAddress;
+
+    public string KeycloakAddress => _keycloakAddress ?? throw new InvalidOperationException("Keycloak is not started");
 
     public async Task InitializeAsync()
     {
@@ -76,7 +84,7 @@ public sealed class TestEnvironment : IAsyncLifetime
         Environment.SetEnvironmentVariable("ConnectionStrings:queue", _rabbitMqContainer.GetConnectionString());
         
         // Outbox/Inbox poll intervals
-        foreach (string module in new[]{ "Users","Events","Ticketing","Attendance" })
+        foreach (string module in new[]{ "Users","Organizations","Events","Ticketing","Payments","Attendance" })
         {
             Environment.SetEnvironmentVariable($"{module}:Outbox:IntervalInSeconds", "5");
             Environment.SetEnvironmentVariable($"{module}:InBox:IntervalInSeconds", "5");
@@ -85,10 +93,10 @@ public sealed class TestEnvironment : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        await _rabbitMqContainer.StopAsync();
-        await _keycloakContainer.StopAsync();
-        await _redisContainer.StopAsync();
-        await _mongoDbContainer.StopAsync();
-        await _postgreSqlContainer.StopAsync();
+        await _rabbitMqContainer.DisposeAsync();
+        await _keycloakContainer.DisposeAsync();
+        await _redisContainer.DisposeAsync();
+        await _mongoDbContainer.DisposeAsync();
+        await _postgreSqlContainer.DisposeAsync();
     }
 }

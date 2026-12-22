@@ -6,7 +6,6 @@ using Evently.Modules.Ticketing.Application.Abstractions.Data;
 using Evently.Modules.Ticketing.Application.Abstractions.Organizations;
 using Evently.Modules.Ticketing.Application.Abstractions.Payments;
 using Evently.Modules.Ticketing.Application.Carts;
-using Evently.Modules.Ticketing.Application.Payments.RefundPayment;
 using Evently.Modules.Ticketing.Application.Revenue;
 using Evently.Modules.Ticketing.Application.Statements;
 using Evently.Modules.Ticketing.Domain.Customers;
@@ -19,37 +18,30 @@ using Microsoft.Extensions.Options;
 
 namespace Evently.Modules.Ticketing.Application.Orders.CreateOrder;
 
-/// <summary>
-/// Checkout — the step that starts the order fulfilment saga:
-/// <list type="bullet">
-/// <item>Reserves the ticket inventory transactionally (row locks prevent overselling).</item>
-/// <item>Applies an optional promo code and creates the order in the <see cref="OrderStatus.Pending"/> state with a payment deadline.</item>
-/// <item>Creates the payment in the <see cref="PaymentStatus.Pending"/> state for the net amount (fixed here, server-side).</item>
-/// </list>
-/// Nothing is charged here: the customer pays through a gateway session
-/// (<see cref="Payments.StartPayment.StartPaymentCommand"/>). If the deadline passes first,
-/// the saga releases the reserved inventory.
-/// </summary>
 internal sealed class CreateOrderCommandHandler(
     ICustomerRepository customerRepository,
     IOrderRepository orderRepository,
     IEventRepository eventRepository,
     ITicketTypeRepository ticketTypeRepository,
-    IPaymentRepository paymentRepository,
+    IPaymentConnectionReplicaStore connectionReplicaStore,
+    IOrderPaymentReplicaStore paymentReplicaStore,
     IPromoCodeRepository promoCodeRepository,
     IOrganizationStatusStore organizationStatusStore,
     ISellerStore sellerStore,
     ISellerFeeAccountRepository sellerFeeAccountRepository,
     CartService cartService,
     IDateTimeProvider dateTimeProvider,
-    IPaymentGatewayResolver gatewayResolver,
+    IPaymentsServiceClient paymentsServiceClient,
     IOptions<OrdersOptions> ordersOptions,
+    IOptions<TicketingPaymentsOptions> ticketingPaymentsOptions,
     IOptions<PlatformEntityOptions> platform,
     IOptions<PlatformFeeOptions> feeOptions,
     IRevenueLedgerRepository ledger,
     IUnitOfWork unitOfWork)
     : ICommandHandler<CreateOrderCommand, Guid>
 {
+    private const string NoGatewayProvider = "none";
+
     public async Task<Result<Guid>> Handle(CreateOrderCommand request, CancellationToken cancellationToken)
     {
         await using DbTransaction transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
@@ -72,7 +64,6 @@ internal sealed class CreateOrderCommandHandler(
             return Result.Failure<Guid>(OrderErrors.MixedOrganizers);
         }
 
-        // A suspension that lands while tickets sit in a cart still stops the sale.
         if (await organizationStatusStore.IsSuspendedAsync(organizationId, cancellationToken))
         {
             return Result.Failure<Guid>(CartErrors.OrganizerSuspended);
@@ -91,7 +82,6 @@ internal sealed class CreateOrderCommandHandler(
         PromoCode? promoCode = null;
         if (!string.IsNullOrWhiteSpace(request.PromoCode))
         {
-            // Codes only discount orders of the organizer that issued them.
             promoCode = await promoCodeRepository.GetByCodeAsync(organizationId, request.PromoCode.Trim(), cancellationToken);
             if (promoCode is null)
             {
@@ -110,7 +100,6 @@ internal sealed class CreateOrderCommandHandler(
             TicketType? ticketType;
             try
             {
-                // Row lock on the stock, held until this transaction commits.
                 ticketType = await ticketTypeRepository.GetWithLockAsync(cartItem.TicketTypeId, cancellationToken);
             }
             catch (TicketTypeBusyException)
@@ -137,7 +126,6 @@ internal sealed class CreateOrderCommandHandler(
                 }
             }
 
-            // The limit may have dropped (or the cart been edited elsewhere) since the items were added.
             Result withinLimit = ticketType.CheckOrderLimit(cart.Items.Where(i => i.TicketTypeId == ticketType.Id).Sum(i => i.Quantity));
             if (withinLimit.IsFailure)
             {
@@ -173,48 +161,84 @@ internal sealed class CreateOrderCommandHandler(
             }
         }
 
-        // Freeze who sold this order: documents print this snapshot, never today's seller details.
         SellerSnapshot? seller = await sellerStore.GetAsync(organizationId, cancellationToken);
         order.FreezeSellerSnapshot(DocumentParties.Freeze(seller, platform.Value, utcNow));
 
-        orderRepository.Insert(order);
-
         bool isFree = order.NetPrice == decimal.Zero;
-        ResolvedPaymentGateway? resolved = isFree
+        PaymentConnectionReplica? connection = isFree
             ? null
-            : await gatewayResolver.ResolveForOrganizationAsync(organizationId, order.Currency, cancellationToken);
+            : await connectionReplicaStore.GetActiveForOrganizationAsync(organizationId, order.Currency, utcNow, cancellationToken);
 
-        if (!isFree && resolved is null)
+        if (!isFree && connection is null && ticketingPaymentsOptions.Value.RequireOrganizerConnection)
         {
             return Result.Failure<Guid>(CartErrors.PaymentGatewayNotConfigured);
         }
 
-        // Stripe Connect takes Evently's fee off the payment itself, so the seller never gets an invoice for it.
-        decimal? splitFee = resolved is { SplitsPlatformFee: true }
+        string provider = isFree
+            ? NoGatewayProvider
+            : connection?.Provider ?? ticketingPaymentsOptions.Value.DefaultPlatformProvider;
+
+        decimal? splitFee = connection is { SplitsPlatformFee: true }
             ? await PlatformFeeQuote.ForOrderAsync(order, ledger, feeOptions.Value.ToPolicy(), utcNow, cancellationToken)
             : null;
 
-        var payment = Payment.Create(
-            order,
+        Result<Guid> paymentResult = await paymentsServiceClient.CreatePaymentAsync(
+            order.Id,
+            organizationId,
+            customer.Id,
             order.NetPrice,
             order.Currency,
-            isFree ? GatewayRefund.NoGatewayProvider : resolved!.Provider,
-            utcNow,
-            resolved?.ConnectionId,
-            splitFee);
+            provider,
+            connection?.Id,
+            splitFee,
+            order.PaymentDueUtc,
+            cancellationToken);
 
-        paymentRepository.Insert(payment);
+        if (paymentResult.IsFailure)
+        {
+            return Result.Failure<Guid>(paymentResult.Error);
+        }
+
+        Guid paymentId = paymentResult.Value;
 
         if (isFree)
         {
-            // Nothing to collect (e.g. a 100% promo code): the order is paid on the spot.
-            _ = payment.Succeed($"free_{payment.Id:N}", utcNow);
             _ = order.MarkAsPaid();
         }
+
+        orderRepository.Insert(order);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
+
+        if (isFree)
+        {
+            await paymentReplicaStore.MarkSucceededAsync(
+                paymentId,
+                order.Id,
+                provider,
+                connection?.Id,
+                $"free_{paymentId:N}",
+                order.NetPrice,
+                splitFee,
+                order.Currency,
+                utcNow,
+                cancellationToken);
+        }
+        else
+        {
+            await paymentReplicaStore.UpsertPendingAsync(
+                paymentId,
+                order.Id,
+                provider,
+                connection?.Id,
+                order.NetPrice,
+                splitFee,
+                order.Currency,
+                utcNow,
+                cancellationToken);
+        }
 
         await cartService.ClearAsync(request.CustomerId, cancellationToken);
 

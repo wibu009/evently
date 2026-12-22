@@ -14,6 +14,10 @@ internal sealed class EventTakenDownDomainEventHandler(IEventBus eventBus)
                 domainEvent.Id,
                 domainEvent.OccurredOnUtc,
                 domainEvent.EventId,
-                domainEvent.PublicNotice),
+                domainEvent.PublicNotice,
+                domainEvent.SuspendOrganization,
+                domainEvent.BlacklistIdentities,
+                domainEvent.ModeratorId,
+                domainEvent.ReasonCode),
             cancellationToken);
 }

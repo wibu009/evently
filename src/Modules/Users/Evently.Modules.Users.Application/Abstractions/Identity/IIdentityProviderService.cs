@@ -11,4 +11,10 @@ public interface IIdentityProviderService
     /// a second factor and to gate the Console client.
     /// </summary>
     Task<Result> AssignRealmRoleAsync(string identityId, string roleName, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ends every session, makes the current password useless and emails a link for choosing a new one. The value tells
+    /// whether that email could be sent; without it "Forgot password" does the same.
+    /// </summary>
+    Task<Result<bool>> SecureAccountAsync(string identityId, CancellationToken cancellationToken = default);
 }

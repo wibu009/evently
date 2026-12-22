@@ -1,3 +1,4 @@
+using Evently.Common.Domain.Design;
 using Evently.Modules.Events.Domain.Events;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;

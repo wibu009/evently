@@ -3,12 +3,9 @@ using Evently.Modules.Events.Application.Events.CreateEvent;
 using Evently.Modules.Events.Application.Events.PublishEvent;
 using Evently.Modules.Events.Application.Events.UpdateEvent;
 using Evently.Modules.Events.Application.Moderation;
-using Evently.Modules.Events.Application.Organizations.CreateOrganization;
-using Evently.Modules.Events.Application.Organizations.Seller;
 using Evently.Modules.Events.Application.TicketTypes.CreateTicketType;
 using Evently.Modules.Events.Domain.Events;
 using Evently.Modules.Events.Domain.Moderation;
-using Evently.Modules.Events.Domain.Organizations;
 using Evently.Modules.Events.IntegrationTests.Abstractions;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -87,20 +84,11 @@ public class SafeHarborTests(IntegrationTestWebAppFactory factory) : BaseIntegra
     }
 
     [Fact]
-    public async Task Report_Takedown_Blacklist_And_EvidenceBundle_ShouldWorkEndToEnd()
+    public async Task Report_Takedown_And_EvidenceBundle_ShouldWorkEndToEnd()
     {
         await CleanDatabaseAsync();
         var ownerId = Guid.CreateVersion7();
-        Result<Guid> orgResult = await Sender.Send(new CreateOrganizationCommand(
-            ownerId, "banned@example.com", "Shell Org", $"shell-{Guid.NewGuid():N}"[..24]));
-        orgResult.IsSuccess.Should().BeTrue();
-        Guid orgId = orgResult.Value;
-
-        (await Sender.Send(new UpdateSellerProfileCommand(
-            ownerId, orgId, SellerEntityType.Business, "Shell Org LLC", "US", "US99999999",
-            "100 Main St, Austin", "banned@example.com", VatRegistered: false))).IsSuccess.Should().BeTrue();
-        (await Sender.Send(new AcceptSellerAgreementCommand(
-            ownerId, orgId, SellerAgreement.CurrentVersion, SellerAgreement.TextSha256, "198.51.100.7", "Evently.Tests/1.0"))).IsSuccess.Should().BeTrue();
+        Guid orgId = await Sender.CreateOrganizationAsync(sellerReady: true, ownerId: ownerId);
 
         Guid categoryId = await Sender.CreateCategoryAsync("Arts");
         Result<Guid> eventResult = await Sender.Send(new CreateEventCommand(
@@ -120,6 +108,12 @@ public class SafeHarborTests(IntegrationTestWebAppFactory factory) : BaseIntegra
         report.IsSuccess.Should().BeTrue();
         report.Value.ReferenceNumber.Should().StartWith("RPT-");
 
+        Result<ModerationQueueResponse> queue = await Sender.Send(new GetModerationQueueQuery());
+        ModerationReportSummary queued = queue.Value.Reports.Single(r => r.Id == report.Value.Id);
+        queued.ReporterEmail.Should().NotBeNullOrEmpty().And.NotContain("reporter@", "the queue shows a masked address");
+        Result<ModerationReporterResponse> reporter = await Sender.Send(new GetModerationReporterQuery(report.Value.Id));
+        reporter.Value.ReporterEmail.Should().Be("reporter@example.com");
+
         var moderatorId = Guid.CreateVersion7();
         Result takedown = await Sender.Send(new TakedownEventCommand(
             moderatorId,
@@ -136,8 +130,12 @@ public class SafeHarborTests(IntegrationTestWebAppFactory factory) : BaseIntegra
         Result editAfterHold = await Sender.Send(new UpdateEventCommand(ownerId, eventId, "Sneaky Edit", "Desc", "Loc"));
         editAfterHold.Error.Should().Be(EventErrors.UnderLegalHold);
 
-        Result<Guid> blockedNewOrg = await Sender.Send(new CreateOrganizationCommand(ownerId, "banned@example.com", "Second Shell Org", $"shell-{Guid.CreateVersion7():N}"));
-        blockedNewOrg.Error.Should().Be(OrganizationErrors.IdentityBlocked);
+        await DbContext.Database.ExecuteSqlAsync(
+            $"""
+             INSERT INTO events.audit_log (id, organization_id, actor_id, action, target_id, outcome, occurred_at_utc)
+             VALUES (gen_random_uuid(), {orgId}, {moderatorId}, 'test.denied', {eventId}, 1, now()),
+                    (gen_random_uuid(), {orgId}, {moderatorId}, 'test.failed', {eventId}, 2, now())
+             """);
 
         Result<EvidenceBundleResponse> bundle = await Sender.Send(new GetEventEvidenceBundleQuery(eventId));
         bundle.IsSuccess.Should().BeTrue();
@@ -147,5 +145,7 @@ public class SafeHarborTests(IntegrationTestWebAppFactory factory) : BaseIntegra
         bundle.Value.PublishAttestations.Should().HaveCount(1);
         bundle.Value.Revisions.Should().NotBeEmpty();
         bundle.Value.Reports.Should().ContainSingle(r => r.Id == report.Value.Id);
+        bundle.Value.AuditLog.Should().ContainSingle(a => a.Action == "test.denied").Which.Outcome.Should().Be("Denied");
+        bundle.Value.AuditLog.Should().ContainSingle(a => a.Action == "test.failed").Which.Outcome.Should().Be("Failed");
     }
 }

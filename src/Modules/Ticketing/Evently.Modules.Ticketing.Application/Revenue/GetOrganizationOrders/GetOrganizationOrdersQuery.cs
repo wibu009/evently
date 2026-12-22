@@ -16,6 +16,7 @@ public sealed record GetOrganizationOrdersQuery(Guid ActorId, Guid OrganizationI
 
 public sealed record OrganizationOrdersPage(IReadOnlyList<OrganizationOrderResponse> Items, string? NextCursor);
 
+/// <param name="BuyerEmail">Masked: <c>RevealBuyerEmailCommand</c> shows one in full, and that is logged.</param>
 public sealed record OrganizationOrderResponse(
     Guid OrderId,
     string BuyerEmail,

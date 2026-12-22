@@ -3,21 +3,18 @@ using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
 using Evently.Modules.Ticketing.Application.Abstractions.Payments;
-using Evently.Modules.Ticketing.Application.Payments.ApplyGatewayState;
 using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Payments;
-using MediatR;
 using Microsoft.Extensions.Logging;
 
 namespace Evently.Modules.Ticketing.Application.Orders.ReleaseOrder;
 
 internal sealed class ReleaseOrderCommandHandler(
     IOrderRepository orderRepository,
-    IPaymentRepository paymentRepository,
-    IPaymentGatewayResolver gatewayResolver,
+    IOrderPaymentReplicaStore paymentReplicaStore,
+    IPaymentsServiceClient paymentsServiceClient,
     IDateTimeProvider dateTimeProvider,
     IUnitOfWork unitOfWork,
-    ISender sender,
     ILogger<ReleaseOrderCommandHandler> logger)
     : ICommandHandler<ReleaseOrderCommand, ReleaseOutcome>
 {
@@ -37,49 +34,31 @@ internal sealed class ReleaseOrderCommandHandler(
                 return ReleaseOutcome.NotApplicable;
         }
 
-        Payment? payment = await paymentRepository.GetForOrderAsync(order.Id, cancellationToken);
-
-        if (payment is { Status: PaymentStatus.Pending, TransactionReference: not null })
+        Result<CancelPaymentOutcome> cancelResult = await paymentsServiceClient.CancelPaymentForOrderAsync(order.Id, cancellationToken);
+        if (cancelResult.IsFailure)
         {
-            ResolvedPaymentGateway? resolved = await gatewayResolver.ResolveForPaymentAsync(
-                payment.PaymentConnectionId,
-                payment.Provider,
-                cancellationToken);
-
-            if (resolved is not null && string.Equals(payment.Provider, resolved.Provider, StringComparison.Ordinal))
-            {
-                // Close the door at the gateway before giving the seats away.
-                GatewayPaymentState state = await resolved.Gateway.CancelAsync(payment.TransactionReference, cancellationToken);
-
-                if (state.Status == GatewayPaymentStatus.Succeeded)
-                {
-                    logger.LogInformation(
-                        "Order {OrderId} was paid while it was being released ({Kind}); recording the payment instead",
-                        order.Id,
-                        request.Kind);
-
-                    Result<PaymentStatusResponse> applied = await sender.Send(new ApplyGatewayStateCommand(payment.Id, state), cancellationToken);
-
-                    return applied.IsSuccess
-                        ? ReleaseOutcome.PaidInstead
-                        : Result.Failure<ReleaseOutcome>(applied.Error);
-                }
-
-                if (state.Status == GatewayPaymentStatus.Processing)
-                {
-                    // The bank is still deciding; retry the release later rather than guess.
-                    return Result.Failure<ReleaseOutcome>(PaymentErrors.StillProcessing);
-                }
-            }
+            return Result.Failure<ReleaseOutcome>(cancelResult.Error);
         }
 
-        if (payment is not null)
+        switch (cancelResult.Value)
         {
-            Result canceled = payment.Cancel(dateTimeProvider.UtcNow);
-            if (canceled.IsFailure && payment.Status != PaymentStatus.Failed)
-            {
-                return Result.Failure<ReleaseOutcome>(canceled.Error);
-            }
+            case CancelPaymentOutcome.AlreadyPaid:
+                logger.LogInformation(
+                    "Order {OrderId} was paid while it was being released ({Kind}); recording the payment instead",
+                    order.Id,
+                    request.Kind);
+
+                Result paid = order.MarkAsPaid();
+                if (paid.IsFailure)
+                {
+                    return Result.Failure<ReleaseOutcome>(paid.Error);
+                }
+
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+                return ReleaseOutcome.PaidInstead;
+
+            case CancelPaymentOutcome.StillProcessing:
+                return Result.Failure<ReleaseOutcome>(PaymentErrors.StillProcessing);
         }
 
         Result closed = request.Kind == ReleaseKind.Expire
@@ -91,8 +70,13 @@ internal sealed class ReleaseOrderCommandHandler(
             return Result.Failure<ReleaseOutcome>(closed.Error);
         }
 
-        // OrderExpired / OrderCanceled restock the inventory and notify the customer via the outbox.
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        OrderPaymentReplica? replica = await paymentReplicaStore.GetForOrderAsync(order.Id, cancellationToken);
+        if (replica is not null)
+        {
+            await paymentReplicaStore.MarkCanceledAsync(replica.Id, order.Id, dateTimeProvider.UtcNow, cancellationToken);
+        }
 
         return ReleaseOutcome.Released;
     }

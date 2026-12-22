@@ -1,6 +1,7 @@
 ﻿using System.Net.Sockets;
 using Evently.Modules.Attendance.Infrastructure.Database;
 using Evently.Modules.Events.Infrastructure.Database;
+using Evently.Modules.Organizations.Infrastructure.Database;
 using Evently.Modules.Users.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -14,6 +15,7 @@ internal static class MigrationExtensions
     internal static void ApplyMigrations(this IApplicationBuilder app)
     {
         ApplyMigration<EventsDbContext>(app.ApplicationServices);
+        ApplyMigration<OrganizationsDbContext>(app.ApplicationServices);
         ApplyMigration<UsersDbContext>(app.ApplicationServices);
         ApplyMigration<AttendanceDbContext>(app.ApplicationServices);
     }

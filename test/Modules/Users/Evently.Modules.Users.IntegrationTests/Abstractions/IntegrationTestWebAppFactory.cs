@@ -17,27 +17,23 @@ public class IntegrationTestWebAppFactory : WebApplicationFactory<Program>, IAsy
     static IntegrationTestWebAppFactory()
     {
         // Ryuk (the Testcontainers resource reaper) is a convenience, not a requirement:
-        // xUnit disposes the containers itself, and skipping it lets test runs work even
+        // DisposeAsync below stops AND removes the containers, and skipping it lets test runs work even
         // when the container registry is unreachable (offline / firewalled machines).
         Environment.SetEnvironmentVariable("TESTCONTAINERS_RYUK_DISABLED", "true");
     }
 
-    private readonly PostgreSqlContainer _postgreSqlContainer = new PostgreSqlBuilder()
-        .WithImage("postgres:17.5")
+    private readonly PostgreSqlContainer _postgreSqlContainer = new PostgreSqlBuilder("postgres:17.5")
         .WithDatabase("evently")
         .WithUsername("postgres")
         .WithPassword("postgres")
         .Build();
-    private readonly MongoDbContainer _mongoDbContainer = new MongoDbBuilder()
-        .WithImage("mongo:8.2")
+    private readonly MongoDbContainer _mongoDbContainer = new MongoDbBuilder("mongo:8.2")
         .WithUsername("admin")
         .WithPassword("admin")
         .Build();
-    private readonly RedisContainer _redisContainer = new RedisBuilder()
-        .WithImage("redis:8.0.2")
+    private readonly RedisContainer _redisContainer = new RedisBuilder("redis:8.0.2")
         .Build();
-    private readonly KeycloakContainer _keycloakContainer = new KeycloakBuilder()
-        .WithImage("quay.io/keycloak/keycloak:26.4.0")
+    private readonly KeycloakContainer _keycloakContainer = new KeycloakBuilder("quay.io/keycloak/keycloak:26.4.0")
         .WithResourceMapping(
             new FileInfo(Path.Combine(
                 Directory.GetCurrentDirectory(),
@@ -48,14 +44,21 @@ public class IntegrationTestWebAppFactory : WebApplicationFactory<Program>, IAsy
                 "..", 
                 "..",
                 "..", 
-                ".files", 
+                "infra",
+                "keycloak",
+                "realm",
                 "evently-realm-export.json"
             )),
             new FileInfo("/opt/keycloak/data/import/realm.json"))
+        // The sign-in flows of the realm use providers of this jar.
+        .WithResourceMapping(
+            new FileInfo(Path.Combine(
+                Directory.GetCurrentDirectory(),
+                "..", "..", "..", "..", "..", "..", "..", "infra", "keycloak", "providers", "evently-keycloak-extension.jar")),
+            new FileInfo("/opt/keycloak/providers/evently-keycloak-extension.jar"))
         .WithCommand("--import-realm")
         .Build();
-    private readonly RabbitMqContainer _rabbitMqContainer = new RabbitMqBuilder()
-        .WithImage("rabbitmq:4.1.3-management-alpine")
+    private readonly RabbitMqContainer _rabbitMqContainer = new RabbitMqBuilder("rabbitmq:4.1.3-management-alpine")
         .WithUsername("guest")
         .WithPassword("guest")
         .Build();
@@ -106,10 +109,10 @@ public class IntegrationTestWebAppFactory : WebApplicationFactory<Program>, IAsy
 
     public new async Task DisposeAsync()
     {
-        await _postgreSqlContainer.StopAsync();
-        await _mongoDbContainer.StopAsync();
-        await _redisContainer.StopAsync();
-        await _keycloakContainer.StopAsync();
-        await _rabbitMqContainer.StopAsync();
+        await _postgreSqlContainer.DisposeAsync();
+        await _mongoDbContainer.DisposeAsync();
+        await _redisContainer.DisposeAsync();
+        await _keycloakContainer.DisposeAsync();
+        await _rabbitMqContainer.DisposeAsync();
     }
 }

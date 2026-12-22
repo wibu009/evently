@@ -2,6 +2,7 @@ using System.Data.Common;
 using Dapper;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
+using Evently.Common.Application.Privacy;
 using Evently.Common.Application.Pagination;
 using Evently.Common.Domain;
 
@@ -53,6 +54,6 @@ internal sealed class GetOrganizationOrdersQueryHandler(IDbConnectionFactory dbC
 
         string? next = rows.Count > limit ? KeysetCursor.Encode(rows[limit - 1].CreatedAtUtc, rows[limit - 1].OrderId) : null;
 
-        return new OrganizationOrdersPage([.. rows.Take(limit)], next);
+        return new OrganizationOrdersPage([.. rows.Take(limit).Select(o => o with { BuyerEmail = PersonalDataMask.Email(o.BuyerEmail) ?? string.Empty })], next);
     }
 }

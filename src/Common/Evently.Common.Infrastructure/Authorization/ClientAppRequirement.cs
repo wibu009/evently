@@ -19,12 +19,14 @@ internal sealed record ClientAppRequirement(ClientApp App) : IAuthorizationRequi
 /// <summary>
 /// Checks the token's authorized party (<c>azp</c>) and the platform-staff marker. Only the client check
 /// can be relaxed, and only explicitly (<c>Authentication:EnforceClientApps=false</c>, used by test hosts
-/// that mint tokens for a single test client); the staff rule always applies.
+/// that mint tokens for a single test client), and never on the Console host; the staff rule always applies.
+/// Staff endpoints are satisfied only on the Console host and marketplace endpoints only outside it, so an endpoint mapped
+/// on the wrong host stays closed.
 /// </summary>
-internal sealed class ClientAppAuthorizationHandler(IConfiguration configuration)
+internal sealed class ClientAppAuthorizationHandler(IConfiguration configuration, HostIdentity host)
     : AuthorizationHandler<ClientAppRequirement>
 {
-    private readonly bool _isEnforced = configuration.GetValue("Authentication:EnforceClientApps", defaultValue: true);
+    private readonly bool _isEnforced = host.IsConsole || configuration.GetValue("Authentication:EnforceClientApps", defaultValue: true);
 
     private readonly Dictionary<ClientApp, string> _clientIds = new()
     {
@@ -35,6 +37,11 @@ internal sealed class ClientAppAuthorizationHandler(IConfiguration configuration
 
     protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, ClientAppRequirement requirement)
     {
+        if (host.IsConsole != (requirement.App == ClientApp.Console))
+        {
+            return Task.CompletedTask;
+        }
+
         bool fromApp = !_isEnforced || IssuedTo(context.User, _clientIds[requirement.App]);
         bool isStaff = IsPlatformStaff(context.User);
         bool staffRuleHolds = requirement.App == ClientApp.Console ? isStaff : !isStaff;

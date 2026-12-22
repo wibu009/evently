@@ -1,5 +1,7 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
+using Evently.Common.Domain;
+using Evently.Modules.Users.Application.Users.RegisterUser;
 using Evently.Modules.Users.IntegrationTests.Abstractions;
 using FluentAssertions;
 
@@ -12,6 +14,10 @@ public class RegisterUserTests(IntegrationTestWebAppFactory factory) : BaseInteg
         { "", Faker.Internet.Password(), Faker.Name.FirstName(), Faker.Name.LastName() },
         { Faker.Internet.Email(), "", Faker.Name.FirstName(), Faker.Name.LastName() },
         { Faker.Internet.Email(), "12345", Faker.Name.FirstName(), Faker.Name.LastName() },
+        { Faker.Internet.Email(), "Abcdef12!", Faker.Name.FirstName(), Faker.Name.LastName() },
+        { Faker.Internet.Email(), "Aa1!aaaaaa", Faker.Name.FirstName(), new string('x', 101) },
+        { Faker.Internet.Email(), "Aa1!" + new string('a', 125), Faker.Name.FirstName(), Faker.Name.LastName() },
+        { new string('a', 250) + "@test.com", "Aa1!aaaaaa", Faker.Name.FirstName(), Faker.Name.LastName() },
         { Faker.Internet.Email(), Faker.Internet.Password(), "", Faker.Name.LastName() },
         { Faker.Internet.Email(), Faker.Internet.Password(), Faker.Name.FirstName(), "" }
     };
@@ -73,5 +79,25 @@ public class RegisterUserTests(IntegrationTestWebAppFactory factory) : BaseInteg
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         accessToken.Should().NotBeNullOrEmpty();
+    }
+
+    [Fact]
+    public async Task Seeder_ShouldEnrollAKnownAuthenticator_WhenAnOtpSecretIsGiven()
+    {
+        // Arrange: the development seeder's way of creating the AI agent accounts.
+        string email = $"agent-{Guid.NewGuid():N}@test.com";
+        string realmBaseUrl = KeycloakBaseAddress();
+
+        // Act
+        Result<Guid> withOtp = await Sender.Send(new RegisterUserCommand(
+            email, NewValidPassword(), "AI", "Agent", EmailVerified: true, OtpSecret: "Abcdefghij0123456789"));
+        string plainEmail = $"plain-{Guid.NewGuid():N}@test.com";
+        Result<Guid> withoutOtp = await Sender.Send(new RegisterUserCommand(plainEmail, NewValidPassword(), "Plain", "User"));
+
+        // Assert
+        withOtp.IsSuccess.Should().BeTrue();
+        withoutOtp.IsSuccess.Should().BeTrue();
+        (await KeycloakTestRealm.GetCredentialTypesAsync(realmBaseUrl, email)).Should().Contain(["password", "otp"]);
+        (await KeycloakTestRealm.GetCredentialTypesAsync(realmBaseUrl, plainEmail)).Should().Equal("password");
     }
 }

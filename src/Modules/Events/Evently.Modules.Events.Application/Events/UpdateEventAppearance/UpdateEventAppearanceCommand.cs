@@ -1,8 +1,7 @@
 using Evently.Common.Application.Messaging;
+using Evently.Common.Domain.Design;
 using Evently.Common.Domain.Organizations;
 using Evently.Modules.Events.Application.Abstractions.Organizations;
-using Evently.Modules.Events.Domain.Events;
-using Evently.Modules.Events.Domain.Organizations;
 
 #pragma warning disable CA1054 // The hero URL is transported as a string and parsed by the domain (EventMedia.Parse).
 
@@ -18,7 +17,14 @@ public sealed record UpdateEventAppearanceCommand(
     string? BackgroundColor,
     string? ForegroundColor,
     string? Tagline,
-    string? HeroBannerUrl) : ICommand, IEventScoped
+    string? HeroBannerUrl,
+    EventSurfaceStyle SurfaceStyle = EventSurfaceStyle.Poster,
+    EventCornerStyle CornerStyle = EventCornerStyle.Rounded,
+    EventOrnamentStyle OrnamentStyle = EventOrnamentStyle.None,
+    EventHeadlineStyle HeadlineStyle = EventHeadlineStyle.Uppercase,
+    string? DarkAccentColor = null,
+    string? DarkBackgroundColor = null,
+    string? DarkForegroundColor = null) : ICommand, IEventScoped
 {
     public OrganizationCapability RequiredCapability => OrganizationCapability.ManageEvents;
 }

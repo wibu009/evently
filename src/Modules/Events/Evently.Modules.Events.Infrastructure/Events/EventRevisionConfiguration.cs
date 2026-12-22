@@ -1,5 +1,4 @@
 using Evently.Modules.Events.Domain.Events;
-using Evently.Modules.Events.Domain.Organizations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -39,7 +38,6 @@ internal sealed class EventPublishAttestationConfiguration : IEntityTypeConfigur
         builder.Property(a => a.UserAgent).HasMaxLength(400);
 
         builder.HasOne<Event>().WithMany().HasForeignKey(a => a.EventId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<Organization>().WithMany().HasForeignKey(a => a.OrganizationId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(a => new { a.EventId, a.AttestedAtUtc });
     }
 }

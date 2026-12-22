@@ -57,7 +57,8 @@ public static class EventContentScreener
             @event.Description,
             @event.Tagline ?? string.Empty,
             @event.Location,
-            @event.VenueName ?? string.Empty).ToLowerInvariant();
+            @event.VenueName ?? string.Empty,
+            string.Join(' ', EnumerateBlockTexts(@event))).ToLowerInvariant();
 
         foreach (string phrase in HardBlockedPhrases)
         {
@@ -76,7 +77,7 @@ public static class EventContentScreener
             {
                 return new EventScreeningOutcome(
                     ScreeningSeverity.Blocked,
-                    $"Shortened redirect URLs ('{uri.Host}') are not permitted in event media or venue maps.");
+                    $"Shortened redirect URLs ('{uri.Host}') are not permitted on event pages.");
             }
         }
 
@@ -115,6 +116,34 @@ public static class EventContentScreener
         foreach (EventImage image in @event.Images)
         {
             yield return image.ImageUrl;
+        }
+
+        foreach (EventContentItem item in @event.ContentBlocks.SelectMany(b => b.Items))
+        {
+            if (item.ImageUrl is not null)
+            {
+                yield return item.ImageUrl;
+            }
+
+            if (item.LinkUrl is not null)
+            {
+                yield return item.LinkUrl;
+            }
+        }
+    }
+
+    /// <summary>Hidden sections are screened too: showing them later must not bring in unscreened text.</summary>
+    private static IEnumerable<string> EnumerateBlockTexts(Event @event)
+    {
+        foreach (EventContentBlock block in @event.ContentBlocks)
+        {
+            yield return block.Heading ?? string.Empty;
+            yield return block.Body ?? string.Empty;
+
+            foreach (EventContentItem item in block.Items)
+            {
+                yield return string.Join(' ', item.Title, item.Subtitle, item.Label, item.Detail);
+            }
         }
     }
 }

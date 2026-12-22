@@ -1,4 +1,5 @@
 ﻿using System.Reflection;
+using Evently.Common.Application.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,12 +9,20 @@ namespace Evently.Common.Presentation.Endpoints;
 
 public static class EndpointExtensions
 {
-    public static void AddEndpointsFromAssembly(this IServiceCollection services, Assembly assembly)
+    /// <summary>
+    /// Registers the endpoints of <paramref name="assembly"/> that belong on this host: staff endpoints
+    /// (<see cref="IConsoleEndpoint"/>) only on the Console host, everything else only on the public hosts.
+    /// </summary>
+    public static void AddEndpointsFromAssembly(
+        this IServiceCollection services,
+        Assembly assembly,
+        HostSurface surface = HostSurface.Marketplace)
     {
         ServiceDescriptor[] serviceDescriptors = assembly
             .GetTypes()
             .Where(type => type is { IsAbstract: false, IsInterface: false } &&
-                           type.IsAssignableTo(typeof(IEndpoint)))
+                           type.IsAssignableTo(typeof(IEndpoint)) &&
+                           type.IsAssignableTo(typeof(IConsoleEndpoint)) == (surface == HostSurface.Console))
             .Select(type => ServiceDescriptor.Transient(typeof(IEndpoint), type))
             .ToArray();
 

@@ -32,6 +32,14 @@ internal sealed class PermissionAuthorizationPolicyProvider(IOptions<Authorizati
                 .Build();
         }
 
+        if (policyName == StepUpPolicies.RecentSensitiveAction)
+        {
+            return new AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser()
+                .AddRequirements(new StepUpRequirement(StepUpPolicies.SensitiveActionLoa, StepUpPolicies.RecentAuthenticationSeconds))
+                .Build();
+        }
+
         return AppPolicy(policyName)
                ?? new AuthorizationPolicyBuilder()
                    .AddRequirements(new PermissionRequirement(policyName))

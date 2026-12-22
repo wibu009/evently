@@ -1,3 +1,4 @@
+using Evently.Common.Security;
 using Evently.Gateway.Authentication;
 using Evently.Gateway.Middleware;
 using Evently.Gateway.OpenTelemetry;
@@ -10,6 +11,7 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 builder.AddTrustedForwardedHeaders();
+builder.AddAbuseProtection();
 
 // Logging Setup
 builder.Host.UseSerilog((context, loggerConfig) => loggerConfig.ReadFrom.Configuration(context.Configuration));
@@ -41,11 +43,19 @@ WebApplication app = builder.Build();
 
 app.UseForwardedHeaders();
 
+app.UseApiSecurityHeaders();
+
+// The public entry point: floods and abusive clients are refused here, before logging, authentication and the proxy.
+app.UseAbuseGuard();
+
 app.UseLogContextTraceLogging();
 app.UseSerilogRequestLogging();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Per-user limits and the named policies that routes reference (RateLimiterPolicy).
+app.UseAbuseProtectionPolicies();
 
 app.MapReverseProxy();
 

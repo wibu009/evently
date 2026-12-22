@@ -4,6 +4,7 @@ using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
 using Evently.Modules.Ticketing.Application.Abstractions.Organizations;
+using Evently.Modules.Ticketing.Application.Abstractions.Payments;
 using Evently.Modules.Ticketing.Application.Orders.ReleaseOrder;
 using Evently.Modules.Ticketing.Application.Statements;
 using Evently.Modules.Ticketing.Domain.Customers;
@@ -18,16 +19,12 @@ namespace Evently.Modules.Ticketing.Application.Events.TakeDownEvent;
 
 public sealed record TakeDownEventCommand(Guid EventId, string? PublicNotice) : ICommand;
 
-/// <summary>
-/// A listing removed by Evently (notice-and-takedown). Sales stop, checkouts in progress are closed, paid orders are
-/// refunded through the gateway that took the money (or handed to the seller when it can't refund), and buyers are
-/// told once. Redelivery of the integration event repeats the money steps (idempotent) but not the emails.
-/// </summary>
 internal sealed class TakeDownEventCommandHandler(
     IEventRepository eventRepository,
     ITicketTransferRepository transferRepository,
     IOrderRepository orderRepository,
-    IPaymentRepository paymentRepository,
+    IOrderPaymentReplicaStore paymentReplicaStore,
+    IPaymentsServiceClient paymentsServiceClient,
     ICustomerRepository customerRepository,
     ISellerStore sellerStore,
     IEmailSender emailSender,
@@ -58,8 +55,6 @@ internal sealed class TakeDownEventCommandHandler(
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        // Close checkouts first so nobody can pay for a removed listing; a payment that already went through is
-        // recorded as paid and refunded below.
         IReadOnlyList<Order> pendingOrders = await orderRepository.GetPendingForEventAsync(@event.Id, cancellationToken);
         foreach (Order pending in pendingOrders)
         {
@@ -69,12 +64,11 @@ internal sealed class TakeDownEventCommandHandler(
 
             if (released.IsFailure)
             {
-                // Still processing at the bank: fail so the integration event is redelivered and this runs again.
                 return Result.Failure(released.Error);
             }
         }
 
-        IReadOnlyList<Order> refunded = await RefundPaidOrdersAsync(@event, utcNow, cancellationToken);
+        IReadOnlyList<Order> refunded = await RefundPaidOrdersAsync(@event, cancellationToken);
 
         if (firstTime)
         {
@@ -84,26 +78,37 @@ internal sealed class TakeDownEventCommandHandler(
         return Result.Success();
     }
 
-    private async Task<IReadOnlyList<Order>> RefundPaidOrdersAsync(Event @event, DateTime utcNow, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<Order>> RefundPaidOrdersAsync(Event @event, CancellationToken cancellationToken)
     {
         List<Order> refunded = [];
-        IEnumerable<Payment> payments = await paymentRepository.GetForEventAsync(@event, cancellationToken);
-        foreach (Payment payment in payments)
+        IReadOnlyList<OrderPaymentReplica> payments = await paymentReplicaStore.GetForEventAsync(@event.Id, cancellationToken);
+        foreach (OrderPaymentReplica payment in payments)
         {
-            if (payment.RefundableAmount <= decimal.Zero || payment.Refund(payment.RefundableAmount, utcNow).IsFailure)
+            if (payment.RefundableAmount <= decimal.Zero)
             {
                 continue;
             }
 
-            if (await orderRepository.GetAsync(payment.OrderId, cancellationToken) is { } order)
+            // The payment replica only learns about a refund when Payments' event arrives, so a redelivered takedown
+            // can still see money to refund. The order is Ticketing's own truth: refunded already means nothing to do.
+            Order? order = await orderRepository.GetAsync(payment.OrderId, cancellationToken);
+            if (order is null || order.Status == OrderStatus.Refunded)
             {
-                if (payment.IsFullyRefunded)
-                {
-                    _ = order.Refund();
-                }
-
-                refunded.Add(order);
+                continue;
             }
+
+            Result refundResult = await paymentsServiceClient.RefundOrderPaymentAsync(payment.OrderId, TakedownReason, cancellationToken);
+            if (refundResult.IsFailure)
+            {
+                continue;
+            }
+
+            if (order.Status == OrderStatus.Paid)
+            {
+                _ = order.Refund();
+            }
+
+            refunded.Add(order);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -140,7 +145,6 @@ internal sealed class TakeDownEventCommandHandler(
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                // One bad mailbox must not stop the others; this notice is sent once, not retried.
                 logger.LogWarning(exception, "Takedown notice for event {EventId} to customer {CustomerId} failed", @event.Id, customer.Id);
             }
         }

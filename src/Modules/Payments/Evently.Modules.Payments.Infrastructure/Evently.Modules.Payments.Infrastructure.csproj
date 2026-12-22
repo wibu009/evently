@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Common\Evently.Common.Infrastructure\Evently.Common.Infrastructure.csproj" />
+    <ProjectReference Include="..\Evently.Modules.Payments.Application\Evently.Modules.Payments.Application.csproj" />
+    <ProjectReference Include="..\Evently.Modules.Payments.Presentation\Evently.Modules.Payments.Presentation.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Stripe.net" Version="52.4.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Evently.Modules.Payments.IntegrationTests" />
+  </ItemGroup>
+</Project>

@@ -42,6 +42,7 @@ test("Studio sends organizers to the Studio sign-in (second factor, organizer co
 
 test("Console sign-in is labelled staff-only", async ({ page }) => {
   await page.goto(consoleUrl)
-  await expect(page).toHaveURL(/client_id=evently-console/)
+  // Staff have a realm of their own: a marketplace account cannot even be typed in here successfully.
+  await expect(page).toHaveURL(/\/realms\/evently-staff\/protocol\/openid-connect\/auth\?.*client_id=evently-console/)
   await expect(page.getByText(/staff entrance/i)).toBeVisible()
 })

@@ -1,5 +1,8 @@
+using Microsoft.AspNetCore.RateLimiting;
+using Evently.Common.Security;
 using Evently.Common.Application.Authentication;
 using Evently.Common.Application.Authorization;
+using Evently.Common.Application.Privacy;
 using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
@@ -39,6 +42,7 @@ internal sealed class GetSellerStatementEndpoint : IEndpoint
 
                 return result.Match(Results.Ok, ApiResults.Problem);
             })
+            .RequireRateLimiting(RateLimitPolicies.Export)
             .RequireAuthorization(AppPolicies.Organizer)
             .WithTags("Revenue")
             .WithName("Get Seller Statement")
@@ -76,6 +80,7 @@ internal sealed class ExportLedgerEndpoint : IEndpoint
                         http.RequestAborted),
                     "text/csv; charset=utf-8");
             })
+            .RequireRateLimiting(RateLimitPolicies.Export)
             .RequireAuthorization(AppPolicies.Organizer)
             .WithTags("Revenue")
             .WithName("Export Ledger")
@@ -95,7 +100,7 @@ internal sealed class ExportLedgerEndpoint : IEndpoint
     }
 }
 
-internal sealed class GetPlatformFeeStatementEndpoint : IEndpoint
+internal sealed class GetPlatformFeeStatementEndpoint : IConsoleEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
@@ -104,16 +109,53 @@ internal sealed class GetPlatformFeeStatementEndpoint : IEndpoint
                 DateTime now = DateTime.UtcNow;
                 Result<PlatformFeeStatementResponse> result = await sender.Send(new GetPlatformFeeStatementQuery(year ?? now.Year, month ?? now.Month));
 
-                return result.Match(Results.Ok, ApiResults.Problem);
+                return result.Match(
+                    statement => Results.Ok(statement with { Lines = [.. statement.Lines.Select(Masked)] }),
+                    ApiResults.Problem);
             })
+            .RequireRateLimiting(RateLimitPolicies.Export)
             .RequireAuthorization(AppPolicies.PlatformAdmin)
             .WithTags("Console")
             .WithName("Get Platform Fee Statement")
-            .WithSummary("Evently's fees per seller for one month, with each seller's legal details");
+            .WithSummary("Evently's fees per seller for one month; tax id, address and email are masked (Evently staff)");
+    }
+
+    private static FeeStatementLine Masked(FeeStatementLine line) => line with
+    {
+        Seller = line.Seller is null
+            ? null
+            : line.Seller with
+            {
+                TaxId = PersonalDataMask.Reference(line.Seller.TaxId),
+                Address = PersonalDataMask.Text(line.Seller.Address) ?? string.Empty,
+                Email = PersonalDataMask.Email(line.Seller.Email) ?? string.Empty
+            }
+    };
+}
+
+internal sealed class RevealFeeStatementSellerEndpoint : IConsoleEndpoint
+{
+    public void MapEndpoint(IEndpointRouteBuilder app)
+    {
+        app.MapGet("console/fee-statements/{year:int}/{month:int}/sellers/{id:guid}", async (int year, int month, Guid id, ISender sender) =>
+            {
+                Result<PlatformFeeStatementResponse> result = await sender.Send(new GetPlatformFeeStatementQuery(year, month));
+
+                return result.Match(
+                    statement => statement.Lines.FirstOrDefault(l => l.OrganizationId == id)?.Seller is { } seller
+                        ? Results.Ok(seller)
+                        : Results.NotFound(),
+                    ApiResults.Problem);
+            })
+            .RequireAuthorization(AppPolicies.PlatformAdmin)
+            .RequirePersonalDataAccess(PersonalDataAccessKind.Reveal, "fee-statement-seller", "year", "month", "id")
+            .WithTags("Console")
+            .WithName("Reveal Fee Statement Seller")
+            .WithSummary("One seller's legal details in full, for its fee invoice; needs a reason and is logged (Evently staff)");
     }
 }
 
-internal sealed class ExportPlatformFeeStatementEndpoint : IEndpoint
+internal sealed class ExportPlatformFeeStatementEndpoint : IConsoleEndpoint
 {
     private static readonly string[] Headers =
     [
@@ -124,12 +166,9 @@ internal sealed class ExportPlatformFeeStatementEndpoint : IEndpoint
 
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapGet("console/fee-statements.csv", async (int? year, int? month, ISender sender) =>
+        app.MapGet("console/fee-statements.csv", async (int year, int month, ISender sender) =>
             {
-                DateTime now = DateTime.UtcNow;
-                int y = year ?? now.Year;
-                int m = month ?? now.Month;
-                Result<PlatformFeeStatementResponse> result = await sender.Send(new GetPlatformFeeStatementQuery(y, m));
+                Result<PlatformFeeStatementResponse> result = await sender.Send(new GetPlatformFeeStatementQuery(year, month));
                 if (result.IsFailure)
                 {
                     return ApiResults.Problem(result);
@@ -144,9 +183,11 @@ internal sealed class ExportPlatformFeeStatementEndpoint : IEndpoint
                         l.Gross, l.Fees, l.FeeRefunds, l.NetFees
                     ]));
 
-                return Results.File(csv, "text/csv; charset=utf-8", $"evently-fees-{y}-{m:00}.csv");
+                return Results.File(csv, "text/csv; charset=utf-8", $"evently-fees-{year}-{month:00}.csv");
             })
+            .RequireRateLimiting(RateLimitPolicies.Export)
             .RequireAuthorization(AppPolicies.PlatformAdmin)
+            .RequirePersonalDataAccess(PersonalDataAccessKind.Export, "fee-statement", "year", "month")
             .WithTags("Console")
             .WithName("Export Platform Fee Statement")
             .WithSummary("The monthly fee statement as CSV (basis for Evently's fee invoices)");

@@ -1,30 +1,22 @@
-# See https://aka.ms/customizecontainer to learn how to customize your debug container and how Visual Studio uses this Dockerfile to build your images for faster debugging.
-
-# This stage is used when running from VS in fast mode (Default for Debug configuration)
+# Every .NET host uses this recipe: the files in src/API/*/Dockerfile differ only in the name of the host, so Docker builds
+# the "build" stage once and the five images share it. Change all of them together.
 FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS base
 USER $APP_UID
 WORKDIR /app
 EXPOSE 8080
 EXPOSE 8081
 
-# This stage is used to build the service project
 FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
-ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
-COPY ["Directory.Build.props", "."]
-COPY ["src/API/Evently.Gateway/Evently.Gateway.csproj", "src/API/Evently.Gateway/"]
-RUN dotnet restore "./src/API/Evently.Gateway/Evently.Gateway.csproj"
 COPY . .
-WORKDIR "/src/src/API/Evently.Gateway"
-RUN dotnet build "./Evently.Gateway.csproj" -c $BUILD_CONFIGURATION -o /app/build
+# One step on purpose: the packages live in a cache mount, so a later step could find it empty.
+RUN --mount=type=cache,id=evently-nuget,target=/root/.nuget/packages \
+    dotnet build src/API/Hosts.slnf -c Release \
+    && for host in src/API/*/*.csproj; do \
+         name=$(basename "$host" .csproj); \
+         dotnet publish "$host" -c Release --no-build -o "/out/$name" -p:UseAppHost=false || exit 1; \
+       done
 
-# This stage is used to publish the service project to be copied to the final stage
-FROM build AS publish
-ARG BUILD_CONFIGURATION=Release
-RUN dotnet publish "./Evently.Gateway.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
-
-# This stage is used in production or when running from VS in regular mode (Default when not using the Debug configuration)
 FROM base AS final
-WORKDIR /app
-COPY --from=publish /app/publish .
+COPY --from=build /out/Evently.Gateway .
 ENTRYPOINT ["dotnet", "Evently.Gateway.dll"]

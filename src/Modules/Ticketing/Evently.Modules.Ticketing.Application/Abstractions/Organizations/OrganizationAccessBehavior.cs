@@ -24,7 +24,6 @@ public sealed class OrganizationAccessBehavior<TRequest, TResponse>(
             IOrganizationScoped scoped => (await accessReader.ForOrganizationAsync(request.ActorId, scoped.OrganizationId, cancellationToken), scoped.OrganizationId),
             IEventScoped scoped => (await accessReader.ForEventAsync(request.ActorId, scoped.EventId, cancellationToken), scoped.EventId),
             IPromoCodeScoped scoped => (await accessReader.ForPromoCodeAsync(request.ActorId, scoped.PromoCodeId, cancellationToken), scoped.PromoCodeId),
-            IPaymentScoped scoped => (await accessReader.ForPaymentAsync(request.ActorId, scoped.PaymentId, cancellationToken), scoped.PaymentId),
             _ => (null, Guid.Empty)
         };
 
@@ -58,7 +57,7 @@ public sealed class OrganizationAccessBehavior<TRequest, TResponse>(
         }
 
         await auditLog.RecordAsync(
-            new AuditEntry(organizationId, request.ActorId, AuditAction.Of(request), targetId, outcome, detail, dateTimeProvider.UtcNow),
+            new AuditEntry(organizationId, request.ActorId, AuditAction.Of(request), request is IAuditTarget target ? target.AuditTargetId : targetId, outcome, detail, dateTimeProvider.UtcNow),
             cancellationToken);
     }
 }

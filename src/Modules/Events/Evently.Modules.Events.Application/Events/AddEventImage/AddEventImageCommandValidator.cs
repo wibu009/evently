@@ -1,4 +1,4 @@
-using Evently.Modules.Events.Domain.Events;
+using Evently.Common.Domain.Design;
 using FluentValidation;
 
 namespace Evently.Modules.Events.Application.Events.AddEventImage;

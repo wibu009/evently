@@ -19,9 +19,18 @@
     <PackageReference Include="Aspire.Hosting.Redis" Version="13.6.5" />
   </ItemGroup>
 
+  <!-- Patched versions of packages Aspire 13.6.5 brings along (GHSA-jhxf-6qff-p2jg, GHSA-mr7c-36pq-2g89, GHSA-r5w3-c3gf-w53h).
+       Remove them once an Aspire update asks for these versions itself. -->
+  <ItemGroup>
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\API\Evently.Api\Evently.Api.csproj" />
+    <ProjectReference Include="..\..\API\Evently.Console.Api\Evently.Console.Api.csproj" />
     <ProjectReference Include="..\..\API\Evently.Gateway\Evently.Gateway.csproj" />
+    <ProjectReference Include="..\..\API\Evently.Payments.Api\Evently.Payments.Api.csproj" />
     <ProjectReference Include="..\..\API\Evently.Ticketing.Api\Evently.Ticketing.Api.csproj" />
   </ItemGroup>
 

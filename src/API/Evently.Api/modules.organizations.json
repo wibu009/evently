@@ -1,0 +1,15 @@
+{
+  "Organizations": {
+    "Outbox": {
+      "IntervalInSeconds": 5,
+      "BatchSize": 50
+    },
+    "Inbox": {
+      "IntervalInSeconds": 5,
+      "BatchSize": 50
+    },
+    "Alerts": {
+      "StudioUrl": "http://localhost:5174"
+    }
+  }
+}

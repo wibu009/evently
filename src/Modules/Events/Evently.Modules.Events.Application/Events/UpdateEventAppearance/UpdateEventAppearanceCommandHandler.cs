@@ -1,5 +1,6 @@
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
+using Evently.Common.Domain.Design;
 using Evently.Modules.Events.Application.Abstractions.Data;
 using Evently.Modules.Events.Application.Abstractions.Events;
 using Evently.Modules.Events.Domain.Events;
@@ -28,7 +29,14 @@ internal sealed class UpdateEventAppearanceCommandHandler(
             request.BackgroundColor,
             request.ForegroundColor,
             request.Tagline,
-            request.HeroBannerUrl));
+            request.HeroBannerUrl,
+            request.SurfaceStyle,
+            request.CornerStyle,
+            request.OrnamentStyle,
+            request.HeadlineStyle,
+            request.DarkAccentColor,
+            request.DarkBackgroundColor,
+            request.DarkForegroundColor));
         if (result.IsFailure)
         {
             return Result.Failure(result.Error);

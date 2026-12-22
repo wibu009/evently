@@ -4,6 +4,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Evently.Common.Application\Evently.Common.Application.csproj" />
+    <ProjectReference Include="..\Evently.Common.Security\Evently.Common.Security.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="MassTransit.Abstractions" Version="8.5.0" />

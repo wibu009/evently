@@ -1,6 +1,7 @@
 import { useState } from "react"
 
-import { cityOf, dateParts, paletteFor, type PosterPalette } from "@/features/catalog"
+import { cityOf, dateParts, isHex, paletteFor, type PosterPalette } from "@/shared/events"
+import { safeHttpUrl } from "@/shared/lib/safe-url"
 import { cn } from "@/shared/lib/utils"
 function Pattern({ palette }: { palette: PosterPalette }) {
   const { accent, fg } = palette
@@ -101,9 +102,11 @@ export function EventPoster({
 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const base = paletteFor(event.id)
-  const palette = event.accentColor ? { ...base, bg: event.accentColor } : base
+  const safeAccent = isHex(event.accentColor) ? event.accentColor : null
+  const palette = safeAccent ? { ...base, bg: safeAccent } : base
   const parts = dateParts(event.startAtUtc)
-  const image = event.coverImageUrl && failedUrl !== event.coverImageUrl ? event.coverImageUrl : null
+  const safeCover = safeHttpUrl(event.coverImageUrl)
+  const image = safeCover && failedUrl !== safeCover ? safeCover : null
 
   return (
     <div className={cn("relative isolate overflow-hidden", className)} style={{ background: palette.bg, color: palette.fg }}>
@@ -145,8 +148,8 @@ export function EventPoster({
           {showTitle && (
             <p
               className={cn(
-                "font-display font-extrabold tracking-[-0.045em] uppercase",
-                size === "sm" ? "text-lg leading-[0.9]" : size === "lg" ? "text-5xl leading-[0.85] sm:text-7xl" : "text-[1.65rem] leading-[0.88]"
+                "font-display leading-[var(--leading-poster)] font-extrabold tracking-[-0.035em] uppercase",
+                size === "sm" ? "text-lg" : size === "lg" ? "text-5xl sm:text-7xl" : "text-[1.65rem]"
               )}
             >
               {event.title}

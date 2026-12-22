@@ -74,12 +74,13 @@ public class CreateOrderTests(IntegrationTestWebAppFactory factory) : BaseIntegr
         order.TotalPrice.Should().BeGreaterThan(decimal.Zero);
         order.OrderItems.Should().ContainSingle(oi => oi.TicketTypeId == ticketTypeId);
 
-        Payment? payment = await DbContext.Set<Payment>()
+        OrderPaymentReplica? payment = await DbContext.Set<OrderPaymentReplica>()
             .SingleOrDefaultAsync(p => p.OrderId == result.Value, CancellationToken.None);
 
         payment.Should().NotBeNull();
         payment!.Status.Should().Be(PaymentStatus.Pending);
         payment.TransactionReference.Should().BeNull();
+        FakePayments.GetByOrderId(result.Value).Should().NotBeNull();
 
         TicketType? ticketType = await DbContext.Set<TicketType>()
             .SingleOrDefaultAsync(t => t.Id == ticketTypeId, CancellationToken.None);

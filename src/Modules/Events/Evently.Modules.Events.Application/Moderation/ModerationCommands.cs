@@ -49,6 +49,11 @@ public sealed record ModerationQueueResponse(
 public sealed record GetModerationQueueQuery(string? Status = null, string? Category = null)
     : IQuery<ModerationQueueResponse>;
 
+/// <summary>The reporter's address in full; the queue only carries it masked.</summary>
+public sealed record GetModerationReporterQuery(Guid ReportId) : IQuery<ModerationReporterResponse>;
+
+public sealed record ModerationReporterResponse(Guid ReportId, string? ReporterEmail);
+
 public sealed record DismissModerationReportCommand(
     Guid ModeratorId,
     Guid ReportId,
@@ -66,27 +71,6 @@ public sealed record TakedownEventCommand(
     string? ClientIp = null) : ICommand;
 
 public sealed record ClearEventFlagCommand(Guid ModeratorId, Guid EventId) : ICommand;
-
-public sealed record BlockedIdentityResponse(
-    Guid Id,
-    string Kind,
-    string MaskedHint,
-    Guid? SourceOrganizationId,
-    string Reason,
-    DateTime BlockedAtUtc,
-    bool IsActive);
-
-public sealed record GetBlockedIdentitiesQuery(bool ActiveOnly = true)
-    : IQuery<IReadOnlyList<BlockedIdentityResponse>>;
-
-public sealed record AddBlockedIdentityCommand(
-    Guid ModeratorId,
-    BlockedIdentityKind Kind,
-    string RawValue,
-    string Reason,
-    Guid? SourceOrganizationId = null) : ICommand<BlockedIdentityResponse>;
-
-public sealed record RemoveBlockedIdentityCommand(Guid ModeratorId, Guid Id) : ICommand;
 
 public sealed record EvidenceBundleResponse(
     DateTime GeneratedAtUtc,

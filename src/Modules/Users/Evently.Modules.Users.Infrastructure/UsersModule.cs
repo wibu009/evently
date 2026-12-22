@@ -29,14 +29,21 @@ namespace Evently.Modules.Users.Infrastructure;
 
 public static class UsersModule
 {
-    public static void AddUsersModule( this IServiceCollection services, IConfiguration configuration)
+    /// <param name="surface">
+    /// On the Console host only the staff endpoints and what their handlers need are registered: consumers, sagas and jobs
+    /// stay with the host that owns the module, which also processes the outbox rows a staff command writes.
+    /// </param>
+    public static void AddUsersModule(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        HostSurface surface = HostSurface.Marketplace)
     {
         services.AddApplication();
-        services.AddInfrastructure(configuration);
-        services.AddPresentation();
+        services.AddInfrastructure(configuration, surface);
+        services.AddPresentation(surface);
     }
     
-    private static void AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    private static void AddInfrastructure(this IServiceCollection services, IConfiguration configuration, HostSurface surface)
     {
         #region Database
 
@@ -61,28 +68,43 @@ public static class UsersModule
 
         #region Identity
         
-        services.Configure<KeyCloakOptions>(configuration.GetSection("Users:KeyCloak"));
+        if (surface == HostSurface.Console)
+        {
+            // The staff host holds no credential of the marketplace realm, so it can neither create nor change accounts there.
+            services.AddSingleton<IIdentityProviderService, UnavailableIdentityProviderService>();
+        }
+        else
+        {
+            services
+                .AddOptions<KeyCloakOptions>()
+                .Bind(configuration.GetSection("Users:KeyCloak"))
+                .ValidateOnStart();
+            services.AddSingleton<IValidateOptions<KeyCloakOptions>, KeyCloakOptionsValidator>();
 
-        services.AddTransient<KeyCloakAuthDelegatingHandler>();
+            services.AddTransient<KeyCloakAuthDelegatingHandler>();
 
-        services.AddHttpClient<KeyCloakClient>((serviceProvider, httpClient) =>
-            {
-                KeyCloakOptions keyCloakOptions = serviceProvider.GetRequiredService<IOptions<KeyCloakOptions>>().Value;
-                httpClient.BaseAddress = new Uri(keyCloakOptions.AdminUrl);
-            })
-            .AddHttpMessageHandler<KeyCloakAuthDelegatingHandler>();
+            services.AddHttpClient<KeyCloakClient>((serviceProvider, httpClient) =>
+                {
+                    KeyCloakOptions keyCloakOptions = serviceProvider.GetRequiredService<IOptions<KeyCloakOptions>>().Value;
+                    httpClient.BaseAddress = new Uri(keyCloakOptions.AdminUrl);
+                })
+                .AddHttpMessageHandler<KeyCloakAuthDelegatingHandler>();
 
-        services.AddTransient<IIdentityProviderService, IdentityProviderService>();
+            services.AddTransient<IIdentityProviderService, IdentityProviderService>();
 
-        // Keycloak-hosted registration creates users outside of this module —
-        // keep the Users store (roles/permissions/replicas) reconciled.
-        services.AddHostedService<KeycloakUserSyncService>();
+            // Keycloak-hosted registration creates users outside of this module —
+            // keep the Users store (roles/permissions/replicas) reconciled.
+            services.AddHostedService<KeycloakUserSyncService>();
+        }
 
         #endregion
 
         #region Authorization
 
-        services.AddScoped<IPermissionService, PermissionService>();
+        if (surface == HostSurface.Marketplace)
+        {
+            services.AddScoped<IPermissionService, PermissionService>();
+        }
 
         #endregion
 
@@ -127,11 +149,16 @@ public static class UsersModule
     }
 
 
-    private static void AddPresentation(this IServiceCollection services)
+    private static void AddPresentation(this IServiceCollection services, HostSurface surface)
     {
         var presentationAssembly = Assembly.Load("Evently.Modules.Users.Presentation");
 
-        services.AddEndpointsFromAssembly(presentationAssembly);
+        services.AddEndpointsFromAssembly(presentationAssembly, surface);
+
+        if (surface == HostSurface.Console)
+        {
+            return;
+        }
         
         services.AddMassTransit(cfg =>
         {

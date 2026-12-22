@@ -59,7 +59,7 @@ public sealed class StepUpAuthorizationHandlerTests
     public async Task Handler_SucceedsTheRequirement_WhenTheAcrLevelIsSufficient()
     {
         // Arrange
-        StepUpAuthorizationHandler handler = new(EnforcedConfiguration(enforced: true));
+        StepUpAuthorizationHandler handler = new(EnforcedConfiguration(enforced: true), new HostIdentity(HostSurface.Marketplace));
         AuthorizationHandlerContext context = new(
             [new StepUpRequirement(StepUpPolicies.SensitiveActionLoa)],
             WithAcr("2"),
@@ -76,7 +76,7 @@ public sealed class StepUpAuthorizationHandlerTests
     public async Task Handler_DoesNotSucceedTheRequirement_WhenTheAcrLevelIsTooLow()
     {
         // Arrange
-        StepUpAuthorizationHandler handler = new(EnforcedConfiguration(enforced: true));
+        StepUpAuthorizationHandler handler = new(EnforcedConfiguration(enforced: true), new HostIdentity(HostSurface.Marketplace));
         AuthorizationHandlerContext context = new(
             [new StepUpRequirement(StepUpPolicies.SensitiveActionLoa)],
             WithAcr("1"),
@@ -93,7 +93,7 @@ public sealed class StepUpAuthorizationHandlerTests
     public async Task Handler_WhenEnforcementIsDisabled_SucceedsForAnyToken()
     {
         // Arrangement — deployments (and test fixtures) whose IdP does not yet emit `acr`.
-        StepUpAuthorizationHandler handler = new(EnforcedConfiguration(enforced: false));
+        StepUpAuthorizationHandler handler = new(EnforcedConfiguration(enforced: false), new HostIdentity(HostSurface.Marketplace));
         AuthorizationHandlerContext context = new(
             [new StepUpRequirement(StepUpPolicies.SensitiveActionLoa)],
             WithAcr(null),

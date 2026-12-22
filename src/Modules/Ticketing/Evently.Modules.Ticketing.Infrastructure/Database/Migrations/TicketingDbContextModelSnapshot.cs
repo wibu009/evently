@@ -582,7 +582,7 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                     b.ToTable("sellers", "ticketing");
                 });
 
-            modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Payments.Payment", b =>
+            modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Payments.OrderPaymentReplica", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -693,58 +693,19 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                     b.ToTable("payments", "ticketing");
                 });
 
-            modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Payments.PaymentConnection", b =>
+            modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Payments.PaymentConnectionReplica", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<DateTime?>("CooldownUntilUtc")
+                    b.Property<DateTime?>("ActiveFromUtc")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("cooldown_until_utc");
+                        .HasColumnName("active_from_utc");
 
-                    b.Property<DateTime>("CreatedAtUtc")
+                    b.Property<DateTime>("ChangedAtUtc")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at_utc");
-
-                    b.Property<string>("DisplayLabel")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)")
-                        .HasColumnName("display_label");
-
-                    b.Property<string>("EncryptedCredentials")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("encrypted_credentials");
-
-                    b.Property<string>("ExternalAccountId")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("external_account_id");
-
-                    b.Property<string>("KeyHint")
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)")
-                        .HasColumnName("key_hint");
-
-                    b.Property<int>("KeyVersion")
-                        .HasColumnType("integer")
-                        .HasColumnName("key_version");
-
-                    b.Property<string>("LastError")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("last_error");
-
-                    b.Property<DateTime?>("LastVerifiedAtUtc")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("last_verified_at_utc");
-
-                    b.Property<string>("MerchantFingerprint")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("merchant_fingerprint");
+                        .HasColumnName("changed_at_utc");
 
                     b.Property<int>("Mode")
                         .HasColumnType("integer")
@@ -754,27 +715,15 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("organization_id");
 
-                    b.Property<string>("PayoutDestination")
-                        .HasMaxLength(160)
-                        .HasColumnType("character varying(160)")
-                        .HasColumnName("payout_destination");
-
-                    b.Property<string>("PreviousWebhookSecretEncrypted")
-                        .HasColumnType("text")
-                        .HasColumnName("previous_webhook_secret_encrypted");
-
-                    b.Property<DateTime?>("PreviousWebhookSecretExpiresAtUtc")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("previous_webhook_secret_expires_at_utc");
-
-                    b.Property<int>("Provider")
-                        .HasColumnType("integer")
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("provider");
 
-                    b.Property<string>("PublishableKey")
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)")
-                        .HasColumnName("publishable_key");
+                    b.Property<bool>("SplitsPlatformFee")
+                        .HasColumnType("boolean")
+                        .HasColumnName("splits_platform_fee");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer")
@@ -786,20 +735,8 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("supported_currencies");
 
-                    b.Property<DateTime>("UpdatedAtUtc")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at_utc");
-
-                    b.Property<bool>("WebhookAutoRegistered")
-                        .HasColumnType("boolean")
-                        .HasColumnName("webhook_auto_registered");
-
                     b.HasKey("Id")
                         .HasName("pk_payment_connections");
-
-                    b.HasIndex("ExternalAccountId")
-                        .HasDatabaseName("ix_payment_connections_external_account_id")
-                        .HasFilter("external_account_id IS NOT NULL");
 
                     b.HasIndex("OrganizationId", "Status")
                         .HasDatabaseName("ix_payment_connections_organization_id_status");
@@ -1315,7 +1252,7 @@ namespace Evently.Modules.Ticketing.Infrastructure.Database.Migrations
                         .HasConstraintName("fk_order_items_ticket_types_ticket_type_id");
                 });
 
-            modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Payments.Payment", b =>
+            modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Payments.OrderPaymentReplica", b =>
                 {
                     b.HasOne("Evently.Modules.Ticketing.Domain.Orders.Order", null)
                         .WithMany()

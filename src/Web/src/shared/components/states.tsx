@@ -4,6 +4,7 @@ import { AlertTriangle, Inbox, RotateCcw } from "lucide-react"
 import { Button } from "@/shared/ui/button"
 import { Skeleton } from "@/shared/ui/skeleton"
 import { Spinner } from "@/shared/ui/spinner"
+import { useI18n, type TranslationKey } from "@/shared/i18n"
 import { errorMessage } from "@/shared/lib/http"
 import { cn } from "@/shared/lib/utils"
 export function PageHeader({
@@ -71,9 +72,11 @@ export function EmptyState({
 }
 
 export function LoadingState({ rows = 0, className }: { rows?: number; className?: string }) {
+  const { t } = useI18n()
+
   if (rows > 0) {
     return (
-      <div className={cn("grid gap-5 sm:grid-cols-2 lg:grid-cols-3", className)} aria-busy="true" aria-label="Loading">
+      <div className={cn("grid gap-5 sm:grid-cols-2 lg:grid-cols-3", className)} aria-busy="true" aria-label={t("common.loading")}>
         {Array.from({ length: rows }).map((_, i) => (
           <div key={i} className="overflow-hidden rounded-lg border-2 border-border">
             <Skeleton className="h-40 rounded-none" />
@@ -91,12 +94,13 @@ export function LoadingState({ rows = 0, className }: { rows?: number; className
   return (
     <div className={cn("flex min-h-48 flex-col items-center justify-center gap-3", className)} aria-busy="true">
       <Spinner className="size-6 text-primary" />
-      <p className="label-micro animate-blink">Loading</p>
+      <p className="label-micro animate-blink">{t("common.loading")}</p>
     </div>
   )
 }
 
 export function ErrorState({ error, message, onRetry }: { error?: unknown; message?: string; onRetry?: () => void }) {
+  const { t } = useI18n()
   const text = message ?? errorMessage(error)
 
   return (
@@ -104,46 +108,47 @@ export function ErrorState({ error, message, onRetry }: { error?: unknown; messa
       <div className="flex size-11 items-center justify-center rounded-md bg-destructive text-destructive-foreground">
         <AlertTriangle className="size-5" />
       </div>
-      <p className="font-display text-xl font-extrabold tracking-tight">That didn’t load</p>
+      <p className="font-display text-xl font-extrabold tracking-tight">{t("common.thatDidntLoad")}</p>
       <p className="max-w-md text-sm leading-relaxed text-muted-foreground">{text}</p>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry} className="mt-1">
-          <RotateCcw className="size-3.5" /> Try again
+          <RotateCcw className="size-3.5" /> {t("common.tryAgain")}
         </Button>
       )}
     </div>
   )
 }
 
-const statusConfig: Record<string, { tone: string; pulse?: boolean; label?: string }> = {
-  Draft: { tone: "border-border text-muted-foreground" },
-  Published: { tone: "border-success/50 bg-success/10 text-success", pulse: true, label: "On sale" },
-  Completed: { tone: "border-border bg-muted text-muted-foreground" },
-  Canceled: { tone: "border-destructive/50 bg-destructive/10 text-destructive" },
-  Pending: { tone: "border-warning/50 bg-warning/10 text-warning", pulse: true, label: "Awaiting payment" },
-  Paid: { tone: "border-success/50 bg-success/10 text-success" },
-  Refunded: { tone: "border-sky/60 bg-sky/10 text-sky" },
-  PartiallyRefunded: { tone: "border-sky/60 bg-sky/10 text-sky", label: "Part refunded" },
-  Expired: { tone: "border-border bg-muted text-muted-foreground" },
-  Succeeded: { tone: "border-success/50 bg-success/10 text-success" },
-  Failed: { tone: "border-destructive/50 bg-destructive/10 text-destructive" },
-  Waiting: { tone: "border-warning/50 bg-warning/10 text-warning", pulse: true },
-  Notified: { tone: "border-success/50 bg-success/10 text-success" }
+const statusConfig: Record<string, { tone: string; pulse?: boolean; labelKey: TranslationKey }> = {
+  Draft: { tone: "border-border text-muted-foreground", labelKey: "status.Draft" },
+  Published: { tone: "border-success/50 bg-success/10 text-success", pulse: true, labelKey: "status.Published" },
+  Completed: { tone: "border-border bg-muted text-muted-foreground", labelKey: "status.Completed" },
+  Canceled: { tone: "border-destructive/50 bg-destructive/10 text-destructive", labelKey: "status.Canceled" },
+  Pending: { tone: "border-warning/50 bg-warning/10 text-warning", pulse: true, labelKey: "status.Pending" },
+  Paid: { tone: "border-success/50 bg-success/10 text-success", labelKey: "status.Paid" },
+  Refunded: { tone: "border-sky/60 bg-sky/10 text-sky", labelKey: "status.Refunded" },
+  PartiallyRefunded: { tone: "border-sky/60 bg-sky/10 text-sky", labelKey: "status.PartiallyRefunded" },
+  Expired: { tone: "border-border bg-muted text-muted-foreground", labelKey: "status.Expired" },
+  Succeeded: { tone: "border-success/50 bg-success/10 text-success", labelKey: "status.Succeeded" },
+  Failed: { tone: "border-destructive/50 bg-destructive/10 text-destructive", labelKey: "status.Failed" },
+  Waiting: { tone: "border-warning/50 bg-warning/10 text-warning", pulse: true, labelKey: "status.Waiting" },
+  Notified: { tone: "border-success/50 bg-success/10 text-success", labelKey: "status.Notified" }
 }
 
 export function StatusBadge({ status, className }: { status: string; className?: string }) {
-  const config = statusConfig[status] ?? { tone: "border-border text-muted-foreground" }
+  const { t } = useI18n()
+  const config = statusConfig[status]
 
   return (
     <span
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border-2 px-2.5 py-0.5 font-mono text-[10px] font-semibold tracking-[0.12em] whitespace-nowrap uppercase",
-        config.tone,
+        config?.tone ?? "border-border text-muted-foreground",
         className
       )}
     >
-      <span className={cn("size-1.5 rounded-full bg-current", config.pulse && "animate-blink")} />
-      {config.label ?? status}
+      <span className={cn("size-1.5 rounded-full bg-current", config?.pulse && "animate-blink")} />
+      {config ? t(config.labelKey) : status}
     </span>
   )
 }
@@ -159,6 +164,7 @@ export function PaginationControls({
   totalCount: number
   onPageChange: (page: number) => void
 }) {
+  const { t } = useI18n()
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
 
   if (totalCount === 0 || totalPages === 1) {
@@ -168,14 +174,14 @@ export function PaginationControls({
   return (
     <nav aria-label="Pagination" className="mt-10 flex flex-col items-center justify-between gap-3 border-t-2 border-border-strong pt-5 sm:flex-row">
       <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase tabular-nums">
-        Page <span className="text-foreground">{page}</span> / {totalPages} · {totalCount} total
+        {t("common.page")} <span className="text-foreground">{page}</span> / {totalPages} · {totalCount} {t("common.total")}
       </p>
       <div className="flex gap-2">
         <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
-          ← Prev
+          ← {t("common.prev")}
         </Button>
         <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => onPageChange(page + 1)}>
-          Next →
+          {t("common.next")} →
         </Button>
       </div>
     </nav>

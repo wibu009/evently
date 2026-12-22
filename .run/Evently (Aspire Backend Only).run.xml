@@ -1,0 +1,28 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Evently (Aspire Backend Only)" type="AspireHostConfiguration" factoryName="Aspire Host" activateToolWindowBeforeRun="false">
+    <option name="PROJECT_FILE_PATH" value="$PROJECT_DIR$/src/Aspire/Evently.AppHost/Evently.AppHost.csproj" />
+    <option name="PROJECT_TFM" value="net9.0" />
+    <option name="LAUNCH_PROFILE_NAME" value="http-backend-only" />
+    <option name="TRACK_ARGUMENTS" value="1" />
+    <option name="ARGUMENTS" value="" />
+    <option name="TRACK_WORKING_DIRECTORY" value="1" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/src/Aspire/Evently.AppHost" />
+    <option name="TRACK_ENVS" value="1" />
+    <envs>
+      <env name="ASPNETCORE_ENVIRONMENT" value="Development" />
+      <env name="DOTNET_ENVIRONMENT" value="Development" />
+      <env name="ASPIRE_ALLOW_UNSECURED_TRANSPORT" value="true" />
+      <env name="DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS" value="true" />
+      <env name="DOTNET_LAUNCH_PROFILE" value="http-backend-only" />
+      <env name="ASPNETCORE_URLS" value="http://localhost:15187" />
+      <env name="EVENTLY_SKIP_WEB" value="true" />
+    </envs>
+    <option name="USE_PODMAN_RUNTIME" value="0" />
+    <option name="TRACK_URL" value="1" />
+    <option name="TRACK_BROWSER_LAUNCH" value="1" />
+    <browser url="http://localhost:15187" />
+    <method v="2">
+      <option name="Build" />
+    </method>
+  </configuration>
+</component>

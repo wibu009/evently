@@ -1,6 +1,8 @@
 using Evently.Common.Application.Authentication;
 using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
+using Evently.Common.Domain.Design;
+using Evently.Common.Presentation.Design;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Results;
 using Evently.Modules.Events.Application.Events.UpdateEventAppearance;
@@ -18,14 +20,18 @@ internal sealed class UpdateEventAppearanceEndpoint : IEndpoint
     {
         app.MapPut("events/{id:guid}/appearance", async (Guid id, Request request, ICurrentActor actor, ISender sender) =>
             {
-                if (!Enum.TryParse(request.Layout, ignoreCase: true, out EventPageLayout layout) ||
-                    !Enum.TryParse(request.Typeface, ignoreCase: true, out EventTypeface typeface) ||
-                    !Enum.TryParse(request.Texture, ignoreCase: true, out EventTexture texture))
+                if (!DesignEnumParser.TryParseRequired(request.Layout, out EventPageLayout layout) ||
+                    !DesignEnumParser.TryParseRequired(request.Typeface, out EventTypeface typeface) ||
+                    !DesignEnumParser.TryParseRequired(request.Texture, out EventTexture texture) ||
+                    !DesignEnumParser.TryParseOptional(request.SurfaceStyle, EventSurfaceStyle.Poster, out EventSurfaceStyle surfaceStyle) ||
+                    !DesignEnumParser.TryParseOptional(request.CornerStyle, EventCornerStyle.Rounded, out EventCornerStyle cornerStyle) ||
+                    !DesignEnumParser.TryParseOptional(request.OrnamentStyle, EventOrnamentStyle.None, out EventOrnamentStyle ornamentStyle) ||
+                    !DesignEnumParser.TryParseOptional(request.HeadlineStyle, EventHeadlineStyle.Uppercase, out EventHeadlineStyle headlineStyle))
                 {
                     return Results.Problem(
                         statusCode: StatusCodes.Status400BadRequest,
                         title: "Events.InvalidDesign",
-                        detail: "Unknown layout, typeface or texture");
+                        detail: "Unknown layout, typeface, texture, surface, corner, ornament, or headline option");
                 }
 
                 Result result = await sender.Send(new UpdateEventAppearanceCommand(
@@ -38,7 +44,14 @@ internal sealed class UpdateEventAppearanceEndpoint : IEndpoint
                     request.BackgroundColor,
                     request.ForegroundColor,
                     request.Tagline,
-                    request.HeroBannerUrl));
+                    request.HeroBannerUrl,
+                    surfaceStyle,
+                    cornerStyle,
+                    ornamentStyle,
+                    headlineStyle,
+                    request.DarkAccentColor,
+                    request.DarkBackgroundColor,
+                    request.DarkForegroundColor));
 
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
@@ -50,7 +63,7 @@ internal sealed class UpdateEventAppearanceEndpoint : IEndpoint
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError)
             .WithSummary("Sets the visual identity of an event page")
-            .WithDescription("Layout (Poster, Cinematic, Editorial, Split), typeface (Grotesk, Serif, Mono, Condensed), texture (Grain, None, Halftone, Grid), palette (accent + background/text pair, contrast-checked to WCAG AA), tagline and hero image. Display-only; not propagated to other modules.");
+            .WithDescription("Layout, typeface, texture, surface, corner, ornament, headline style, light & dark palettes (contrast-checked to WCAG AA), tagline and hero image. Display-only; not propagated to other modules.");
     }
 
     internal sealed record Request(
@@ -61,5 +74,12 @@ internal sealed class UpdateEventAppearanceEndpoint : IEndpoint
         string? BackgroundColor,
         string? ForegroundColor,
         string? Tagline,
-        string? HeroBannerUrl);
+        string? HeroBannerUrl,
+        string? SurfaceStyle = null,
+        string? CornerStyle = null,
+        string? OrnamentStyle = null,
+        string? HeadlineStyle = null,
+        string? DarkAccentColor = null,
+        string? DarkBackgroundColor = null,
+        string? DarkForegroundColor = null);
 }
