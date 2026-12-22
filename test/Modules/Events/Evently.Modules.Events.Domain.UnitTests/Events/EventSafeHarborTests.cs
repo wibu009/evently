@@ -1,4 +1,5 @@
 using Evently.Common.Domain;
+using Evently.Common.Domain.Design;
 using Evently.Modules.Events.Domain.Categories;
 using Evently.Modules.Events.Domain.Events;
 using Evently.Modules.Events.Domain.Moderation;
@@ -77,26 +78,9 @@ public class EventSafeHarborTests : BaseTest
     }
 
     [Fact]
-    public void AttestationPolicy_And_BlockedIdentity_ShouldProduceDeterministicHashes()
+    public void AttestationPolicy_ShouldProduceDeterministicHashes()
     {
         EventPublishAttestationPolicy.Clauses.Should().NotBeEmpty();
         EventPublishAttestationPolicy.TextSha256.Should().HaveLength(64);
-
-        string h1 = BlockedIdentity.ComputeHash(BlockedIdentityKind.BillingEmail, "  Fraud@Example.COM ");
-        string h2 = BlockedIdentity.ComputeHash(BlockedIdentityKind.BillingEmail, "fraud@example.com");
-        h1.Should().Be(h2);
-
-        var blocked = BlockedIdentity.Create(
-            BlockedIdentityKind.TaxId,
-            "079123456789",
-            Guid.CreateVersion7(),
-            "Repeated fraud",
-            Guid.CreateVersion7(),
-            Now);
-
-        blocked.IsActive.Should().BeTrue();
-        blocked.MaskedHint.Should().Be("07***89");
-        blocked.Deactivate();
-        blocked.IsActive.Should().BeFalse();
     }
 }

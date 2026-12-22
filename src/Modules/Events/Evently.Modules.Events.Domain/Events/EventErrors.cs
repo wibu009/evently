@@ -1,4 +1,5 @@
 using Evently.Common.Domain;
+using Evently.Common.Domain.Design;
 
 namespace Evently.Modules.Events.Domain.Events;
 
@@ -36,21 +37,17 @@ public static class EventErrors
 
     public static readonly Error InvalidImageUrl = Error.Problem("Events.InvalidImageUrl", "The image URL must be a non-empty value of at most 500 characters");
 
-    public static readonly Error InvalidAccentColor = Error.Problem("Events.InvalidAccentColor", "The accent color must be a hex color like #7C3AED");
+    public static readonly Error InvalidAccentColor = PageDesignErrors.InvalidAccentColor;
 
-    public static readonly Error InvalidMediaUrl = Error.Problem(
-        "Events.InvalidMediaUrl",
-        "Media must be an absolute http(s) URL (images, .mp4/.webm videos, YouTube or Vimeo links) of at most 500 characters");
+    public static readonly Error InvalidDesign = PageDesignErrors.InvalidDesign;
 
-    public static readonly Error IncompletePalette = Error.Problem(
-        "Events.IncompletePalette",
-        "A custom palette needs both a background and a text color");
+    public static readonly Error InvalidMediaUrl = PageDesignErrors.InvalidMediaUrl;
 
-    public static Error UnreadablePalette(double ratio) => Error.Problem(
-        "Events.UnreadablePalette",
-        $"Text on this background would be hard to read (contrast {ratio:0.0}:1, needs at least {EventPageDesign.MinimumContrast}:1)");
+    public static readonly Error IncompletePalette = PageDesignErrors.IncompletePalette;
 
-    public static Error TaglineTooLong(int max) => Error.Problem("Events.TaglineTooLong", $"The tagline can be at most {max} characters");
+    public static Error UnreadablePalette(double ratio) => PageDesignErrors.UnreadablePalette(ratio);
+
+    public static Error TaglineTooLong(int max) => PageDesignErrors.TaglineTooLong(max);
 
     public static Error CaptionTooLong(int max) => Error.Problem("Events.CaptionTooLong", $"A caption can be at most {max} characters");
 

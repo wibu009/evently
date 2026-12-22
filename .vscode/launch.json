@@ -1,0 +1,43 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Evently (Aspire Full Stack)",
+      "type": "dotnet",
+      "request": "launch",
+      "projectPath": "${workspaceFolder}/src/Aspire/Evently.AppHost/Evently.AppHost.csproj",
+      "launchProfile": "http"
+    },
+    {
+      "name": "Evently (Aspire Backend Only)",
+      "type": "dotnet",
+      "request": "launch",
+      "projectPath": "${workspaceFolder}/src/Aspire/Evently.AppHost/Evently.AppHost.csproj",
+      "launchProfile": "http-backend-only"
+    },
+    {
+      "name": "Evently (AppHost - coreclr)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-apphost",
+      "program": "${workspaceFolder}/src/Aspire/Evently.AppHost/bin/Debug/net9.0/Evently.AppHost.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/src/Aspire/Evently.AppHost",
+      "stopAtEntry": false,
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "DOTNET_ENVIRONMENT": "Development",
+        "ASPIRE_ALLOW_UNSECURED_TRANSPORT": "true",
+        "DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS": "true",
+        "DOTNET_LAUNCH_PROFILE": "http",
+        "ASPNETCORE_URLS": "http://localhost:15187"
+      }
+    },
+    {
+      "name": "Attach to Evently .NET Service",
+      "type": "coreclr",
+      "request": "attach",
+      "processId": "${command:pickProcess}"
+    }
+  ]
+}

@@ -24,6 +24,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\..\Aspire\Evently.ServiceDefaults\Evently.ServiceDefaults.csproj" />
+      <ProjectReference Include="..\..\Common\Evently.Common.Security\Evently.Common.Security.csproj" />
     </ItemGroup>
 
 </Project>

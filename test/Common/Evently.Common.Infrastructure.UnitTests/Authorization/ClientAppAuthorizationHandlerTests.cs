@@ -35,12 +35,13 @@ public sealed class ClientAppAuthorizationHandlerTests
             })
             .Build();
 
-    private static async Task<bool> AllowsAsync(ClientApp app, ClaimsPrincipal user, IConfiguration? configuration = null)
+    private static async Task<bool> AllowsAsync(ClientApp app, ClaimsPrincipal user, IConfiguration? configuration = null, HostSurface? host = null)
     {
         var requirement = new ClientAppRequirement(app);
+        HostSurface surface = host ?? (app == ClientApp.Console ? HostSurface.Console : HostSurface.Marketplace);
         var context = new AuthorizationHandlerContext([requirement], user, resource: null);
 
-        await new ClientAppAuthorizationHandler(configuration ?? Configuration()).HandleAsync(context);
+        await new ClientAppAuthorizationHandler(configuration ?? Configuration(), new HostIdentity(surface)).HandleAsync(context);
 
         return context.HasSucceeded;
     }
@@ -80,6 +81,20 @@ public sealed class ClientAppAuthorizationHandlerTests
     {
         (await AllowsAsync(ClientApp.Console, User(AppClients.Console, staff: true))).Should().BeTrue();
         (await AllowsAsync(ClientApp.Console, User(AppClients.Console, staff: false))).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AnEndpointOnTheWrongHost_StaysClosed()
+    {
+        (await AllowsAsync(ClientApp.Console, User(AppClients.Console, staff: true), host: HostSurface.Marketplace)).Should().BeFalse();
+        (await AllowsAsync(ClientApp.Studio, User(AppClients.Studio), host: HostSurface.Console)).Should().BeFalse();
+        (await AllowsAsync(ClientApp.Storefront, User(AppClients.Storefront), host: HostSurface.Console)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task TheConsoleHost_IgnoresTheRelaxedClientCheck()
+    {
+        (await AllowsAsync(ClientApp.Console, User(AppClients.Studio, staff: true), Configuration(enforced: false))).Should().BeFalse();
     }
 
     [Fact]

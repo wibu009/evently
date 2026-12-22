@@ -1,6 +1,6 @@
+using Evently.Common.Domain.Design;
 using Evently.Modules.Events.Domain.Categories;
 using Evently.Modules.Events.Domain.Events;
-using Evently.Modules.Events.Domain.Organizations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -19,6 +19,9 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
         builder.Property(e => e.AccentColor).HasMaxLength(7).IsRequired(false);
         builder.Property(e => e.BackgroundColor).HasMaxLength(7).IsRequired(false);
         builder.Property(e => e.ForegroundColor).HasMaxLength(7).IsRequired(false);
+        builder.Property(e => e.DarkAccentColor).HasMaxLength(7).IsRequired(false);
+        builder.Property(e => e.DarkBackgroundColor).HasMaxLength(7).IsRequired(false);
+        builder.Property(e => e.DarkForegroundColor).HasMaxLength(7).IsRequired(false);
         builder.Property(e => e.Tagline).HasMaxLength(140).IsRequired(false);
         builder.Property(e => e.VenueName).HasMaxLength(120).IsRequired(false);
         builder.Property(e => e.VenueMapUrl).HasMaxLength(500).IsRequired(false);
@@ -27,7 +30,6 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
         builder.Property(e => e.TakedownLegalBasisRef).HasMaxLength(120).IsRequired(false);
         builder.Property(e => e.FlagReason).HasMaxLength(300).IsRequired(false);
 
-        builder.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(e => new { e.OrganizationId, e.StartAtUtc });
         builder.HasIndex(e => new { e.Status, e.StartAtUtc, e.Id });
         builder.HasIndex(e => new { e.Status, e.PublishedAtUtc });
@@ -35,10 +37,23 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
         builder.Property(e => e.Layout).HasDefaultValue(EventPageLayout.Poster);
         builder.Property(e => e.Typeface).HasDefaultValue(EventTypeface.Grotesk);
         builder.Property(e => e.Texture).HasDefaultValue(EventTexture.Grain);
+        builder.Property(e => e.SurfaceStyle).HasDefaultValue(EventSurfaceStyle.Poster);
+        builder.Property(e => e.CornerStyle).HasDefaultValue(EventCornerStyle.Rounded);
+        builder.Property(e => e.OrnamentStyle).HasDefaultValue(EventOrnamentStyle.None);
+        builder.Property(e => e.HeadlineStyle).HasDefaultValue(EventHeadlineStyle.Uppercase);
 
         builder.HasMany(e => e.Images)
             .WithOne()
             .HasForeignKey(i => i.EventId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // The page sections travel with the event as one JSON document; the array order is the page order.
+        builder.OwnsMany(e => e.ContentBlocks, blocks =>
+        {
+            blocks.ToJson();
+            blocks.OwnsMany(b => b.Items);
+            blocks.Navigation(b => b.Items).HasField("_items").UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+        builder.Navigation(e => e.ContentBlocks).HasField("_contentBlocks").UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

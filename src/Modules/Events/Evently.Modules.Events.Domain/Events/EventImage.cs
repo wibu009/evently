@@ -1,4 +1,5 @@
 using Evently.Common.Domain;
+using Evently.Common.Domain.Design;
 
 namespace Evently.Modules.Events.Domain.Events;
 

@@ -1,41 +1,45 @@
-using Evently.Modules.Events.Application.Organizations.Seller;
-using Evently.Modules.Events.Domain.Organizations;
-using Evently.Common.Domain.Organizations;
-using Evently.Modules.Events.Application.Events.AddEventImage;
-using Evently.Modules.Events.Application.Events.UpdateEventAppearance;
-using Evently.Modules.Events.Application.Events.UpdateEventVenue;
-using Evently.Modules.Events.Application.Organizations.AcceptInvitations;
-using Evently.Modules.Events.Application.Organizations.InviteMember;
-using Evently.Modules.Events.Application.Organizations.UpdateOrganization;
-using Evently.Modules.Events.Application.TicketTypes.UpdateTicketTypeDesign;
-using Evently.Modules.Events.Application.TicketTypes.UpdateTicketTypeDetails;
-using Evently.Modules.Events.Application.Console.ChangeOrganizationStatus;
+using System.Data.Common;
+using Dapper;
+using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
+using Evently.Common.Domain.Organizations;
 using Evently.Modules.Events.Application.Categories.CreateCategory;
 using Evently.Modules.Events.Application.Categories.GetCategories;
 using Evently.Modules.Events.Application.Categories.GetCategory;
+using Evently.Modules.Events.Application.Events.AddEventImage;
 using Evently.Modules.Events.Application.Events.CreateEvent;
 using Evently.Modules.Events.Application.Events.PublishEvent;
-using EventPublishAttestationPolicy = Evently.Modules.Events.Domain.Events.EventPublishAttestationPolicy;
-using Evently.Modules.Events.Application.Organizations.CreateOrganization;
+using Evently.Modules.Events.Application.Events.UpdateEventAppearance;
+using Evently.Modules.Events.Application.Events.UpdateEventContentBlocks;
+using Evently.Modules.Events.Application.Events.UpdateEventVenue;
 using Evently.Modules.Events.Application.TicketTypes.CreateTicketType;
+using Evently.Modules.Events.Application.TicketTypes.UpdateTicketTypeDesign;
+using Evently.Modules.Events.Application.TicketTypes.UpdateTicketTypeDetails;
+using Evently.Modules.Organizations.Application.Organizations.AcceptInvitations;
+using Evently.Modules.Organizations.Application.Organizations.ChangeOrganizationStatus;
+using Evently.Modules.Organizations.Application.Organizations.CreateOrganization;
+using Evently.Modules.Organizations.Application.Organizations.GetMyOrganizations;
+using Evently.Modules.Organizations.Application.Organizations.InviteMember;
+using Evently.Modules.Organizations.Application.Organizations.Seller;
+using Evently.Modules.Organizations.Application.Organizations.UpdateOrganization;
+using Evently.Modules.Organizations.Application.Organizations.UpdateOrganizationAppearance;
 using Evently.Modules.Users.Application.Abstractions.Identity;
 using Evently.Modules.Users.Application.Users.GetUserIdByEmail;
-using Evently.Modules.Users.Application.Users.GrantRole;
 using Evently.Modules.Users.Application.Users.RegisterUser;
-using Evently.Modules.Users.Domain.Users;
 using MediatR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using static Evently.Api.Seeding.DemoCredentials;
+using EventPublishAttestationPolicy = Evently.Modules.Events.Domain.Events.EventPublishAttestationPolicy;
 
 namespace Evently.Api.Seeding;
 
 /// <summary>
 /// Seeds a varied sample data set in development environments so a fresh docker-compose stack has something
-/// real to look at: four users (staff, two organizers, a fan who also manages the demo organization) and the
+/// real to look at: three users (two organizers and a fan who also manages the demo organization) and the
 /// <see cref="SampleCatalog"/> (three organizations in every moderation state, 21 designed events with photos,
 /// clips, YouTube embeds, map pins, zones and perks).
 ///
@@ -50,11 +54,11 @@ internal sealed class SampleDataSeeder(
     IHostEnvironment environment,
     ILogger<SampleDataSeeder> logger) : BackgroundService
 {
-    private const string DemoPassword = "Evently123!";
+    private const string AiOrganizationSlug = "ai-sandbox";
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!environment.IsDevelopment() || !configuration.GetValue("SampleData:Enabled", false))
+        if (!SampleDataFlags.Enabled(configuration, environment))
         {
             return;
         }
@@ -73,21 +77,49 @@ internal sealed class SampleDataSeeder(
         }
     }
 
-    private const string OrganizerEmail = "organizer@evently.local";
-    private const string MemberEmail = "member@evently.local";
-    private const string PromoterEmail = "promoter@evently.local";
-
     private async Task SeedAsync(CancellationToken stoppingToken)
     {
         await using AsyncServiceScope scope = serviceScopeFactory.CreateAsyncScope();
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+        IDbConnectionFactory dbConnectionFactory = scope.ServiceProvider.GetRequiredService<IDbConnectionFactory>();
 
         // Users first: every organization in the catalog belongs to one of them.
         await SeedUsersAsync(sender);
-        await SeedCatalogAsync(sender, stoppingToken);
+        if (AiAgentAccountsEnabled)
+        {
+            await SeedAiWorkspaceAsync(sender, stoppingToken);
+        }
+
+        await SeedCatalogAsync(sender, dbConnectionFactory, stoppingToken);
+        await SeedShowcaseAsync(sender, dbConnectionFactory, stoppingToken);
     }
 
-    private async Task SeedCatalogAsync(ISender sender, CancellationToken cancellationToken)
+    /// <summary>Adds the showcase organizations that are not there yet, so a database that already has data gets them too.</summary>
+    private async Task SeedShowcaseAsync(ISender sender, IDbConnectionFactory dbConnectionFactory, CancellationToken cancellationToken)
+    {
+        Result<IReadOnlyCollection<CategoryResponse>> categories = await sender.Send(new GetCategoriesQuery(), cancellationToken);
+        if (categories.IsFailure)
+        {
+            return;
+        }
+
+        var categoryIds = categories.Value
+            .GroupBy(c => c.Name, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First().Id, StringComparer.Ordinal);
+
+        await using DbConnection connection = await dbConnectionFactory.OpenConnectionAsync(cancellationToken);
+        HashSet<string> existing =
+        [
+            .. await connection.QueryAsync<string>(
+                new CommandDefinition("SELECT slug FROM organizations.organizations", cancellationToken: cancellationToken))
+        ];
+
+        SampleCatalog.Organization[] missing = [.. SampleShowcase.Organizations.Where(o => !existing.Contains(o.Slug))];
+        await SeedOrganizationsAsync(sender, dbConnectionFactory, missing, categoryIds, cancellationToken);
+        logger.LogInformation("Seeded the design showcase: {Added} organizations added", missing.Length);
+    }
+
+    private async Task SeedCatalogAsync(ISender sender, IDbConnectionFactory dbConnectionFactory, CancellationToken cancellationToken)
     {
         Result<IReadOnlyCollection<CategoryResponse>> existing = await sender.Send(new GetCategoriesQuery(), cancellationToken);
         if (existing.IsSuccess && existing.Value.Count > 0)
@@ -110,11 +142,26 @@ internal sealed class SampleDataSeeder(
             }
         }
 
-        foreach (SampleCatalog.Organization organization in SampleCatalog.Organizations)
+        await SeedOrganizationsAsync(sender, dbConnectionFactory, SampleCatalog.Organizations, categories, cancellationToken);
+
+        logger.LogInformation(
+            "Seeded sample catalog: {Organizations} organizations, {Events} events",
+            SampleCatalog.Organizations.Length,
+            SampleCatalog.Organizations.Sum(o => o.Events.Length));
+    }
+
+    private async Task SeedOrganizationsAsync(
+        ISender sender,
+        IDbConnectionFactory dbConnectionFactory,
+        SampleCatalog.Organization[] organizations,
+        Dictionary<string, Guid> categories,
+        CancellationToken cancellationToken)
+    {
+        foreach (SampleCatalog.Organization organization in organizations)
         {
             try
             {
-                await SeedOrganizationAsync(sender, organization, categories, cancellationToken);
+                await SeedOrganizationAsync(sender, dbConnectionFactory, organization, categories, cancellationToken);
             }
 #pragma warning disable CA1031 // One broken sample organization must not stop the others.
             catch (Exception exception) when (exception is not OperationCanceledException)
@@ -123,15 +170,11 @@ internal sealed class SampleDataSeeder(
                 logger.LogWarning(exception, "Sample organization {Organization} failed", organization.Name);
             }
         }
-
-        logger.LogInformation(
-            "Seeded sample catalog: {Organizations} organizations, {Events} events",
-            SampleCatalog.Organizations.Length,
-            SampleCatalog.Organizations.Sum(o => o.Events.Length));
     }
 
     private async Task SeedOrganizationAsync(
         ISender sender,
+        IDbConnectionFactory dbConnectionFactory,
         SampleCatalog.Organization organization,
         Dictionary<string, Guid> categories,
         CancellationToken cancellationToken)
@@ -157,8 +200,40 @@ internal sealed class SampleDataSeeder(
             "describe the organization",
             organization.Name);
 
+        if (organization.Look is { } orgLook)
+        {
+            Succeeded(
+                await sender.Send(
+                    new UpdateOrganizationAppearanceCommand(
+                        owner.Value,
+                        organizationId,
+                        orgLook.Page.Layout,
+                        orgLook.Page.Typeface,
+                        orgLook.Page.Texture,
+                        orgLook.Page.SurfaceStyle,
+                        orgLook.Page.CornerStyle,
+                        orgLook.Page.OrnamentStyle,
+                        orgLook.Page.HeadlineStyle,
+                        orgLook.EventListStyle,
+                        orgLook.Page.Accent,
+                        orgLook.Page.Background,
+                        orgLook.Page.Foreground,
+                        orgLook.Page.DarkAccent,
+                        orgLook.Page.DarkBackground,
+                        orgLook.Page.DarkForeground,
+                        orgLook.Page.Tagline,
+                        orgLook.HeroBannerUrl,
+                        orgLook.LogoUrl,
+                        orgLook.WebsiteUrl,
+                        orgLook.Location),
+                    cancellationToken),
+                "design the organization landing page",
+                organization.Name);
+        }
+
         // The organization is the seller of record: its legal details and the accepted agreement come before any paid event.
         SampleCatalog.Seller seller = organization.Seller;
+        bool sellerAccepted = false;
         if (Succeeded(
                 await sender.Send(
                     new UpdateSellerProfileCommand(
@@ -168,7 +243,7 @@ internal sealed class SampleDataSeeder(
                 "record the seller of",
                 organization.Name))
         {
-            Succeeded(
+            sellerAccepted = Succeeded(
                 await sender.Send(new AcceptSellerAgreementCommand(owner.Value, organizationId, SellerAgreement.CurrentVersion, SellerAgreement.TextSha256, IpAddress: null, UserAgent: "sample-data-seeder"), cancellationToken),
                 "accept the seller agreement for",
                 organization.Name);
@@ -182,8 +257,20 @@ internal sealed class SampleDataSeeder(
                 "verify the organization",
                 organization.Name);
 
-            await AddDemoManagerAsync(sender, owner.Value, organizationId, cancellationToken);
+            if (organization.HasDemoManager)
+            {
+                await AddDemoManagerAsync(sender, owner.Value, organizationId, cancellationToken);
+            }
         }
+
+        await WaitForEventsOrganizationReplicaAsync(
+            dbConnectionFactory,
+            organizationId,
+            owner.Value,
+            expectVerified: organization.Setup == SampleCatalog.OrganizationSetup.Verified,
+            requireSeller: sellerAccepted,
+            organization.Name,
+            cancellationToken);
 
         foreach (SampleCatalog.Event seedEvent in organization.Events)
         {
@@ -256,8 +343,23 @@ internal sealed class SampleDataSeeder(
         Succeeded(
             await sender.Send(
                 new UpdateEventAppearanceCommand(
-                    actorId, eventId, look.Layout, look.Typeface, look.Texture,
-                    look.Accent, look.Background, look.Foreground, look.Tagline, HeroBannerUrl: null),
+                    actorId,
+                    eventId,
+                    look.Layout,
+                    look.Typeface,
+                    look.Texture,
+                    look.Accent,
+                    look.Background,
+                    look.Foreground,
+                    look.Tagline,
+                    HeroBannerUrl: null,
+                    look.SurfaceStyle,
+                    look.CornerStyle,
+                    look.OrnamentStyle,
+                    look.HeadlineStyle,
+                    look.DarkAccent,
+                    look.DarkBackground,
+                    look.DarkForeground),
                 cancellationToken),
             "design the event page",
             seedEvent.Title);
@@ -278,6 +380,14 @@ internal sealed class SampleDataSeeder(
                 cancellationToken);
             bool ok = Succeeded(added, "add media to", seedEvent.Title);
             hasCover |= isPhoto && ok;
+        }
+
+        if (seedEvent.Sections is { } sections)
+        {
+            Succeeded(
+                await sender.Send(new UpdateEventContentBlocksCommand(actorId, eventId, sections), cancellationToken),
+                "add the page sections of",
+                seedEvent.Title);
         }
 
         foreach (SampleCatalog.Tier tier in seedEvent.Tiers)
@@ -329,6 +439,59 @@ internal sealed class SampleDataSeeder(
         }
     }
 
+    private async Task WaitForEventsOrganizationReplicaAsync(
+        IDbConnectionFactory dbConnectionFactory,
+        Guid organizationId,
+        Guid ownerId,
+        bool expectVerified,
+        bool requireSeller,
+        string organizationName,
+        CancellationToken cancellationToken)
+    {
+        const string sql =
+            """
+            SELECT CASE WHEN EXISTS (
+                SELECT 1
+                FROM events.organizations o
+                JOIN events.organization_members m
+                  ON m.organization_id = o.id
+                 AND m.user_id = @OwnerId
+                 AND m.is_member = TRUE
+                WHERE o.id = @OrganizationId
+                  AND (@ExpectVerified = FALSE OR o.status = 1)
+                  AND (@RequireSeller = FALSE OR o.seller_agreement_version IS NOT NULL)
+            ) THEN TRUE ELSE FALSE END;
+            """;
+
+        DateTime deadline = DateTime.UtcNow.AddSeconds(60);
+        while (DateTime.UtcNow < deadline)
+        {
+            await using DbConnection connection = await dbConnectionFactory.OpenConnectionAsync(cancellationToken);
+            bool ready = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+                sql,
+                new
+                {
+                    OrganizationId = organizationId,
+                    OwnerId = ownerId,
+                    ExpectVerified = expectVerified,
+                    RequireSeller = requireSeller
+                },
+                cancellationToken: cancellationToken));
+
+            if (ready)
+            {
+                return;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
+        }
+
+        logger.LogWarning(
+            "Timed out waiting for organization {Organization} ({OrganizationId}) to replicate into events schema",
+            organizationName,
+            organizationId);
+    }
+
     private bool Succeeded(Result result, string action, string subject)
     {
         if (result.IsFailure)
@@ -343,11 +506,11 @@ internal sealed class SampleDataSeeder(
     {
         RegisterUserCommand[] demoUsers =
         [
-            // Evently staff (Console only), two organizers (Studio) and a fan who also manages the demo organization.
-            new RegisterUserCommand("admin@evently.local", DemoPassword, "Ada", "Admin", EmailVerified: true),
+            // Two organizers (Studio) and a fan who also manages the demo organization.
             new RegisterUserCommand(OrganizerEmail, DemoPassword, "Olivia", "Organizer", EmailVerified: true),
             new RegisterUserCommand(PromoterEmail, DemoPassword, "Pia", "Promoter", EmailVerified: true),
             new RegisterUserCommand(MemberEmail, DemoPassword, "Max", "Member", EmailVerified: true),
+
 
             // Fans who buy the sample orders (Ticketing's dev seeder places them once these replicate).
             new RegisterUserCommand("lena.kraus@fans.evently.local", DemoPassword, "Lena", "Kraus", EmailVerified: true),
@@ -367,12 +530,67 @@ internal sealed class SampleDataSeeder(
             await RegisterDemoUserWithRetryAsync(sender, command);
         }
 
-        // The demo administrator gets the role in Evently (permissions) and at Keycloak
-        // (second factor + Console access), exactly like a real role grant.
-        Result granted = await sender.Send(new GrantRoleCommand("admin@evently.local", Role.Administrator.Name));
-        if (granted.IsFailure)
+        if (AiAgentAccountsEnabled)
         {
-            logger.LogWarning("Could not grant the demo administrator role: {Error}", granted.Error.Description);
+            // Its own sign-in, so agents never share the developer's session or authenticator. The staff counterpart is
+            // created by the Console host in the staff realm.
+            await RegisterDemoUserWithRetryAsync(sender, new RegisterUserCommand(AiOrganizerEmail, DemoPassword, "AI", "Organizer", EmailVerified: true, OtpSecret: AiOtpSecret));
+        }
+    }
+
+    private bool AiAgentAccountsEnabled => SampleDataFlags.AiAgentAccounts(configuration, environment);
+
+    /// <summary>
+    /// A private organization for the AI organizer: a sandbox with a ready seller of record and no events, so agents
+    /// can create, publish, sell and delete without touching the sample catalog. Runs on every start (the catalog
+    /// seeding is skipped once it has data) and does nothing when the organization already exists.
+    /// </summary>
+    private async Task SeedAiWorkspaceAsync(ISender sender, CancellationToken cancellationToken)
+    {
+        Result<Guid> owner = await sender.Send(new GetUserIdByEmailQuery(AiOrganizerEmail), cancellationToken);
+        if (owner.IsFailure)
+        {
+            logger.LogWarning("AI sandbox organization skipped: {Email} is missing", AiOrganizerEmail);
+            return;
+        }
+
+        Result<IReadOnlyList<MyOrganizationResponse>> mine = await sender.Send(new GetMyOrganizationsQuery(owner.Value), cancellationToken);
+        if (mine.IsSuccess && mine.Value.Any(o => o.Slug == AiOrganizationSlug))
+        {
+            return;
+        }
+
+        const string name = "AI Sandbox";
+        Result<Guid> created = await sender.Send(
+            new CreateOrganizationCommand(owner.Value, AiOrganizerEmail, name, AiOrganizationSlug),
+            cancellationToken);
+        if (!Succeeded(created, "create the organization", name))
+        {
+            return;
+        }
+
+        Succeeded(
+            await sender.Send(
+                new UpdateOrganizationCommand(owner.Value, created.Value, name, "Scratch organization for AI agents working in development."),
+                cancellationToken),
+            "describe the organization",
+            name);
+
+        if (Succeeded(
+                await sender.Send(
+                    new UpdateSellerProfileCommand(
+                        owner.Value, created.Value, SellerEntityType.Business, "AI Sandbox GmbH", "DE", "DE000000002",
+                        "Teststrasse 2, 10115 Berlin", "ai.organizer@evently.local", VatRegistered: true),
+                    cancellationToken),
+                "record the seller of",
+                name))
+        {
+            Succeeded(
+                await sender.Send(
+                    new AcceptSellerAgreementCommand(owner.Value, created.Value, SellerAgreement.CurrentVersion, SellerAgreement.TextSha256, IpAddress: null, UserAgent: "sample-data-seeder"),
+                    cancellationToken),
+                "accept the seller agreement for",
+                name);
         }
     }
 

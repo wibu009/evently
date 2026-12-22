@@ -1,8 +1,8 @@
 /*
- * Scan the whole web app for class names, not just the Vite root. Studio and Console are built with
- * their own root (src/studio, src/console), and without this every class used only in shared code
- * (buttons, inputs, cards in src/shared) was missing from their CSS: buttons rendered as blocks and
- * labels wrapped under their icons.
+ * Scan the whole web app for class names, not just the Vite root. Storefront, Studio and Console
+ * are built with their own root (src/apps/{storefront,studio,console}), and without this every
+ * class used only in shared code (buttons, inputs, cards in src/shared) was missing from their CSS:
+ * buttons rendered as blocks and labels wrapped under their icons.
  */
 @import "tailwindcss" source("..");
 
@@ -56,6 +56,12 @@
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-display: "Bricolage Grotesque Variable", var(--font-sans);
   --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", monospace;
+  --leading-display: 0.95;
+  --leading-mega: 0.86;
+  --leading-poster: 1.04;
+  --tracking-display: -0.035em;
+  --tracking-mega: -0.05em;
+  --display-top-pad: 0px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -83,6 +89,22 @@
   --border-strong: oklch(0.955 0.012 95);
   --input: oklch(0.32 0.006 100);
   --ring: var(--volt);
+}
+
+/* Locale typography adjustments so tall stacked diacritics never collide across lines. */
+:root:lang(vi) {
+  --leading-display: 1.18;
+  --leading-mega: 1.14;
+  --leading-poster: 1.14;
+  --tracking-display: -0.02em;
+  --tracking-mega: -0.025em;
+  --display-top-pad: 0.16em;
+}
+
+:root:lang(vi) .ev-custom-display {
+  line-height: max(var(--display-leading, 1.14), 1.16) !important;
+  letter-spacing: -0.02em;
+  padding-top: 0.12em;
 }
 
 @theme inline {
@@ -236,16 +258,18 @@
 @utility text-display {
   font-family: var(--font-display);
   font-weight: 800;
-  letter-spacing: -0.035em;
-  line-height: 0.95;
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-display);
+  padding-top: var(--display-top-pad);
   text-wrap: balance;
 }
 
 @utility text-mega {
   font-family: var(--font-display);
   font-weight: 800;
-  letter-spacing: -0.05em;
-  line-height: 0.86;
+  letter-spacing: var(--tracking-mega);
+  line-height: var(--leading-mega);
+  padding-top: var(--display-top-pad);
   font-size: clamp(3.25rem, 11vw, 9.5rem);
 }
 
@@ -262,9 +286,9 @@
 
 /* Highlighter-pen mark behind a word. */
 @utility marker {
-  background-image: linear-gradient(transparent 12%, var(--volt) 12%, var(--volt) 88%, transparent 88%);
+  background-image: linear-gradient(transparent 6%, var(--volt) 6%, var(--volt) 94%, transparent 94%);
   color: var(--volt-ink);
-  padding-inline: 0.12em;
+  padding-inline: 0.14em;
   margin-inline: -0.04em;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;

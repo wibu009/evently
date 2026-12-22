@@ -1,0 +1,54 @@
+# Dependency updates arrive as reviewable pull requests (security fixes first). Grouped so the queue stays small.
+version: 2
+
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      nuget-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /src/Web
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /infra/keycloak/theme
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      keycloak-theme-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directories:
+      - /src/API/Evently.Api
+      - /src/API/Evently.Ticketing.Api
+      - /src/API/Evently.Payments.Api
+      - /src/API/Evently.Console.Api
+      - /src/API/Evently.Gateway
+      - /src/Web
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']

@@ -1,7 +1,7 @@
 using Evently.Common.Application.Messaging;
+using Evently.Common.Domain.Design;
 using Evently.Common.Domain.Organizations;
 using Evently.Modules.Events.Application.Abstractions.Organizations;
-using Evently.Modules.Events.Domain.Events;
 using Evently.Modules.Events.Domain.Organizations;
 
 #pragma warning disable CA1054 // Media URLs are transported as strings and parsed/normalised by the domain (EventMedia.Parse).

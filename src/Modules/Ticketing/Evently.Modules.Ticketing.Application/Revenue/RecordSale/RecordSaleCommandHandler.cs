@@ -15,7 +15,7 @@ namespace Evently.Modules.Ticketing.Application.Revenue.RecordSale;
 internal sealed class RecordSaleCommandHandler(
     IOrderRepository orderRepository,
     ITicketTypeRepository ticketTypeRepository,
-    IPaymentRepository paymentRepository,
+    IOrderPaymentReplicaStore paymentReplicaStore,
     IRevenueLedgerRepository ledger,
     ISellerFeeAccountRepository feeAccountRepository,
     IOrganizationStatusStore statusStore,
@@ -65,7 +65,7 @@ internal sealed class RecordSaleCommandHandler(
         ledger.InsertRange(amounts.Select(a => RevenueEntry.Sale(order.OrganizationId, order.Id, a, order.Currency, utcNow)));
 
         decimal totalFee = amounts.Sum(a => a.Fee);
-        Payment? payment = await paymentRepository.GetForOrderAsync(order.Id, cancellationToken);
+        OrderPaymentReplica? payment = await paymentReplicaStore.GetForOrderAsync(order.Id, cancellationToken);
 
         // The gateway already split part (or all) of the fee off the payment: only the rest is owed.
         decimal collectedAtGateway = payment?.PlatformFeeCollected ?? decimal.Zero;

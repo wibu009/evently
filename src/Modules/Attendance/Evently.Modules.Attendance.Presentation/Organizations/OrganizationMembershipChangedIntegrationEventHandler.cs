@@ -2,7 +2,7 @@ using Evently.Common.Application.EventBus;
 using Evently.Common.Application.Exceptions;
 using Evently.Common.Domain;
 using Evently.Modules.Attendance.Application.Organizations.ApplyMembershipChange;
-using Evently.Modules.Events.IntegrationEvents.Organizations;
+using Evently.Modules.Organizations.IntegrationEvents.Organizations;
 using MediatR;
 
 namespace Evently.Modules.Attendance.Presentation.Organizations;

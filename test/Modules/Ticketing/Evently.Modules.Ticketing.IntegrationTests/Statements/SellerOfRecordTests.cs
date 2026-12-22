@@ -41,7 +41,7 @@ public class SellerOfRecordTests(IntegrationTestWebAppFactory factory) : BaseInt
         Guid stranger = await Sender.CreateCustomerAsync(Guid.CreateVersion7());
         await Sender.Send(new AddItemToCartCommand(fan, tier, 2m));
         Guid orderId = (await Sender.Send(new CreateOrderCommand(fan))).Value;
-        await Sender.PayOrderAsync(PaymentSimulator, orderId, fan);
+        await PayOrderAsync(orderId);
 
         OrderReceiptResponse receipt = (await Sender.Send(new GetOrderReceiptQuery(orderId, fan))).Value;
         Result<OrderReceiptResponse> foreign = await Sender.Send(new GetOrderReceiptQuery(orderId, stranger));
@@ -65,7 +65,7 @@ public class SellerOfRecordTests(IntegrationTestWebAppFactory factory) : BaseInt
         Guid fan = await Sender.CreateCustomerAsync(Guid.CreateVersion7());
         await Sender.Send(new AddItemToCartCommand(fan, tier, 3m));
         Guid orderId = (await Sender.Send(new CreateOrderCommand(fan))).Value;
-        await Sender.PayOrderAsync(PaymentSimulator, orderId, fan);
+        await PayOrderAsync(orderId);
 
         // The outbox books the sale too; the command is idempotent, so calling it here just removes the race.
         (await Sender.Send(new RecordSaleCommand(orderId))).IsSuccess.Should().BeTrue();
@@ -99,7 +99,7 @@ public class SellerOfRecordTests(IntegrationTestWebAppFactory factory) : BaseInt
         Guid fan = await Sender.CreateCustomerAsync(Guid.CreateVersion7());
         await Sender.Send(new AddItemToCartCommand(fan, tier, 1m));
         Guid orderId = (await Sender.Send(new CreateOrderCommand(fan))).Value;
-        await Sender.PayOrderAsync(PaymentSimulator, orderId, fan);
+        await PayOrderAsync(orderId);
 
         // The seller later changes its legal name: documents already issued must not change.
         await Sender.SetSellerAsync(organizationId, canSellPaidTickets: true, legalName: "Completely Different Ltd");

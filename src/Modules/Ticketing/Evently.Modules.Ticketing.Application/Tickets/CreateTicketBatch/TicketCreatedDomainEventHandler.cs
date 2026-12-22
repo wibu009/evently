@@ -28,7 +28,7 @@ internal sealed class TicketCreatedDomainEventHandler(ISender sender, IEventBus 
                 result.Value.Id,
                 result.Value.CustomerId,
                 result.Value.EventId,
-                result.Value.Code),
+                result.Value.Code ?? throw new InvalidOperationException($"Ticket {result.Value.Id} has no code")),
             cancellationToken);
     }
 }

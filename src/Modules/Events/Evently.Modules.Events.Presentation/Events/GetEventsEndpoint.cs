@@ -10,11 +10,11 @@ using Microsoft.AspNetCore.Routing;
 
 namespace Evently.Modules.Events.Presentation.Events;
 
-internal sealed class GetEventsEndpoint : IEndpoint
+internal sealed class GetEventsEndpoint : IConsoleEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapGet("events", async (ISender sender, int page = 1, int pageSize = 10) =>
+        app.MapGet("console/events", async (ISender sender, int page = 1, int pageSize = 10) =>
             {
                 Result<GetEventsResponse> result = await sender.Send(new GetEventsQuery(page, pageSize));
                 return result.Match(Results.Ok, ApiResults.Problem);

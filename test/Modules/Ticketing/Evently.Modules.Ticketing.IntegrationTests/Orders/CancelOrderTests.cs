@@ -1,10 +1,11 @@
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Carts.AddItemToCart;
 using Evently.Modules.Ticketing.Application.Orders.CreateOrder;
+using Evently.Modules.Ticketing.Application.Orders.RefundOrder;
 using Evently.Modules.Ticketing.Application.Orders.ReleaseOrder;
 using Evently.Modules.Ticketing.Application.Orders.RequestOrderCancellation;
 using Evently.Modules.Ticketing.Application.Orders.RestockOrderItems;
-using Evently.Modules.Ticketing.Application.Payments.RefundOrder;
+using Evently.Modules.Ticketing.Application.Payments.SyncReplicas;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Payments;
@@ -94,8 +95,8 @@ public class CancelOrderTests(IntegrationTestWebAppFactory factory) : BaseIntegr
     [Fact]
     public async Task Refund_ShouldRefundPaidOrder_InFull()
     {
-        (Guid customerId, _, Guid orderId) = await PlaceOrderAsync();
-        await Sender.PayOrderAsync(PaymentSimulator, orderId, customerId);
+        (_, _, Guid orderId) = await PlaceOrderAsync();
+        await PayOrderAsync(orderId);
 
         Result result = await Sender.Send(new RefundOrderCommand(orderId, "Customer requested a refund"));
 
@@ -103,8 +104,13 @@ public class CancelOrderTests(IntegrationTestWebAppFactory factory) : BaseIntegr
 
         Order order = await DbContext.Set<Order>().AsNoTracking().SingleAsync(o => o.Id == orderId, CancellationToken.None);
         order.Status.Should().Be(OrderStatus.Refunded);
+        FakePayments.GetByOrderId(orderId)!.RefundCount.Should().Be(1);
 
-        Payment payment = await DbContext.Set<Payment>().AsNoTracking().SingleAsync(p => p.OrderId == orderId, CancellationToken.None);
+        OrderPaymentReplica replica = await DbContext.Set<OrderPaymentReplica>().AsNoTracking().SingleAsync(p => p.OrderId == orderId, CancellationToken.None);
+        (await Sender.Send(new ApplyPaymentRefundedCommand(replica.Id, orderId, Guid.CreateVersion7(), replica.Amount, replica.Amount, IsFullyRefunded: true, DateTime.UtcNow)))
+            .IsSuccess.Should().BeTrue();
+
+        OrderPaymentReplica payment = await DbContext.Set<OrderPaymentReplica>().AsNoTracking().SingleAsync(p => p.OrderId == orderId, CancellationToken.None);
         payment.AmountRefunded.Should().Be(payment.Amount);
         payment.RefundedAtUtc.Should().NotBeNull();
     }
@@ -112,14 +118,13 @@ public class CancelOrderTests(IntegrationTestWebAppFactory factory) : BaseIntegr
     [Fact]
     public async Task Refund_ShouldBeIdempotent()
     {
-        (Guid customerId, _, Guid orderId) = await PlaceOrderAsync();
-        await Sender.PayOrderAsync(PaymentSimulator, orderId, customerId);
+        (_, _, Guid orderId) = await PlaceOrderAsync();
+        await PayOrderAsync(orderId);
         await Sender.Send(new RefundOrderCommand(orderId, null));
 
         Result again = await Sender.Send(new RefundOrderCommand(orderId, null));
 
         again.IsSuccess.Should().BeTrue();
-        Payment payment = await DbContext.Set<Payment>().AsNoTracking().SingleAsync(p => p.OrderId == orderId, CancellationToken.None);
-        payment.AmountRefunded.Should().Be(payment.Amount);
+        FakePayments.GetByOrderId(orderId)!.RefundCount.Should().Be(2);
     }
 }

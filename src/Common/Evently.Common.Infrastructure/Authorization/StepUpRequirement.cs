@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Evently.Common.Application.Authorization;
 using Evently.Common.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
@@ -12,11 +13,14 @@ namespace Evently.Common.Infrastructure.Authorization;
 /// <summary>
 /// OAuth 2.0 step-up authorization. The `acr` claim carries the Level of
 /// Assurance (LoA) the IdP gave the session (0 = primary factor only, 1 =
-/// authenticated, 2 = second factor verified, e.g. TOTP / passkey).
+/// authenticated, 2 = second factor verified, e.g. TOTP / passkey). When <paramref name="maxAgeSeconds"/> is set the
+/// sign-in itself must also be recent: the `auth_time` claim may not be older than that (RFC 9470 `max_age`).
 /// </summary>
-internal sealed class StepUpRequirement(int minimumLoa) : IAuthorizationRequirement
+internal sealed class StepUpRequirement(int minimumLoa, int? maxAgeSeconds = null) : IAuthorizationRequirement
 {
     public int MinimumLoa { get; } = minimumLoa;
+
+    public int? MaxAgeSeconds { get; } = maxAgeSeconds;
 }
 
 /// <summary>
@@ -27,20 +31,46 @@ internal sealed class StepUpRequirement(int minimumLoa) : IAuthorizationRequirem
 /// so the client can re-authenticate with a higher `acr_values` request.
 ///
 /// Enforcement can be disabled for deployments whose IdP does not yet emit
-/// `acr` (tests use that); set `Authentication:StepUp:Enforced=false`.
+/// `acr` (tests use that); set `Authentication:StepUp:Enforced=false`. The Console host ignores that switch.
 /// </summary>
-internal sealed class StepUpAuthorizationHandler(IConfiguration configuration) : AuthorizationHandler<StepUpRequirement>
+internal sealed class StepUpAuthorizationHandler(IConfiguration configuration, HostIdentity host, TimeProvider? timeProvider = null) : AuthorizationHandler<StepUpRequirement>
 {
-    private readonly bool _isEnforced = configuration.GetValue("Authentication:StepUp:Enforced", defaultValue: true);
+    // Tolerated difference between the identity provider's clock and ours.
+    private static readonly TimeSpan ClockSkew = TimeSpan.FromMinutes(1);
+
+    private readonly bool _isEnforced = host.IsConsole || configuration.GetValue("Authentication:StepUp:Enforced", defaultValue: true);
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
 
     protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, StepUpRequirement requirement)
     {
-        if (!_isEnforced || HasRequiredLoa(context.User, requirement))
+        if (!_isEnforced || (HasRequiredLoa(context.User, requirement) && IsRecentEnough(context.User, requirement, _timeProvider.GetUtcNow())))
         {
             context.Succeed(requirement);
         }
 
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// True when the requirement sets no age limit, or the sign-in (`auth_time`) is within it. A missing, malformed or
+    /// future-dated `auth_time` fails closed: the caller is sent to sign in again.
+    /// </summary>
+    public static bool IsRecentEnough(ClaimsPrincipal user, StepUpRequirement requirement, DateTimeOffset now)
+    {
+        if (requirement.MaxAgeSeconds is not { } maxAgeSeconds)
+        {
+            return true;
+        }
+
+        // Bounds keep FromUnixTimeSeconds from throwing on a nonsense value.
+        if (!long.TryParse(user.FindTokenClaim("auth_time"), out long authTime) || authTime is < 0 or > 253_402_300_799)
+        {
+            return false;
+        }
+
+        TimeSpan age = now - DateTimeOffset.FromUnixTimeSeconds(authTime);
+
+        return age <= TimeSpan.FromSeconds(maxAgeSeconds) && age >= -ClockSkew;
     }
 
     public static bool HasRequiredLoa(ClaimsPrincipal user, StepUpRequirement requirement)
@@ -75,8 +105,12 @@ internal sealed class StepUpAuthorizationResultHandler : IAuthorizationMiddlewar
             && !authorizeResult.AuthorizationFailure.FailedRequirements.Any(r => r is not StepUpRequirement))
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            context.Response.Headers[HeaderNames.WWWAuthenticate] =
-                "Bearer error=\"insufficient_user_authentication\", error_description=\"A higher level of authentication is required for this operation.\"";
+
+            // RFC 9470: say what the client must ask the identity provider for (`acr_values`, and `max_age` when the
+            // sign-in has to be recent), so it re-authenticates instead of looping.
+            int? maxAge = authorizeResult.AuthorizationFailure.FailedRequirements.OfType<StepUpRequirement>()
+                .Select(r => r.MaxAgeSeconds).Where(a => a is not null).Min();
+            context.Response.Headers[HeaderNames.WWWAuthenticate] = StepUpPolicies.Challenge(maxAge);
 
             return;
         }

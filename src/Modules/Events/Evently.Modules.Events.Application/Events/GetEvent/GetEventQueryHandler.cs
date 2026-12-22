@@ -3,6 +3,7 @@ using Dapper;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
+using Evently.Modules.Events.Application.Abstractions.Events;
 using Evently.Modules.Events.Domain.Events;
 
 namespace Evently.Modules.Events.Application.Events.GetEvent;
@@ -15,7 +16,7 @@ internal sealed class GetEventQueryHandler(
     {
         await using DbConnection connection = await dbConnectionFactory.OpenConnectionAsync(cancellationToken);
 
-        const string sql =
+        string sql =
             $"""
              SELECT
                  e.id AS {nameof(EventResponse.Id)},
@@ -37,9 +38,9 @@ internal sealed class GetEventQueryHandler(
                  END AS {nameof(EventResponse.Status)},
                  e.hero_banner_url AS {nameof(EventResponse.HeroBannerUrl)},
                  e.accent_color AS {nameof(EventResponse.AccentColor)},
-                 CASE e.layout WHEN 1 THEN 'Cinematic' WHEN 2 THEN 'Editorial' WHEN 3 THEN 'Split' ELSE 'Poster' END AS {nameof(EventResponse.Layout)},
-                 CASE e.typeface WHEN 1 THEN 'Serif' WHEN 2 THEN 'Mono' WHEN 3 THEN 'Condensed' ELSE 'Grotesk' END AS {nameof(EventResponse.Typeface)},
-                 CASE e.texture WHEN 1 THEN 'None' WHEN 2 THEN 'Halftone' WHEN 3 THEN 'Grid' ELSE 'Grain' END AS {nameof(EventResponse.Texture)},
+                 {DesignSql.LayoutCase("e")} AS {nameof(EventResponse.Layout)},
+                 {DesignSql.TypefaceCase("e")} AS {nameof(EventResponse.Typeface)},
+                 {DesignSql.TextureCase("e")} AS {nameof(EventResponse.Texture)},
                  e.background_color AS {nameof(EventResponse.BackgroundColor)},
                  e.foreground_color AS {nameof(EventResponse.ForegroundColor)},
                  e.tagline AS {nameof(EventResponse.Tagline)},
@@ -47,7 +48,16 @@ internal sealed class GetEventQueryHandler(
                  e.latitude AS {nameof(EventResponse.Latitude)},
                  e.longitude AS {nameof(EventResponse.Longitude)},
                  e.venue_map_url AS {nameof(EventResponse.VenueMapUrl)},
+                 {DesignSql.SurfaceStyleCase("e")} AS {nameof(EventResponse.SurfaceStyle)},
+                 {DesignSql.CornerStyleCase("e")} AS {nameof(EventResponse.CornerStyle)},
+                 {DesignSql.OrnamentStyleCase("e")} AS {nameof(EventResponse.OrnamentStyle)},
+                 {DesignSql.HeadlineStyleCase("e")} AS {nameof(EventResponse.HeadlineStyle)},
+                 e.dark_accent_color AS {nameof(EventResponse.DarkAccentColor)},
+                 e.dark_background_color AS {nameof(EventResponse.DarkBackgroundColor)},
+                 e.dark_foreground_color AS {nameof(EventResponse.DarkForegroundColor)},
+                 e.id AS PageId,
                  e.takedown_public_notice AS TakedownNotice,
+                 e.content_blocks::text AS ContentBlocksJson,
                  tt.id AS {nameof(TicketTypeResponse.TicketTypeId)},
                  tt.name AS {nameof(TicketTypeResponse.Name)},
                  tt.price AS {nameof(TicketTypeResponse.Price)},
@@ -67,11 +77,13 @@ internal sealed class GetEventQueryHandler(
              """;
         Dictionary<Guid, EventResponse> eventsDictionary = [];
         string? takedownNotice = null;
-        await connection.QueryAsync<EventResponse, NoticeRow?, TicketTypeResponse?, PerksRow?, EventResponse>(
+        string? contentBlocksJson = null;
+        await connection.QueryAsync<EventResponse, PageRow?, TicketTypeResponse?, PerksRow?, EventResponse>(
             sql,
-            (@event, notice, ticketType, perks) =>
+            (@event, page, ticketType, perks) =>
             {
-                takedownNotice ??= notice?.TakedownNotice;
+                takedownNotice ??= page?.TakedownNotice;
+                contentBlocksJson ??= page?.ContentBlocksJson;
                 if (eventsDictionary.TryGetValue(@event.Id, out EventResponse? existingEvent))
                 {
                     @event = existingEvent;
@@ -90,7 +102,7 @@ internal sealed class GetEventQueryHandler(
                 return @event;
             },
             request,
-            splitOn: $"TakedownNotice,{nameof(TicketTypeResponse.TicketTypeId)},PerksJson");
+            splitOn: $"PageId,{nameof(TicketTypeResponse.TicketTypeId)},PerksJson");
 
         if (!eventsDictionary.TryGetValue(request.EventId, out EventResponse? eventDictionary))
         {
@@ -101,6 +113,8 @@ internal sealed class GetEventQueryHandler(
         {
             return Result.Failure<EventResponse>(EventErrors.TakenDown(takedownNotice));
         }
+
+        eventDictionary.ContentBlocks.AddRange(EventContentBlockJson.Parse(contentBlocksJson, visibleOnly: request.PublicOnly));
 
         const string imagesSql =
             $"""
@@ -125,7 +139,8 @@ internal sealed class GetEventQueryHandler(
         return eventDictionary;
     }
 
-    private sealed record NoticeRow(string? TakedownNotice);
+    /// <summary>Starts with a column that is never null: Dapper drops a whole row object whose first column is null.</summary>
+    private sealed record PageRow(Guid PageId, string? TakedownNotice, string? ContentBlocksJson);
 
     private sealed record PerksRow(string? PerksJson);
 }

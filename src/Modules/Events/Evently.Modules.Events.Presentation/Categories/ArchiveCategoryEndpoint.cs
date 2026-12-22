@@ -10,11 +10,11 @@ using Microsoft.AspNetCore.Routing;
 
 namespace Evently.Modules.Events.Presentation.Categories;
 
-internal sealed class ArchiveCategoryEndpoint : IEndpoint
+internal sealed class ArchiveCategoryEndpoint : IConsoleEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapDelete("categories/{id:guid}/archive", async (Guid id, ISender sender) =>
+        app.MapDelete("console/categories/{id:guid}/archive", async (Guid id, ISender sender) =>
             {
                 Result result = await sender.Send(new ArchiveCategoryCommand(id));
                 return result.Match(Results.NoContent, ApiResults.Problem);

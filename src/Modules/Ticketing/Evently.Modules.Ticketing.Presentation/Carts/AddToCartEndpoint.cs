@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.RateLimiting;
+using Evently.Common.Security;
 using Evently.Common.Application.Authentication;
 using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
@@ -25,6 +27,7 @@ internal sealed class AddToCartEndpoint : IEndpoint
 
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
+            .RequireRateLimiting(RateLimitPolicies.Checkout)
             .RequireAuthorization(Permissions.AddToCart)
             .RequireAuthorization(AppPolicies.Customer)
             .WithTags(Tags.Carts)

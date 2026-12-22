@@ -25,10 +25,19 @@ public sealed record EventResponse(
     string? VenueName,
     double? Latitude,
     double? Longitude,
-    string? VenueMapUrl)
+    string? VenueMapUrl,
+    string SurfaceStyle,
+    string CornerStyle,
+    string OrnamentStyle,
+    string HeadlineStyle,
+    string? DarkAccentColor,
+    string? DarkBackgroundColor,
+    string? DarkForegroundColor)
 {
     public List<TicketTypeResponse> TicketTypes { get; } = [];
 
     public List<EventImageResponse> Images { get; } = [];
-}
 
+    /// <summary>The page sections in page order; public reads carry only the visible ones.</summary>
+    public List<EventContentBlockResponse> ContentBlocks { get; } = [];
+}

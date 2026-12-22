@@ -6,9 +6,10 @@ internal sealed class RegisterUserCommandValidator : AbstractValidator<RegisterU
 {
     public RegisterUserCommandValidator()
     {
-        RuleFor(x => x.Email).NotEmpty().EmailAddress();
-        RuleFor(x => x.Password).NotEmpty().MinimumLength(6);
-        RuleFor(x => x.FirstName).NotEmpty();
-        RuleFor(x => x.LastName).NotEmpty();
+        RuleFor(x => x.Email).NotEmpty().MaximumLength(254).EmailAddress();
+        // Same floor as the realm's password policy (the identity provider enforces the rest); the cap bounds hashing work.
+        RuleFor(x => x.Password).NotEmpty().MinimumLength(10).MaximumLength(128);
+        RuleFor(x => x.FirstName).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.LastName).NotEmpty().MaximumLength(100);
     }
 }

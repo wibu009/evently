@@ -51,7 +51,7 @@ internal sealed class OrderTicketsIssuedDomainEventHandler(
                     ticket.Id,
                     customer.Id,
                     customer.Email,
-                    ticket.Code),
+                    ticket.Code ?? throw new InvalidOperationException($"Ticket {ticket.Id} has no code")),
                 cancellationToken);
         }
     }

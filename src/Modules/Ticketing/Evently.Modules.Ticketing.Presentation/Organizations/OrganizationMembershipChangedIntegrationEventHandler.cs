@@ -1,7 +1,7 @@
 using Evently.Common.Application.EventBus;
 using Evently.Common.Application.Exceptions;
 using Evently.Common.Domain;
-using Evently.Modules.Events.IntegrationEvents.Organizations;
+using Evently.Modules.Organizations.IntegrationEvents.Organizations;
 using Evently.Modules.Ticketing.Application.Organizations.ApplyMembershipChange;
 using MediatR;
 

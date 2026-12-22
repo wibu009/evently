@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.RateLimiting;
+using Evently.Common.Security;
 using Evently.Common.Application.Authentication;
 using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
@@ -22,6 +24,7 @@ internal sealed class OfferTicketTransferEndpoint : IEndpoint
 
                 return result.Match(transferId => Results.Created($"/ticket-transfers/{transferId}", new { id = transferId }), ApiResults.Problem);
             })
+            .RequireRateLimiting(RateLimitPolicies.Checkout)
             .RequireAuthorization(Permissions.TransferTicket)
             .RequireAuthorization(AppPolicies.Customer)
             .RequireAuthorization(StepUpPolicies.SensitiveAction)

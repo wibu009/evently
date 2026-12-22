@@ -1,4 +1,5 @@
 using Evently.Common.Domain;
+using Evently.Common.Domain.Design;
 using Evently.Modules.Events.Domain.Categories;
 
 #pragma warning disable CA1054 // Image/banner URLs are stored as validated strings by design (EF-mapped value, validated as absolute http(s) at the application boundary).
@@ -53,10 +54,24 @@ public sealed class Event : Entity
 
     public EventTexture Texture { get; private set; }
 
+    public EventSurfaceStyle SurfaceStyle { get; private set; }
+
+    public EventCornerStyle CornerStyle { get; private set; }
+
+    public EventOrnamentStyle OrnamentStyle { get; private set; }
+
+    public EventHeadlineStyle HeadlineStyle { get; private set; }
+
     /// <summary>Custom page background (hex). Set together with <see cref="ForegroundColor"/>, contrast-checked.</summary>
     public string? BackgroundColor { get; private set; }
 
     public string? ForegroundColor { get; private set; }
+
+    public string? DarkAccentColor { get; private set; }
+
+    public string? DarkBackgroundColor { get; private set; }
+
+    public string? DarkForegroundColor { get; private set; }
 
     /// <summary>A one-line hook shown under the title.</summary>
     public string? Tagline { get; private set; }
@@ -79,6 +94,11 @@ public sealed class Event : Entity
 
     private readonly List<EventImage> _images = [];
     public IReadOnlyCollection<EventImage> Images => [.. _images];
+
+    private readonly List<EventContentBlock> _contentBlocks = [];
+
+    /// <summary>The sections of the event page, in page order.</summary>
+    public IReadOnlyCollection<EventContentBlock> ContentBlocks => [.. _contentBlocks];
 
     public static Result<Event> Create(
         Category category,
@@ -353,11 +373,64 @@ public sealed class Event : Entity
         Layout = normalized.Value.Layout;
         Typeface = normalized.Value.Typeface;
         Texture = normalized.Value.Texture;
+        SurfaceStyle = normalized.Value.SurfaceStyle;
+        CornerStyle = normalized.Value.CornerStyle;
+        OrnamentStyle = normalized.Value.OrnamentStyle;
+        HeadlineStyle = normalized.Value.HeadlineStyle;
         AccentColor = normalized.Value.AccentColor;
         BackgroundColor = normalized.Value.BackgroundColor;
         ForegroundColor = normalized.Value.ForegroundColor;
+        DarkAccentColor = normalized.Value.DarkAccentColor;
+        DarkBackgroundColor = normalized.Value.DarkBackgroundColor;
+        DarkForegroundColor = normalized.Value.DarkForegroundColor;
         Tagline = normalized.Value.Tagline;
         HeroBannerUrl = normalized.Value.HeroBannerUrl;
+
+        return Result.Success();
+    }
+
+    public const int MaxContentBlocks = 16;
+
+    /// <summary>
+    /// Replaces the sections of the event page. Display-only, like <see cref="UpdateAppearance"/>:
+    /// nothing fans out to other modules.
+    /// </summary>
+    public Result UpdateContentBlocks(IReadOnlyCollection<EventContentBlock> blocks)
+    {
+        if (LegalHold || Status == EventStatus.TakenDown)
+        {
+            return Result.Failure(EventErrors.UnderLegalHold);
+        }
+
+        if (Status == EventStatus.Canceled)
+        {
+            return Result.Failure(EventErrors.CannotUpdate);
+        }
+
+        if (blocks.Count > MaxContentBlocks)
+        {
+            return Result.Failure(EventContentErrors.TooManyBlocks(MaxContentBlocks));
+        }
+
+        List<EventContentBlock> normalizedBlocks = [];
+        foreach (EventContentBlock block in blocks)
+        {
+            Result<EventContentBlock> normalized = block.Normalize();
+            if (normalized.IsFailure)
+            {
+                return normalized;
+            }
+
+            if (block.IsUnique && normalizedBlocks.Exists(b => b.Kind == block.Kind))
+            {
+                return Result.Failure(EventContentErrors.DuplicateBlock);
+            }
+
+            normalizedBlocks.Add(normalized.Value);
+        }
+
+        _contentBlocks.Clear();
+        _contentBlocks.AddRange(normalizedBlocks);
 
         return Result.Success();
     }
@@ -417,7 +490,9 @@ public sealed class Event : Entity
         string reasonCode,
         string publicNotice,
         string? legalBasisRef,
-        DateTime utcNow)
+        DateTime utcNow,
+        bool suspendOrganization = false,
+        bool blacklistIdentities = false)
     {
         if (string.IsNullOrWhiteSpace(reasonCode) || string.IsNullOrWhiteSpace(publicNotice))
         {
@@ -443,7 +518,13 @@ public sealed class Event : Entity
         FlaggedForReview = false;
         FlagReason = null;
 
-        RaiseDomainEvent(new EventTakenDownDomainEvent(Id, TakedownPublicNotice));
+        RaiseDomainEvent(new EventTakenDownDomainEvent(
+            Id,
+            TakedownPublicNotice,
+            suspendOrganization,
+            blacklistIdentities,
+            moderatorId,
+            TakedownReasonCode));
 
         return Result.Success();
     }

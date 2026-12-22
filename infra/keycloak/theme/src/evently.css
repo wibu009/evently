@@ -1,0 +1,968 @@
+/*
+ * Evently sign-in — cohesive "gig poster" visual system layered cleanly over Keycloak PatternFly.
+ * Supports full Light and Dark themes, pixel-aligned ticket stub notches, unified password input
+ * groups, crisp focus rings, and zero PatternFly v4/v5 grid collisions.
+ */
+
+@font-face { font-family: "Bricolage Grotesque Variable"; font-style: normal; font-display: swap; font-weight: 200 800; src: url("./fonts/bricolage-grotesque-vietnamese-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; }
+@font-face { font-family: "Bricolage Grotesque Variable"; font-style: normal; font-display: swap; font-weight: 200 800; src: url("./fonts/bricolage-grotesque-latin-ext-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "Bricolage Grotesque Variable"; font-style: normal; font-display: swap; font-weight: 200 800; src: url("./fonts/bricolage-grotesque-latin-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "Geist Variable"; font-style: normal; font-display: swap; font-weight: 100 900; src: url("./fonts/geist-vietnamese-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; }
+@font-face { font-family: "Geist Variable"; font-style: normal; font-display: swap; font-weight: 100 900; src: url("./fonts/geist-latin-ext-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "Geist Variable"; font-style: normal; font-display: swap; font-weight: 100 900; src: url("./fonts/geist-latin-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "JetBrains Mono Variable"; font-style: normal; font-display: swap; font-weight: 100 800; src: url("./fonts/jetbrains-mono-vietnamese-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; }
+@font-face { font-family: "JetBrains Mono Variable"; font-style: normal; font-display: swap; font-weight: 100 800; src: url("./fonts/jetbrains-mono-latin-ext-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "JetBrains Mono Variable"; font-style: normal; font-display: swap; font-weight: 100 800; src: url("./fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+
+:root {
+  --ink: #121210;
+  --paper: #f4efe4;
+  --surface: #fbf8f1;
+  --input-bg: #ffffff;
+  --muted: #676258;
+  --line: #d4ccbc;
+  --border-strong: #121210;
+  --shadow-ink: #121210;
+  --poster-bg: #121210;
+  --poster-fg: #f4efe4;
+  --volt: #d7ff3c;
+  --volt-ink: #171d06;
+  --flare: #ff5a36;
+  --sky: #7aa7ff;
+  --danger: #c8321f;
+  --app-accent: var(--volt);
+  --app-accent-ink: var(--volt-ink);
+  --card-px: 1.5rem;
+
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", var(--font-sans);
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  --pf-v5-global--FontFamily--text: var(--font-sans);
+  --pf-v5-global--FontFamily--heading: var(--font-display);
+  --pf-v5-global--primary-color--100: var(--ink);
+  --pf-v5-global--primary-color--200: var(--ink);
+  --pf-v5-global--link--Color: var(--ink);
+  --pf-v5-global--link--Color--hover: var(--flare);
+}
+
+:root[data-theme="dark"] {
+  --ink: #f4efe4;
+  --paper: #11110f;
+  --surface: #1b1b18;
+  --input-bg: #131311;
+  --muted: #a8a296;
+  --line: #34332d;
+  --border-strong: #f4efe4;
+  --shadow-ink: #050504;
+  --poster-bg: #0b0b0a;
+  --poster-fg: #f4efe4;
+  --danger: #ff6b57;
+}
+
+@media (min-width: 560px) {
+  :root {
+    --card-px: 2.25rem;
+  }
+}
+
+/* Studio wears volt, Console wears sky. */
+body.evently-app-studio {
+  --app-accent: var(--volt);
+  --app-accent-ink: #161b05;
+}
+body.evently-app-console {
+  --app-accent: var(--sky);
+  --app-accent-ink: #0b1426;
+}
+body.evently-app-storefront {
+  --app-accent: var(--volt);
+  --app-accent-ink: #161b05;
+}
+
+html.evently-keycloak,
+body.evently-keycloak {
+  margin: 0;
+  padding: 0;
+  background: var(--paper) !important;
+  background-image: none !important;
+  color: var(--ink) !important;
+  font-family: var(--font-sans) !important;
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100svh;
+  overflow-x: clip;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+body.evently-keycloak *,
+body.evently-keycloak *::before,
+body.evently-keycloak *::after {
+  box-sizing: border-box;
+}
+
+/* ---------- layout: poster panel + card ---------- */
+.ev-shell {
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 960px) {
+  .ev-shell {
+    grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
+  }
+}
+
+.ev-poster {
+  position: relative;
+  overflow: hidden;
+  background: var(--poster-bg);
+  color: var(--poster-fg);
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2rem;
+  isolation: isolate;
+}
+@media (min-width: 960px) {
+  .ev-poster {
+    padding: 3rem;
+    min-height: 100svh;
+    position: sticky;
+    top: 0;
+    border-right: 2px solid var(--border-strong);
+  }
+}
+.ev-poster::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(color-mix(in srgb, var(--poster-fg) 20%, transparent) 1px, transparent 1.4px);
+  background-size: 20px 20px;
+  opacity: 0.25;
+}
+.ev-poster::after {
+  content: "";
+  position: absolute;
+  right: -28%;
+  bottom: -32%;
+  width: 72%;
+  aspect-ratio: 1;
+  z-index: -1;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, var(--app-accent) 0 12px, transparent 12px 30px);
+  opacity: 0.34;
+  pointer-events: none;
+}
+
+.ev-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.ev-brand-mark {
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 0.55rem;
+  background: var(--app-accent);
+  color: var(--app-accent-ink);
+  display: grid;
+  place-items: center;
+  font: 800 1.2rem/1 var(--font-display);
+  border: 2px solid var(--poster-fg);
+}
+.ev-brand-name {
+  font: 800 1.4rem/1 var(--font-display);
+  letter-spacing: -0.03em;
+}
+.ev-brand-app {
+  display: block;
+  margin-top: 0.2rem;
+  font: 600 0.65rem/1.25 var(--font-mono);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--app-accent);
+}
+.ev-poster-body {
+  position: relative;
+  z-index: 1;
+}
+.ev-headline {
+  font: 800 clamp(2.1rem, 5.5vw, 5.4rem)/0.88 var(--font-display);
+  letter-spacing: -0.045em;
+  text-transform: uppercase;
+  margin: 0;
+  max-width: 11ch;
+  text-wrap: balance;
+}
+.ev-sub {
+  margin: 1.25rem 0 0;
+  max-width: 30rem;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: color-mix(in srgb, var(--poster-fg) 80%, transparent);
+}
+.ev-points {
+  list-style: none;
+  padding: 0;
+  margin: 1.75rem 0 0;
+  display: grid;
+  gap: 0.65rem;
+  font: 500 0.82rem/1.45 var(--font-mono);
+  letter-spacing: 0.03em;
+}
+.ev-points li::before {
+  content: "→ ";
+  color: var(--app-accent);
+  font-weight: 700;
+}
+.ev-footer {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font: 500 0.72rem/1.4 var(--font-mono);
+  color: color-mix(in srgb, var(--poster-fg) 72%, transparent);
+}
+@media (max-width: 959px) {
+  .ev-poster {
+    padding: 1.25rem 1.25rem 1.35rem;
+    gap: 0.9rem;
+    border-bottom: 2px solid var(--border-strong);
+  }
+  .ev-poster::after {
+    width: 14rem;
+    right: -4rem;
+    bottom: -6rem;
+    opacity: 0.5;
+  }
+  .ev-points,
+  .ev-footer,
+  .ev-sub {
+    display: none;
+  }
+  .ev-headline {
+    font-size: 2rem;
+    max-width: 100%;
+  }
+}
+
+.ev-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.75rem 1.15rem 3rem;
+}
+@media (min-width: 960px) {
+  .ev-main {
+    padding: 2.5rem 2rem;
+  }
+}
+
+@keyframes ev-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Beat PatternFly .card-pf / .pf-v5-c-login__main */
+.evently-keycloak .ev-card,
+.evently-keycloak .card-pf {
+  width: 100% !important;
+  max-width: 29.5rem !important;
+  margin: 0 !important;
+  background: var(--surface) !important;
+  color: var(--ink) !important;
+  border: 2px solid var(--border-strong) !important;
+  border-radius: 0.9rem !important;
+  box-shadow: 6px 6px 0 0 var(--shadow-ink) !important;
+  padding: 1.75rem var(--card-px) 1.9rem !important;
+  position: relative;
+  animation: ev-card-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ev-card-header {
+  position: relative;
+  display: block !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 2px dashed var(--line) !important;
+  padding: 0 0 1.2rem !important;
+  margin: 0 0 1.5rem !important;
+}
+
+/* Ticket notches anchored directly to the header's bottom dashed rule */
+.ev-card-header::before,
+.ev-card-header::after {
+  content: "";
+  position: absolute;
+  bottom: -0.64rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--border-strong);
+  z-index: 2;
+}
+.ev-card-header::before {
+  left: calc(-1 * var(--card-px) - 0.6rem - 2px);
+  clip-path: inset(0 0 0 50%);
+}
+.ev-card-header::after {
+  right: calc(-1 * var(--card-px) - 0.6rem - 2px);
+  clip-path: inset(0 50% 0 0);
+}
+
+.ev-card-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+}
+
+.ev-eyebrow {
+  margin: 0;
+  min-width: 0;
+  font: 600 0.68rem/1.25 var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.ev-eyebrow::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--flare);
+  flex-shrink: 0;
+}
+
+.ev-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.ev-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 0.45rem;
+  border: 1.5px solid var(--line);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+}
+.ev-theme-toggle:hover {
+  border-color: var(--border-strong);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.ev-theme-toggle svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.ev-card #kc-page-title {
+  font: 800 2.05rem/1.05 var(--font-display) !important;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+  text-align: left !important;
+  color: var(--ink) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+}
+
+/* Vietnamese diacritic clearance for Keycloak display titles */
+html[lang^="vi"] .ev-headline {
+  font-size: clamp(2rem, 4.6vw, 4.5rem);
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  max-width: 13ch;
+}
+@media (max-width: 959px) {
+  html[lang^="vi"] .ev-headline {
+    font-size: 1.75rem;
+    line-height: 1.2;
+    max-width: 100%;
+  }
+}
+html[lang^="vi"] .ev-card #kc-page-title {
+  font-size: 1.8rem !important;
+  line-height: 1.22 !important;
+  letter-spacing: -0.02em;
+  padding-top: 0.1rem !important;
+}
+html[lang^="vi"] .ev-eyebrow {
+  letter-spacing: 0.11em;
+}
+
+/* Override Bootstrap/PatternFly col-* padding & negative margins inside login forms */
+.evently-keycloak .form-horizontal .form-group,
+.evently-keycloak .pf-c-form__group,
+.evently-keycloak .pf-v5-c-form__group,
+.evently-keycloak .form-group {
+  margin: 0 0 1.1rem 0 !important;
+  padding: 0 !important;
+}
+.evently-keycloak [class*="col-xs-"],
+.evently-keycloak [class*="col-sm-"],
+.evently-keycloak [class*="col-md-"] {
+  float: none !important;
+  width: 100% !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  margin-left: 0 !important;
+}
+
+/* ---------- labels & controls ---------- */
+.evently-keycloak label.pf-c-form__label,
+.evently-keycloak label.pf-v5-c-form__label,
+.evently-keycloak label.control-label,
+.evently-keycloak .pf-c-form__label-text,
+.evently-keycloak .pf-v5-c-form__label-text {
+  display: block;
+  margin-bottom: 0.42rem !important;
+  padding: 0 !important;
+  font: 600 0.72rem/1.2 var(--font-mono) !important;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink) !important;
+  text-align: left !important;
+}
+
+.evently-keycloak input[type="text"],
+.evently-keycloak input[type="email"],
+.evently-keycloak input[type="password"],
+.evently-keycloak input[type="tel"],
+.evently-keycloak input:not([type]),
+.evently-keycloak select,
+.evently-keycloak textarea {
+  display: block;
+  width: 100%;
+  font: 500 0.98rem/1.4 var(--font-sans) !important;
+  color: var(--ink) !important;
+  background: var(--input-bg) !important;
+  border: 2px solid var(--line) !important;
+  border-radius: 0.55rem !important;
+  min-height: 2.95rem;
+  height: auto;
+  padding: 0.55rem 0.85rem !important;
+  box-shadow: none !important;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.evently-keycloak input[type="text"]:focus,
+.evently-keycloak input[type="email"]:focus,
+.evently-keycloak input[type="password"]:focus,
+.evently-keycloak input[type="tel"]:focus,
+.evently-keycloak input:not([type]):focus,
+.evently-keycloak select:focus,
+.evently-keycloak textarea:focus {
+  border-color: var(--border-strong) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-accent) 45%, transparent) !important;
+}
+
+/* Unified password wrapper (.pf-c-input-group / .pf-v5-c-input-group) */
+.evently-keycloak .pf-c-input-group,
+.evently-keycloak .pf-v5-c-input-group {
+  display: flex !important;
+  align-items: stretch !important;
+  width: 100%;
+  background: var(--input-bg) !important;
+  border: 2px solid var(--line) !important;
+  border-radius: 0.55rem !important;
+  overflow: hidden;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.evently-keycloak .pf-c-input-group:focus-within,
+.evently-keycloak .pf-v5-c-input-group:focus-within {
+  border-color: var(--border-strong) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-accent) 45%, transparent) !important;
+}
+.evently-keycloak .pf-c-input-group > input,
+.evently-keycloak .pf-v5-c-input-group > input,
+.evently-keycloak .pf-v5-c-form-control {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+.evently-keycloak .pf-v5-c-form-control {
+  padding: 0 !important;
+}
+.evently-keycloak .pf-v5-c-form-control::before,
+.evently-keycloak .pf-v5-c-form-control::after {
+  display: none !important;
+}
+.evently-keycloak .pf-c-input-group > input:focus,
+.evently-keycloak .pf-v5-c-input-group > input:focus {
+  box-shadow: none !important;
+}
+
+.evently-keycloak .pf-c-button.pf-m-control,
+.evently-keycloak .pf-v5-c-button.pf-m-control {
+  flex: 0 0 2.95rem !important;
+  width: 2.95rem !important;
+  display: grid !important;
+  place-items: center !important;
+  background: transparent !important;
+  color: var(--muted) !important;
+  border: 0 !important;
+  border-left: 1.5px solid var(--line) !important;
+  border-radius: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  cursor: pointer;
+  box-shadow: none !important;
+  transition: color 0.15s, background-color 0.15s;
+}
+.evently-keycloak .pf-c-button.pf-m-control:hover,
+.evently-keycloak .pf-v5-c-button.pf-m-control:hover {
+  color: var(--ink) !important;
+  background: color-mix(in srgb, var(--ink) 6%, transparent) !important;
+}
+.evently-keycloak .pf-c-button.pf-m-control::after,
+.evently-keycloak .pf-v5-c-button.pf-m-control::after {
+  display: none !important;
+}
+
+/* Validation errors */
+.evently-keycloak [aria-invalid="true"] {
+  border-color: var(--danger) !important;
+}
+.evently-keycloak .pf-c-input-group:has([aria-invalid="true"]),
+.evently-keycloak .pf-v5-c-input-group:has([aria-invalid="true"]) {
+  border-color: var(--danger) !important;
+}
+.evently-keycloak .pf-c-helper-text__item-text,
+.evently-keycloak .pf-v5-c-helper-text__item-text,
+.evently-keycloak .kc-feedback-text,
+.evently-keycloak #input-error,
+.evently-keycloak [id^="input-error"] {
+  display: block;
+  margin-top: 0.4rem;
+  color: var(--danger) !important;
+  font-size: 0.82rem !important;
+  font-weight: 500;
+}
+
+/* Remember me & Forgot password row */
+.evently-keycloak .login-pf-settings,
+.evently-keycloak .pf-v5-c-form__group.login-pf-settings {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin: 0.2rem 0 1.35rem !important;
+}
+.evently-keycloak #kc-form-options .checkbox {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.evently-keycloak #kc-form-options .checkbox label,
+.evently-keycloak .pf-c-check__label,
+.evently-keycloak .pf-v5-c-check__label {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.5rem !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  font: 500 0.9rem/1.35 var(--font-sans) !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  color: var(--ink) !important;
+  cursor: pointer;
+}
+.evently-keycloak .pf-c-check__input,
+.evently-keycloak .pf-v5-c-check__input,
+.evently-keycloak input[type="checkbox"] {
+  accent-color: var(--ink);
+  width: 1rem;
+  height: 1rem;
+  margin: 0 !important;
+  position: static !important;
+  cursor: pointer;
+}
+.evently-keycloak #kc-form-options + div,
+.evently-keycloak .login-pf-settings a {
+  font-size: 0.9rem;
+}
+
+/* Primary & Secondary Buttons */
+.evently-keycloak #kc-form-buttons {
+  margin-top: 0.5rem !important;
+  margin-bottom: 0 !important;
+}
+
+.evently-keycloak .pf-c-button.pf-m-primary,
+.evently-keycloak .pf-v5-c-button.pf-m-primary,
+.evently-keycloak .btn-primary,
+.evently-keycloak input[type="submit"],
+.evently-keycloak button[type="submit"],
+.evently-keycloak #kc-login {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 0.96rem/1 var(--font-sans) !important;
+  letter-spacing: 0.01em;
+  background: var(--app-accent) !important;
+  color: var(--app-accent-ink) !important;
+  border: 2px solid var(--border-strong) !important;
+  border-radius: 0.55rem !important;
+  min-height: 3.1rem;
+  padding: 0.75rem 1.25rem !important;
+  box-shadow: 3px 3px 0 0 var(--shadow-ink) !important;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  cursor: pointer;
+  background-image: none !important;
+}
+.evently-keycloak .pf-c-button.pf-m-primary:hover,
+.evently-keycloak .pf-v5-c-button.pf-m-primary:hover,
+.evently-keycloak .btn-primary:hover,
+.evently-keycloak input[type="submit"]:hover,
+.evently-keycloak button[type="submit"]:hover {
+  box-shadow: 5px 5px 0 0 var(--shadow-ink) !important;
+  transform: translate(-1px, -1px);
+}
+.evently-keycloak .pf-c-button.pf-m-primary:active,
+.evently-keycloak .pf-v5-c-button.pf-m-primary:active,
+.evently-keycloak .btn-primary:active,
+.evently-keycloak input[type="submit"]:active,
+.evently-keycloak button[type="submit"]:active {
+  box-shadow: 0 0 0 0 var(--shadow-ink) !important;
+  transform: translate(3px, 3px);
+}
+.evently-keycloak input[type="submit"]:disabled,
+.evently-keycloak button[type="submit"]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.evently-keycloak #kc-form + br {
+  display: none;
+}
+
+.evently-keycloak #authenticateWebAuthnButton,
+.evently-keycloak .pf-c-button.pf-m-secondary,
+.evently-keycloak .pf-v5-c-button.pf-m-secondary,
+.evently-keycloak .btn-default {
+  width: 100%;
+  margin-top: 0.75rem !important;
+  min-height: 3rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 0.92rem/1 var(--font-sans) !important;
+  background: transparent !important;
+  background-image: none !important;
+  color: var(--ink) !important;
+  border: 2px solid var(--border-strong) !important;
+  border-radius: 0.55rem !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  transition: background-color 0.15s, transform 0.12s;
+}
+.evently-keycloak #authenticateWebAuthnButton:hover,
+.evently-keycloak .pf-c-button.pf-m-secondary:hover,
+.evently-keycloak .pf-v5-c-button.pf-m-secondary:hover,
+.evently-keycloak .btn-default:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent) !important;
+}
+
+.evently-keycloak a.pf-v5-c-button,
+.evently-keycloak a.pf-c-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+.evently-keycloak .ev-error-actions {
+  margin-top: 1.5rem;
+}
+
+/* Links */
+.evently-keycloak a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--flare) 75%, transparent);
+  transition: color 0.15s;
+}
+.evently-keycloak a:hover {
+  color: var(--flare);
+}
+
+/* Alerts */
+.evently-keycloak .pf-c-alert,
+.evently-keycloak .pf-v5-c-alert,
+.evently-keycloak .alert {
+  display: flex !important;
+  align-items: flex-start;
+  gap: 0.65rem;
+  border: 2px solid var(--border-strong) !important;
+  border-radius: 0.55rem !important;
+  background: var(--input-bg) !important;
+  color: var(--ink) !important;
+  box-shadow: none !important;
+  margin-bottom: 1.25rem !important;
+  padding: 0.8rem 0.95rem !important;
+  font-size: 0.9rem;
+}
+.evently-keycloak .pf-c-alert.pf-m-danger,
+.evently-keycloak .pf-v5-c-alert.pf-m-danger,
+.evently-keycloak .alert-error {
+  background: color-mix(in srgb, var(--danger) 10%, var(--surface)) !important;
+  border-color: var(--danger) !important;
+}
+.evently-keycloak .pf-c-alert.pf-m-warning,
+.evently-keycloak .pf-v5-c-alert.pf-m-warning,
+.evently-keycloak .alert-warning {
+  background: color-mix(in srgb, #f0a52a 14%, var(--surface)) !important;
+}
+.evently-keycloak .pf-c-alert.pf-m-success,
+.evently-keycloak .pf-v5-c-alert.pf-m-success,
+.evently-keycloak .alert-success {
+  background: color-mix(in srgb, var(--volt) 22%, var(--surface)) !important;
+}
+.evently-keycloak .pf-c-alert::before,
+.evently-keycloak .pf-v5-c-alert::before {
+  display: none !important;
+}
+
+/* Footer / Sign-up area (beat login.css negative -40px margins & mobile border-top) */
+.evently-keycloak #kc-info {
+  margin: 1.5rem 0 0 0 !important;
+  padding: 1.2rem 0 0 0 !important;
+  border-top: 2px dashed var(--line) !important;
+  background: transparent !important;
+  text-align: center;
+  font-size: 0.92rem;
+}
+.evently-keycloak #kc-info-wrapper {
+  padding: 0 !important;
+  margin: 0 !important;
+  border-top: 0 !important;
+  background: transparent !important;
+}
+
+/* Language switcher (beat login.css mobile absolute positioning, pseudo-carets & width: 200px) */
+.evently-keycloak #kc-locale {
+  position: relative !important;
+  top: auto !important;
+  right: auto !important;
+  width: auto !important;
+  text-align: left !important;
+  margin: 0 !important;
+  z-index: 30;
+}
+.evently-keycloak #kc-locale-dropdown {
+  position: relative;
+}
+.evently-keycloak #kc-current-locale-link,
+.evently-keycloak .ev-locale-trigger {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  height: 2.125rem;
+  padding: 0 0.6rem !important;
+  margin: 0 !important;
+  border: 1.5px solid var(--line) !important;
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--ink) 4%, transparent) !important;
+  color: var(--ink) !important;
+  font: 700 0.72rem/1 var(--font-mono) !important;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+}
+.evently-keycloak #kc-current-locale-link:hover,
+.evently-keycloak #kc-current-locale-link[aria-expanded="true"],
+.evently-keycloak .ev-locale-trigger:hover {
+  border-color: var(--border-strong) !important;
+  background: color-mix(in srgb, var(--ink) 8%, transparent) !important;
+}
+.evently-keycloak #kc-current-locale-link::before,
+.evently-keycloak #kc-current-locale-link::after {
+  display: none !important;
+  content: none !important;
+}
+.evently-keycloak .ev-locale-trigger svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex-shrink: 0;
+  opacity: 0.78;
+}
+.evently-keycloak .ev-locale-chevron {
+  width: 0.75rem !important;
+  height: 0.75rem !important;
+  opacity: 0.65 !important;
+  transition: transform 0.15s ease;
+}
+.evently-keycloak .ev-locale-chevron.is-open {
+  transform: rotate(180deg);
+}
+.evently-keycloak #kc-locale ul.ev-locale-menu,
+.evently-keycloak #kc-locale-dropdown:hover ul.ev-locale-menu {
+  display: none !important;
+}
+.evently-keycloak #kc-locale ul.ev-locale-menu[data-open="true"],
+.evently-keycloak #kc-locale-dropdown:hover ul.ev-locale-menu[data-open="true"] {
+  display: flex !important;
+  flex-direction: column;
+  gap: 0.18rem;
+  position: absolute !important;
+  top: calc(100% + 0.45rem) !important;
+  right: 0 !important;
+  left: auto !important;
+  min-width: 11.5rem;
+  margin: 0 !important;
+  padding: 0.35rem !important;
+  list-style: none !important;
+  background: var(--surface) !important;
+  border: 2px solid var(--border-strong) !important;
+  border-radius: 0.65rem !important;
+  box-shadow: 4px 4px 0 0 var(--shadow-ink) !important;
+  z-index: 40;
+}
+.evently-keycloak #kc-locale ul.ev-locale-menu li {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.evently-keycloak #kc-locale ul.ev-locale-menu a.ev-locale-option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.4rem;
+  text-decoration: none !important;
+  font: 500 0.88rem/1.3 var(--font-sans);
+  color: var(--ink) !important;
+  transition: background-color 0.12s ease;
+}
+.evently-keycloak #kc-locale ul.ev-locale-menu a.ev-locale-option:hover,
+.evently-keycloak #kc-locale ul.ev-locale-menu a.ev-locale-option:focus-visible {
+  background: color-mix(in srgb, var(--ink) 8%, transparent) !important;
+  color: var(--ink) !important;
+}
+.evently-keycloak #kc-locale ul.ev-locale-menu a.ev-locale-option.is-active {
+  background: color-mix(in srgb, var(--ink) 10%, transparent) !important;
+  font-weight: 700;
+}
+.evently-keycloak .ev-locale-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  padding: 0.2rem 0.25rem;
+  border-radius: 0.28rem;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--muted);
+  font: 700 0.64rem/1 var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+.evently-keycloak a.ev-locale-option.is-active .ev-locale-badge {
+  border-color: var(--border-strong);
+  background: var(--app-accent);
+  color: var(--app-accent-ink);
+}
+.evently-keycloak .ev-locale-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.evently-keycloak .ev-locale-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  flex-shrink: 0;
+}
+.evently-keycloak .ev-locale-check svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+/* OTP & code formatting */
+.evently-keycloak #kc-totp-secret-qr-code {
+  border: 2px solid var(--border-strong);
+  border-radius: 0.55rem;
+  padding: 0.5rem;
+  background: #ffffff;
+}
+.evently-keycloak #kc-totp-settings,
+.evently-keycloak ol,
+.evently-keycloak ul {
+  line-height: 1.55;
+}
+.evently-keycloak code,
+.evently-keycloak #kc-totp-secret-key {
+  font-family: var(--font-mono);
+  background: var(--paper);
+  color: var(--ink);
+  padding: 0.15rem 0.4rem;
+  border-radius: 0.3rem;
+}
+
+/* Kill Keycloak default page wrapper chrome */
+.evently-keycloak #kc-header {
+  display: none !important;
+}
+.evently-keycloak .pf-c-login,
+.evently-keycloak .pf-v5-c-login,
+.evently-keycloak .login-pf-page {
+  background: transparent !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+}
+
+/* Error / info pages */
+.evently-keycloak #kc-error-message .instruction,
+.evently-keycloak #kc-info-message .instruction {
+  font-size: 1rem;
+  line-height: 1.6;
+  margin: 0;
+}
+.evently-keycloak #kc-error-message,
+.evently-keycloak #kc-info-message {
+  padding: 0.25rem 0 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .evently-keycloak *,
+  .evently-keycloak *::before,
+  .evently-keycloak *::after {
+    animation-duration: 0.01ms !important;
+    transition: none !important;
+  }
+}

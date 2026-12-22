@@ -4,13 +4,17 @@ using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Orders.GetOrder;
 using Evently.Modules.Ticketing.Domain.Orders;
-using Evently.Modules.Ticketing.IntegrationEvents;
+using Evently.Modules.Ticketing.Domain.Payments;
 using Evently.Modules.Ticketing.IntegrationEvents.Orders;
 using MediatR;
 
 namespace Evently.Modules.Ticketing.Application.Orders.CreateOrder;
 
-internal sealed class OrderCreatedDomainEventHandler(ISender sender, IEventBus eventBus) : DomainEventHandler<OrderCreatedDomainEvent>
+internal sealed class OrderCreatedDomainEventHandler(
+    ISender sender,
+    IOrderRepository orderRepository,
+    IOrderPaymentReplicaStore paymentReplicaStore,
+    IEventBus eventBus) : DomainEventHandler<OrderCreatedDomainEvent>
 {
     public override async Task Handle(OrderCreatedDomainEvent domainEvent, CancellationToken cancellationToken = default)
     {
@@ -18,8 +22,13 @@ internal sealed class OrderCreatedDomainEventHandler(ISender sender, IEventBus e
 
         if (!result.IsSuccess)
         {
-            throw new EventlyException(nameof(GetOrderQuery),  result.Error);
+            throw new EventlyException(nameof(GetOrderQuery), result.Error);
         }
+
+        Order? order = await orderRepository.GetAsync(domainEvent.OrderId, cancellationToken);
+        OrderPaymentReplica? payment = await paymentReplicaStore.GetForOrderAsync(domainEvent.OrderId, cancellationToken);
+
+        decimal netPrice = order?.NetPrice ?? decimal.Max(decimal.Zero, result.Value.TotalPrice - result.Value.DiscountAmount);
 
         await eventBus.PublishAsync(
             new OrderCreatedIntegrationEvent(
@@ -41,7 +50,13 @@ internal sealed class OrderCreatedDomainEventHandler(ISender sender, IEventBus e
                     UnitPrice = oi.UnitPrice,
                     Currency = oi.Currency,
                     Quantity = oi.Quantity
-                }).ToList()),
+                }).ToList(),
+                order?.OrganizationId ?? Guid.Empty,
+                netPrice,
+                result.Value.Currency,
+                payment?.Provider ?? string.Empty,
+                payment?.PaymentConnectionId,
+                payment?.PlatformFeeCollected),
             cancellationToken);
     }
 }

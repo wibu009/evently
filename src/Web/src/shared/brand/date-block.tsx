@@ -1,4 +1,4 @@
-import { dateParts } from "@/features/catalog"
+import { dateParts } from "@/shared/events"
 import { cn } from "@/shared/lib/utils"
 /** Calendar-tear date block: MON over DD, set in display type. */
 export function DateBlock({ utc, className, inverted = false }: { utc: string; className?: string; inverted?: boolean }) {

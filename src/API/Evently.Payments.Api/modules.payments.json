@@ -1,0 +1,32 @@
+{
+  "Payments": {
+    "Provider": "Stripe",
+    "RequireOrganizerConnection": false,
+    "ConnectionChangeCooldownHours": 24,
+    "PublicApiBaseUrl": "http://localhost:5006",
+    "StorefrontUrl": "http://localhost:5173",
+    "StudioUrl": "http://localhost:5174",
+    "InternalApiKey": "evently-internal-dev-key",
+    "Outbox": {
+      "IntervalInSeconds": 5,
+      "BatchSize": 50
+    },
+    "Inbox": {
+      "IntervalInSeconds": 5,
+      "BatchSize": 50
+    },
+    "Stripe": {
+      "SecretKey": "",
+      "PublishableKey": "",
+      "WebhookSecret": "",
+      "AllowTestKeysOutsideDevelopment": false
+    },
+    "StripeConnect": {
+      "Enabled": false,
+      "WebhookSecret": ""
+    },
+    "Vault": {
+      "MasterKeyBase64": ""
+    }
+  }
+}

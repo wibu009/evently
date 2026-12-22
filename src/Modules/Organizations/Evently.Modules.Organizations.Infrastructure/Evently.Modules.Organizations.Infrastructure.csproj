@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="Evently.Modules.Organizations.IntegrationTests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Common\Evently.Common.Infrastructure\Evently.Common.Infrastructure.csproj" />
+    <ProjectReference Include="..\Evently.Modules.Organizations.Application\Evently.Modules.Organizations.Application.csproj" />
+    <ProjectReference Include="..\Evently.Modules.Organizations.Presentation\Evently.Modules.Organizations.Presentation.csproj" />
+  </ItemGroup>
+</Project>

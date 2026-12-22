@@ -4,3 +4,7 @@ dist/
 .env.*
 !.env.example
 .gitignore
+Dockerfile
+test-results/
+playwright-report/
+*.tsbuildinfo

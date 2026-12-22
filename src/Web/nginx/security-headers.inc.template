@@ -1,0 +1,13 @@
+# Security headers shared by every location (nginx drops server-level add_header inside a location that defines its own,
+# so this file is included in each). ${CSP_CONNECT_SRC} is filled in at container start from the same origins the app was
+# built to call (see the Dockerfile), so the policy always matches the build.
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header X-Frame-Options "DENY" always;
+add_header Permissions-Policy "camera=(self), geolocation=(), microphone=(), payment=(self)" always;
+add_header Cross-Origin-Opener-Policy "same-origin-allow-popups" always;
+# Only honoured by browsers over HTTPS (terminate TLS in front of this container); harmless over plain HTTP.
+add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+# No inline scripts: the theme bootstrap is a static file. Styles keep 'unsafe-inline' (React style attributes and the toast
+# library inject styles), which cannot execute code. Everything not listed is denied (default-src 'none').
+add_header Content-Security-Policy "default-src 'none'; script-src 'self' https://js.stripe.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src ${CSP_CONNECT_SRC}; frame-src https://www.openstreetmap.org https://www.youtube-nocookie.com https://player.vimeo.com https://js.stripe.com https://hooks.stripe.com; worker-src 'self' blob:; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'" always;

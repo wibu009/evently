@@ -13,27 +13,7 @@ internal static class KeycloakTestRealm
 {
     public static async Task AllowDirectGrantsAsync(string realmBaseUrl, CancellationToken cancellationToken = default)
     {
-        using HttpClient client = new();
-
-        using FormUrlEncodedContent tokenRequest = new(
-        [
-            new KeyValuePair<string, string>("client_id", "admin-cli"),
-            new KeyValuePair<string, string>("grant_type", "password"),
-            new KeyValuePair<string, string>("username", "admin"),
-            new KeyValuePair<string, string>("password", "admin")
-        ]);
-
-        HttpResponseMessage tokenResponse = await client.PostAsync(
-            $"{realmBaseUrl}realms/master/protocol/openid-connect/token",
-            tokenRequest,
-            cancellationToken);
-        tokenResponse.EnsureSuccessStatusCode();
-
-        Dictionary<string, JsonElement>? token =
-            await tokenResponse.Content.ReadFromJsonAsync<Dictionary<string, JsonElement>>(cancellationToken);
-        string adminToken = token!["access_token"].GetString()!;
-
-        client.DefaultRequestHeaders.Authorization = new("Bearer", adminToken);
+        using HttpClient client = await SignInAsAdminAsync(realmBaseUrl, cancellationToken);
 
         HttpResponseMessage clientsResponse = await client.GetAsync(
             $"{realmBaseUrl}admin/realms/evently/clients?clientId=evently-public-client",
@@ -58,5 +38,33 @@ internal static class KeycloakTestRealm
             representation,
             cancellationToken);
         updateResponse.EnsureSuccessStatusCode();
+    }
+
+    /// <summary>A client for the admin API of the throwaway test Keycloak.</summary>
+    public static async Task<HttpClient> SignInAsAdminAsync(string realmBaseUrl, CancellationToken cancellationToken = default)
+    {
+        HttpClient client = new();
+
+        using FormUrlEncodedContent tokenRequest = new(
+        [
+            new KeyValuePair<string, string>("client_id", "admin-cli"),
+            new KeyValuePair<string, string>("grant_type", "password"),
+            new KeyValuePair<string, string>("username", "admin"),
+            new KeyValuePair<string, string>("password", "admin")
+        ]);
+
+        HttpResponseMessage tokenResponse = await client.PostAsync(
+            $"{realmBaseUrl}realms/master/protocol/openid-connect/token",
+            tokenRequest,
+            cancellationToken);
+        tokenResponse.EnsureSuccessStatusCode();
+
+        Dictionary<string, JsonElement>? token =
+            await tokenResponse.Content.ReadFromJsonAsync<Dictionary<string, JsonElement>>(cancellationToken);
+        string adminToken = token!["access_token"].GetString()!;
+
+        client.DefaultRequestHeaders.Authorization = new("Bearer", adminToken);
+
+        return client;
     }
 }

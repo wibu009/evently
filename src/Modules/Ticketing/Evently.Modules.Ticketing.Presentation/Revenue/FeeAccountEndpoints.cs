@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.RateLimiting;
+using Evently.Common.Security;
 using Evently.Common.Application.Authentication;
 using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
@@ -29,7 +31,7 @@ internal sealed class GetOrganizationFeeAccountEndpoint : IEndpoint
     }
 }
 
-internal sealed class TopUpFeeCreditsEndpoint : IEndpoint
+internal sealed class TopUpFeeCreditsEndpoint : IConsoleEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
@@ -44,7 +46,9 @@ internal sealed class TopUpFeeCreditsEndpoint : IEndpoint
 
                 return result.Match(Results.Ok, ApiResults.Problem);
             })
+            .RequireRateLimiting(RateLimitPolicies.Sensitive)
             .RequireAuthorization(AppPolicies.PlatformAdmin)
+            .RequireAuthorization(StepUpPolicies.RecentSensitiveAction)
             .WithTags("Console")
             .WithName("Top Up Fee Credits")
             .WithSummary("Records prepaid platform fee credits once the seller's payment to Evently arrived (Evently staff)");
@@ -53,7 +57,7 @@ internal sealed class TopUpFeeCreditsEndpoint : IEndpoint
     internal sealed record Request(string Currency, decimal Amount, string Reference);
 }
 
-internal sealed class GetPlatformFeeAccountsEndpoint : IEndpoint
+internal sealed class GetPlatformFeeAccountsEndpoint : IConsoleEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
@@ -71,7 +75,7 @@ internal sealed class GetPlatformFeeAccountsEndpoint : IEndpoint
     }
 }
 
-internal sealed class RecordFeeSettlementEndpoint : IEndpoint
+internal sealed class RecordFeeSettlementEndpoint : IConsoleEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
@@ -86,7 +90,9 @@ internal sealed class RecordFeeSettlementEndpoint : IEndpoint
 
                 return result.Match(Results.Ok, ApiResults.Problem);
             })
+            .RequireRateLimiting(RateLimitPolicies.Sensitive)
             .RequireAuthorization(AppPolicies.PlatformAdmin)
+            .RequireAuthorization(StepUpPolicies.RecentSensitiveAction)
             .WithTags("Console")
             .WithName("Record Fee Settlement")
             .WithSummary("Records an organizer's platform fee invoice settlement (Evently staff)");

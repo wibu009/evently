@@ -21,6 +21,7 @@ internal sealed class CancelEventEndpoint : IEndpoint
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
             .RequireAuthorization(AppPolicies.Organizer)
+            .RequireAuthorization(StepUpPolicies.RecentSensitiveAction)
             .WithTags(Tags.Events)
             .WithName("Cancel Event")
             .Produces(StatusCodes.Status204NoContent)

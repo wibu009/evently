@@ -1,5 +1,5 @@
 using Bogus;
-using Evently.Modules.Ticketing.Application.Abstractions.Payments;
+using Evently.Modules.Ticketing.Domain.Payments;
 using Evently.Modules.Ticketing.Infrastructure.Database;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -16,15 +16,21 @@ public abstract class BaseIntegrationTest : IDisposable
     private readonly IServiceScope _scope;
     protected readonly ISender Sender;
     protected readonly TicketingDbContext DbContext;
-    protected readonly IPaymentSimulator PaymentSimulator;
+    private readonly IOrderPaymentReplicaStore _paymentReplicas;
 
     protected BaseIntegrationTest(IntegrationTestWebAppFactory factory)
     {
         _scope = factory.Services.CreateScope();
         Sender = _scope.ServiceProvider.GetRequiredService<ISender>();
         DbContext = _scope.ServiceProvider.GetRequiredService<TicketingDbContext>();
-        PaymentSimulator = _scope.ServiceProvider.GetRequiredService<IPaymentSimulator>();
+        FakePayments = _scope.ServiceProvider.GetRequiredService<FakePaymentsServiceClient>();
+        _paymentReplicas = _scope.ServiceProvider.GetRequiredService<IOrderPaymentReplicaStore>();
     }
+
+    internal FakePaymentsServiceClient FakePayments { get; }
+
+    protected Task PayOrderAsync(Guid orderId, bool approve = true) =>
+        Sender.PayOrderAsync(FakePayments, _paymentReplicas, orderId, approve);
 
     protected async Task CleanDatabaseAsync()
     {
@@ -53,6 +59,7 @@ public abstract class BaseIntegrationTest : IDisposable
             DELETE FROM ticketing.payments;
             DELETE FROM ticketing.order_fulfillments;
             """);
+        FakePayments.Clear();
     }
 
     public void Dispose()

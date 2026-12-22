@@ -414,3 +414,5 @@ FodyWeavers.xsd
 .env
 .env.*
 !.env.example
+!src/Web/.env.studio
+!src/Web/.env.console

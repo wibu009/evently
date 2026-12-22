@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.RateLimiting;
+using Evently.Common.Security;
 using Evently.Common.Application.Authentication;
 using Evently.Common.Application.Authorization;
 using Evently.Common.Domain;
@@ -26,6 +28,7 @@ internal sealed class CreateOrderEndpoint : IEndpoint
                         new { id = orderId }),
                     ApiResults.Problem);
             })
+            .RequireRateLimiting(RateLimitPolicies.Checkout)
             .RequireAuthorization(Permissions.CreateOrder)
             .RequireAuthorization(AppPolicies.Customer)
             .WithTags(Tags.Orders)

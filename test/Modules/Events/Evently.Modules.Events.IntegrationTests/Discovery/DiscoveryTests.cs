@@ -1,5 +1,5 @@
 using Evently.Common.Domain;
-using Evently.Modules.Events.Application.Console.ChangeOrganizationStatus;
+using Evently.Common.Domain.Organizations;
 using Evently.Modules.Events.Application.Discovery;
 using Evently.Modules.Events.Application.Discovery.BrowseEvents;
 using Evently.Modules.Events.Application.Discovery.GetDiscovery;
@@ -33,7 +33,7 @@ public class DiscoveryTests(IntegrationTestWebAppFactory factory) : BaseIntegrat
     {
         await CleanDatabaseAsync();
         Guid orgId = await Sender.CreateOrganizationAsync();
-        await Sender.Send(new ChangeOrganizationStatusCommand(Guid.CreateVersion7(), orgId, OrganizationStatusAction.Verify, null));
+        await Sender.SetOrganizationStatusAsync(orgId, OrganizationStatus.Verified);
         for (int i = 1; i <= 5; i++)
         {
             await PublishedEventAsync(orgId, DateTime.UtcNow.AddDays(i));
@@ -64,7 +64,7 @@ public class DiscoveryTests(IntegrationTestWebAppFactory factory) : BaseIntegrat
     public async Task HotRail_RanksBySalesThisWeek_AndDealsRail_ShowsDiscountedTiers()
     {
         Guid orgId = await Sender.CreateOrganizationAsync();
-        await Sender.Send(new ChangeOrganizationStatusCommand(Guid.CreateVersion7(), orgId, OrganizationStatusAction.Verify, null));
+        await Sender.SetOrganizationStatusAsync(orgId, OrganizationStatus.Verified);
         (Guid hot, _) = await PublishedEventAsync(orgId, DateTime.UtcNow.AddDays(3), quantity: 100m);
         (Guid deal, Guid dealTier) = await PublishedEventAsync(orgId, DateTime.UtcNow.AddDays(4), price: 20m);
 
@@ -103,7 +103,7 @@ public class DiscoveryTests(IntegrationTestWebAppFactory factory) : BaseIntegrat
         Guid orgId = await Sender.CreateOrganizationAsync();
         (Guid eventId, _) = await PublishedEventAsync(orgId, DateTime.UtcNow.AddDays(2));
 
-        await Sender.Send(new ChangeOrganizationStatusCommand(Guid.CreateVersion7(), orgId, OrganizationStatusAction.Suspend, "Fraud"));
+        await Sender.SetOrganizationStatusAsync(orgId, OrganizationStatus.Suspended);
 
         Result<BrowseEventsPage> page = await Sender.Send(new BrowseEventsQuery(null, null, null, null, null, false, BrowseSort.Soonest, null, 60));
         page.Value.Items.Should().NotContain(e => e.Id == eventId);

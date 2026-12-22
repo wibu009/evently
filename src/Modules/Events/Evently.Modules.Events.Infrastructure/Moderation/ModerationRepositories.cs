@@ -16,19 +16,3 @@ internal sealed class ModerationReportRepository(EventsDbContext context) : IMod
 
     public void Insert(ModerationReport report) => context.ModerationReports.Add(report);
 }
-
-internal sealed class BlockedIdentityRepository(EventsDbContext context) : IBlockedIdentityRepository
-{
-    public Task<BlockedIdentity?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
-        context.BlockedIdentities.SingleOrDefaultAsync(b => b.Id == id, cancellationToken);
-
-    public Task<bool> IsBlockedAsync(BlockedIdentityKind kind, string rawValue, CancellationToken cancellationToken = default)
-    {
-        string hash = BlockedIdentity.ComputeHash(kind, rawValue);
-        return context.BlockedIdentities.AnyAsync(
-            b => b.IsActive && b.Kind == kind && b.ValueHash == hash,
-            cancellationToken);
-    }
-
-    public void Insert(BlockedIdentity identity) => context.BlockedIdentities.Add(identity);
-}

@@ -2,6 +2,7 @@ using Evently.Common.Application.Email;
 using Evently.Common.Infrastructure.Email;
 using Dapper;
 using Evently.Common.Application.Authentication;
+using Evently.Common.Application.Authorization;
 using Evently.Common.Application.Caching;
 using Evently.Common.Application.Clock;
 using Evently.Common.Application.Data;
@@ -35,11 +36,18 @@ namespace Evently.Common.Infrastructure;
 
 public static class InfrastructureConfiguration
 {
+    /// <param name="surface">
+    /// The Console host gets the database and nothing else: no message bus, document store, shared cache or scheduler, so it
+    /// needs (and can leak) none of their credentials.
+    /// </param>
     public static void AddInfrastructure(
         this IServiceCollection services,
         string serviceName,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        HostSurface surface = HostSurface.Marketplace)
     {
+        services.AddSingleton(new HostIdentity(surface));
+
         #region Clock
 
         services.TryAddSingleton<IDateTimeProvider, DateTimeProvider>();
@@ -57,20 +65,23 @@ public static class InfrastructureConfiguration
         
         SqlMapper.AddTypeHandler(new GenericArrayHandler<string>());
         
-        string readDatabaseConnectionString = configuration.GetConnectionStringOrThrow("readdatabase");
+        if (surface == HostSurface.Marketplace)
+        {
+            string readDatabaseConnectionString = configuration.GetConnectionStringOrThrow("readdatabase");
 
-        var mongoClientSettings = MongoClientSettings.FromConnectionString(readDatabaseConnectionString);
+            var mongoClientSettings = MongoClientSettings.FromConnectionString(readDatabaseConnectionString);
 
-        mongoClientSettings.ClusterConfigurator = c => c.Subscribe(
-            new DiagnosticsActivityEventSubscriber(
-                new InstrumentationOptions()
-                {
-                    CaptureCommandText = true,
-                }));
+            mongoClientSettings.ClusterConfigurator = c => c.Subscribe(
+                new DiagnosticsActivityEventSubscriber(
+                    new InstrumentationOptions()
+                    {
+                        CaptureCommandText = true,
+                    }));
         
 #pragma warning disable CA2000
-        services.AddSingleton<IMongoClient>(new MongoClient(mongoClientSettings));
+            services.AddSingleton<IMongoClient>(new MongoClient(mongoClientSettings));
 #pragma warning restore CA2000
+        }
         
         BsonSerializer.TryRegisterSerializer(new GuidSerializer(GuidRepresentation.Standard));
 
@@ -78,19 +89,22 @@ public static class InfrastructureConfiguration
 
         #region Caching
 
-        string redisConnectionString = configuration.GetConnectionStringOrThrow("cache");
+        if (surface == HostSurface.Marketplace)
+        {
+            string redisConnectionString = configuration.GetConnectionStringOrThrow("cache");
 
-        try
-        {
-            IConnectionMultiplexer connectionMultiplexer = ConnectionMultiplexer.Connect(redisConnectionString);
-            services.AddStackExchangeRedisCache(options => 
-                options.ConnectionMultiplexerFactory = () => Task.FromResult(connectionMultiplexer));
+            try
+            {
+                IConnectionMultiplexer connectionMultiplexer = ConnectionMultiplexer.Connect(redisConnectionString);
+                services.AddStackExchangeRedisCache(options => 
+                    options.ConnectionMultiplexerFactory = () => Task.FromResult(connectionMultiplexer));
+            }
+            catch
+            {
+                services.AddDistributedMemoryCache();
+            }
         }
-        catch
-        {
-            services.AddDistributedMemoryCache();
-        }
-        
+
         services.AddHybridCache();
         
         services.TryAddSingleton<ICacheService, CacheService>();
@@ -105,25 +119,32 @@ public static class InfrastructureConfiguration
         
         #region EventBus
         
-        var rabbitMqSettings = new RabbitMqSettings(configuration.GetConnectionStringOrThrow("queue"));
-
-        services.AddMassTransit(configure =>
+        if (surface == HostSurface.Marketplace)
         {
-            configure.SetEndpointNameFormatter(new KebabCaseEndpointNameFormatter(
-                prefix: serviceName.ToLowerInvariant().Replace(".", "-"),
-                includeNamespace: false));
-            configure.UsingRabbitMq((context, cfg) =>
+            var rabbitMqSettings = new RabbitMqSettings(configuration.GetConnectionStringOrThrow("queue"));
+
+            services.AddMassTransit(configure =>
             {
-                cfg.Host(new Uri(rabbitMqSettings.Host), h =>
+                configure.SetEndpointNameFormatter(new KebabCaseEndpointNameFormatter(
+                    prefix: serviceName.ToLowerInvariant().Replace(".", "-"),
+                    includeNamespace: false));
+                configure.UsingRabbitMq((context, cfg) =>
                 {
-                    h.Username(rabbitMqSettings.Username);
-                    h.Password(rabbitMqSettings.Password);
+                    cfg.Host(new Uri(rabbitMqSettings.Host), h =>
+                    {
+                        h.Username(rabbitMqSettings.Username);
+                        h.Password(rabbitMqSettings.Password);
+                    });
+                    cfg.ConfigureEndpoints(context);
                 });
-                cfg.ConfigureEndpoints(context);
             });
-        });
         
-        services.TryAddSingleton<IEventBus, EventBus.EventBus>();
+            services.TryAddSingleton<IEventBus, EventBus.EventBus>();
+        }
+        else
+        {
+            services.TryAddSingleton<IEventBus, UnavailableEventBus>();
+        }
         
         #endregion
 
@@ -141,7 +162,12 @@ public static class InfrastructureConfiguration
 
         #region Authorization
 
-        services.AddTransient<IClaimsTransformation, CustomClaimsTransformation>();
+        // Staff are not marketplace users: the Console host brings its own transformation (staff realm, lock list).
+        if (surface == HostSurface.Marketplace)
+        {
+            services.AddTransient<IClaimsTransformation, CustomClaimsTransformation>();
+        }
+
         services.AddTransient<IAuthorizationHandler, PermissionAuthorizationHandler>();
         services.AddTransient<IAuthorizationPolicyProvider, PermissionAuthorizationPolicyProvider>();
         services.AddSingleton<IAuthorizationHandler, StepUpAuthorizationHandler>();
@@ -166,8 +192,12 @@ public static class InfrastructureConfiguration
 
         #region Background Jobs
 
-        services.AddQuartz();
-        services.AddQuartzHostedService(options => options.WaitForJobsToComplete = true);
+        // Outbox, inbox and expiry jobs belong to the host that owns the module; a second process must not compete for them.
+        if (surface == HostSurface.Marketplace)
+        {
+            services.AddQuartz();
+            services.AddQuartzHostedService(options => options.WaitForJobsToComplete = true);
+        }
 
         #endregion
 
@@ -182,10 +212,14 @@ public static class InfrastructureConfiguration
                     .AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
                     .AddEntityFrameworkCoreInstrumentation()
-                    .AddRedisInstrumentation()
                     .AddNpgsql()
                     .AddSource(MassTransit.Logging.DiagnosticHeaders.DefaultListenerName)
                     .AddSource("MongoDB.Driver.Core.Extensions.DiagnosticSources");
+
+                if (surface == HostSurface.Marketplace)
+                {
+                    tracingBuilder.AddRedisInstrumentation();
+                }
 
                 tracingBuilder.AddOtlpExporter();
             });

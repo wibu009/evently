@@ -27,6 +27,9 @@ public abstract class BaseIntegrationTest : IDisposable
     /// credential creation; Faker.Internet.Password() violates it at random,
     /// so registrations use a generated, policy-compliant password.
     /// </summary>
+    /// <summary>Base address of the test Keycloak (the part of the token URL before <c>realms/</c>).</summary>
+    protected string KeycloakBaseAddress() => _options.TokenUrl[.._options.TokenUrl.IndexOf("realms/", StringComparison.Ordinal)];
+
     protected static string NewValidPassword() => $"Test-{Faker.Random.Number(100000, 999999)}!a";
     
     protected BaseIntegrationTest(IntegrationTestWebAppFactory factory)
@@ -55,7 +58,7 @@ public abstract class BaseIntegrationTest : IDisposable
     {
         using var client = new HttpClient();
 
-        string realmBaseUrl = _options.TokenUrl[.._options.TokenUrl.IndexOf("realms/", StringComparison.Ordinal)];
+        string realmBaseUrl = KeycloakBaseAddress();
         await KeycloakTestRealm.MarkEmailVerifiedAsync(realmBaseUrl, email);
 
         var authRequestParameters = new KeyValuePair<string, string>[]

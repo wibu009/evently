@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Routing;
 
 namespace Evently.Modules.Ticketing.Presentation.Revenue;
 
-internal sealed class GetPlatformRevenueEndpoint : IEndpoint
+internal sealed class GetPlatformRevenueEndpoint : IConsoleEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {

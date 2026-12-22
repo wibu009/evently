@@ -9,7 +9,7 @@ using Evently.Modules.Ticketing.Domain.Revenue;
 namespace Evently.Modules.Ticketing.Application.Revenue.RecordRefund;
 
 internal sealed class RecordRefundCommandHandler(
-    IPaymentRepository paymentRepository,
+    IOrderPaymentReplicaStore paymentReplicaStore,
     IRevenueLedgerRepository ledger,
     ISellerFeeAccountRepository feeAccountRepository,
     IDateTimeProvider dateTimeProvider,
@@ -18,7 +18,7 @@ internal sealed class RecordRefundCommandHandler(
 {
     public async Task<Result> Handle(RecordRefundCommand request, CancellationToken cancellationToken)
     {
-        Payment? payment = await paymentRepository.GetAsync(request.PaymentId, cancellationToken);
+        OrderPaymentReplica? payment = await paymentReplicaStore.GetAsync(request.PaymentId, cancellationToken);
         if (payment is null)
         {
             return Result.Failure(PaymentErrors.NotFound(request.PaymentId));

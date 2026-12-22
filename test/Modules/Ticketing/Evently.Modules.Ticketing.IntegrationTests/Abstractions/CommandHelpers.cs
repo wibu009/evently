@@ -1,15 +1,13 @@
 using Bogus;
 using Evently.Common.Domain;
-using Evently.Modules.Ticketing.Application.Abstractions.Payments;
 using Evently.Modules.Ticketing.Application.Customers.CreateCustomer;
 using Evently.Common.Domain.Organizations;
 using Evently.Modules.Ticketing.Application.Events.CreateEvent;
 using Evently.Modules.Ticketing.Application.Abstractions.Organizations;
 using Evently.Modules.Ticketing.Application.Organizations.ApplyMembershipChange;
 using Evently.Modules.Ticketing.Application.Organizations.ApplySellerChange;
-using Evently.Modules.Ticketing.Application.Payments.ApplyGatewayState;
-using Evently.Modules.Ticketing.Application.Payments.ReconcilePayment;
-using Evently.Modules.Ticketing.Application.Payments.StartPayment;
+using Evently.Modules.Ticketing.Application.Payments.SyncReplicas;
+using Evently.Modules.Ticketing.Domain.Payments;
 using FluentAssertions;
 using MediatR;
 
@@ -100,24 +98,52 @@ internal static class CommandHelpers
     }
 
     /// <summary>
-    /// Pays an order the way a customer does: open the gateway session, complete it at the
-    /// (fake) gateway, then let the server re-read the outcome from the gateway.
+    /// Simulates the Payments service completing checkout and delivering its integration event
+    /// so Ticketing updates the order and its local <see cref="OrderPaymentReplica"/>.
     /// </summary>
-    internal static async Task<PaymentStatusResponse> PayOrderAsync(
+    internal static async Task PayOrderAsync(
         this ISender sender,
-        IPaymentSimulator simulator,
+        FakePaymentsServiceClient fakePayments,
+        IOrderPaymentReplicaStore paymentReplicas,
         Guid orderId,
-        Guid customerId,
         bool approve = true)
     {
-        Result<PaymentSessionResponse> session = await sender.Send(new StartPaymentCommand(orderId, customerId));
-        session.IsSuccess.Should().BeTrue();
+        FakePaymentsServiceClient.FakePaymentEntry? entry = fakePayments.GetByOrderId(orderId);
+        OrderPaymentReplica? replica = await paymentReplicas.GetForOrderAsync(orderId);
 
-        (await simulator.CompleteAsync(session.Value.ClientSecret, approve)).Should().BeTrue();
+        Guid paymentId = entry?.PaymentId ?? replica?.Id ?? Guid.CreateVersion7();
+        string provider = entry?.Provider ?? replica?.Provider ?? "fake";
+        Guid? connectionId = entry?.PaymentConnectionId ?? replica?.PaymentConnectionId;
+        decimal amount = entry?.Amount ?? replica?.Amount ?? decimal.Zero;
+        decimal? platformFeeCollected = entry?.PlatformFeeCollected ?? replica?.PlatformFeeCollected;
+        string currency = entry?.Currency ?? replica?.Currency ?? "USD";
 
-        Result<PaymentStatusResponse> status = await sender.Send(new ReconcilePaymentCommand(OrderId: orderId, CustomerId: customerId));
-        status.IsSuccess.Should().BeTrue();
+        if (approve)
+        {
+            fakePayments.MarkSucceeded(orderId);
+            Result result = await sender.Send(new ApplyPaymentSucceededCommand(
+                paymentId,
+                orderId,
+                provider,
+                connectionId,
+                $"fake_tx_{orderId:N}",
+                amount,
+                platformFeeCollected,
+                currency,
+                DateTime.UtcNow));
 
-        return status.Value;
+            result.IsSuccess.Should().BeTrue();
+        }
+        else
+        {
+            fakePayments.MarkFailed(orderId);
+            Result result = await sender.Send(new ApplyPaymentAttemptFailedCommand(
+                paymentId,
+                orderId,
+                "Customer declined payment.",
+                1));
+
+            result.IsSuccess.Should().BeTrue();
+        }
     }
 }

@@ -40,18 +40,6 @@ internal sealed class OrganizationAccessReader(IDbConnectionFactory dbConnection
             promoCodeId,
             cancellationToken);
 
-    public Task<OrganizationRoleGrant?> ForPaymentAsync(Guid actorId, Guid paymentId, CancellationToken cancellationToken) =>
-        QueryAsync(
-            """
-            SELECT m.organization_id AS OrganizationId, m.role AS Role FROM ticketing.payments p
-            JOIN ticketing.orders o ON o.id = p.order_id
-            JOIN ticketing.organization_members m ON m.organization_id = o.organization_id
-            WHERE p.id = @TargetId AND m.user_id = @ActorId AND m.is_member
-            """,
-            actorId,
-            paymentId,
-            cancellationToken);
-
     public async Task<Guid?> OwnerOfAsync(IOrganizationRequest request, CancellationToken cancellationToken)
     {
         (string? sql, Guid id) = request switch
@@ -59,9 +47,6 @@ internal sealed class OrganizationAccessReader(IDbConnectionFactory dbConnection
             IOrganizationScoped scoped => ((string?)null, scoped.OrganizationId),
             IEventScoped scoped => ("SELECT organization_id FROM ticketing.events WHERE id = @Id", scoped.EventId),
             IPromoCodeScoped scoped => ("SELECT organization_id FROM ticketing.promo_codes WHERE id = @Id", scoped.PromoCodeId),
-            IPaymentScoped scoped => (
-                "SELECT o.organization_id FROM ticketing.payments p JOIN ticketing.orders o ON o.id = p.order_id WHERE p.id = @Id",
-                scoped.PaymentId),
             _ => (null, Guid.Empty)
         };
 

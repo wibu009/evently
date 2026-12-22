@@ -12,16 +12,34 @@ public sealed class OrderCreatedIntegrationEvent(
     DateTime createdAtUtc,
     DateTime? paymentDueUtc,
     bool isPaid,
-    List<OrderItemModel> orderItems)
+    List<OrderItemModel> orderItems,
+    Guid organizationId = default,
+    decimal netPrice = 0,
+    string currency = "",
+    string paymentProvider = "",
+    Guid? paymentConnectionId = null,
+    decimal? platformFeeCollected = null)
     : IntegrationEvent(id, occurredOnUtc)
 {
     public Guid OrderId { get; init; } = orderId;
 
     public Guid CustomerId { get; init; } = customerId;
 
+    public Guid OrganizationId { get; init; } = organizationId;
+
     public decimal TotalPrice { get; init; } = totalPrice;
 
     public decimal DiscountAmount { get; init; } = discountAmount;
+
+    public decimal NetPrice { get; init; } = netPrice;
+
+    public string Currency { get; init; } = currency;
+
+    public string PaymentProvider { get; init; } = paymentProvider;
+
+    public Guid? PaymentConnectionId { get; init; } = paymentConnectionId;
+
+    public decimal? PlatformFeeCollected { get; init; } = platformFeeCollected;
 
     public DateTime CreatedAtUtc { get; init; } = createdAtUtc;
 

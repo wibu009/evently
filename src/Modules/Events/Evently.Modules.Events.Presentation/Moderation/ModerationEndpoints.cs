@@ -1,5 +1,7 @@
 #pragma warning disable CA1054 // Optional evidence URL validated as absolute http(s) at the domain boundary.
 
+using Microsoft.AspNetCore.RateLimiting;
+using Evently.Common.Security;
 using System.Security.Claims;
 using Evently.Common.Application.Authentication;
 using Evently.Common.Application.Authorization;
@@ -66,6 +68,7 @@ internal sealed class SubmitModerationReportEndpoint : IEndpoint
                     r => Results.Created($"/console/reports/{r.Id}", r),
                     ApiResults.Problem);
             })
+            .RequireRateLimiting(RateLimitPolicies.Sensitive)
             .AllowAnonymous()
             .WithTags(Tags.Events)
             .WithName("Report Event")
@@ -79,7 +82,7 @@ internal sealed class SubmitModerationReportEndpoint : IEndpoint
         string? ReporterEmail);
 }
 
-internal sealed class GetModerationQueueEndpoint : IEndpoint
+internal sealed class GetModerationQueueEndpoint : IConsoleEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
@@ -95,7 +98,7 @@ internal sealed class GetModerationQueueEndpoint : IEndpoint
     }
 }
 
-internal sealed class DismissModerationReportEndpoint : IEndpoint
+internal sealed class DismissModerationReportEndpoint : IConsoleEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
@@ -117,7 +120,7 @@ internal sealed class DismissModerationReportEndpoint : IEndpoint
     internal sealed record Request(string Note);
 }
 
-internal sealed class TakedownEventEndpoint : IEndpoint
+internal sealed class TakedownEventEndpoint : IConsoleEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
@@ -143,6 +146,7 @@ internal sealed class TakedownEventEndpoint : IEndpoint
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
             .RequireAuthorization(AppPolicies.PlatformAdmin)
+            .RequireAuthorization(StepUpPolicies.RecentSensitiveAction)
             .WithTags(Tags.Console)
             .WithName("Takedown Event")
             .WithSummary("Removes a listing, locks it under legal hold, and halts downstream ticket sales (Evently staff)");
@@ -157,7 +161,7 @@ internal sealed class TakedownEventEndpoint : IEndpoint
         bool BlacklistIdentities = false);
 }
 
-internal sealed class ClearEventFlagEndpoint : IEndpoint
+internal sealed class ClearEventFlagEndpoint : IConsoleEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
@@ -173,71 +177,7 @@ internal sealed class ClearEventFlagEndpoint : IEndpoint
     }
 }
 
-internal sealed class GetBlockedIdentitiesEndpoint : IEndpoint
-{
-    public void MapEndpoint(IEndpointRouteBuilder app)
-    {
-        app.MapGet("console/blocked-identities", async (bool? activeOnly, ISender sender) =>
-            {
-                Result<IReadOnlyList<BlockedIdentityResponse>> result = await sender.Send(
-                    new GetBlockedIdentitiesQuery(activeOnly ?? true));
-
-                return result.Match(Results.Ok, ApiResults.Problem);
-            })
-            .RequireAuthorization(AppPolicies.PlatformAdmin)
-            .WithTags(Tags.Console)
-            .WithName("Get Blocked Identities")
-            .WithSummary("Lists hashed blocked legal identities (Evently staff)");
-    }
-}
-
-internal sealed class AddBlockedIdentityEndpoint : IEndpoint
-{
-    public void MapEndpoint(IEndpointRouteBuilder app)
-    {
-        app.MapPost("console/blocked-identities", async (Request request, ICurrentActor actor, ISender sender) =>
-            {
-                Result<BlockedIdentityResponse> result = await sender.Send(new AddBlockedIdentityCommand(
-                    actor.Id,
-                    request.Kind,
-                    request.RawValue,
-                    request.Reason,
-                    request.SourceOrganizationId));
-
-                return result.Match(
-                    b => Results.Created($"/console/blocked-identities/{b.Id}", b),
-                    ApiResults.Problem);
-            })
-            .RequireAuthorization(AppPolicies.PlatformAdmin)
-            .WithTags(Tags.Console)
-            .WithName("Add Blocked Identity")
-            .WithSummary("Blocks a tax ID, billing email, user ID, or merchant fingerprint (Evently staff)");
-    }
-
-    internal sealed record Request(
-        BlockedIdentityKind Kind,
-        string RawValue,
-        string Reason,
-        Guid? SourceOrganizationId = null);
-}
-
-internal sealed class RemoveBlockedIdentityEndpoint : IEndpoint
-{
-    public void MapEndpoint(IEndpointRouteBuilder app)
-    {
-        app.MapDelete("console/blocked-identities/{id:guid}", async (Guid id, ICurrentActor actor, ISender sender) =>
-            {
-                Result result = await sender.Send(new RemoveBlockedIdentityCommand(actor.Id, id));
-                return result.Match(Results.NoContent, ApiResults.Problem);
-            })
-            .RequireAuthorization(AppPolicies.PlatformAdmin)
-            .WithTags(Tags.Console)
-            .WithName("Remove Blocked Identity")
-            .WithSummary("Deactivates a blocked identity entry (Evently staff)");
-    }
-}
-
-internal sealed class GetEventEvidenceBundleEndpoint : IEndpoint
+internal sealed class GetEventEvidenceBundleEndpoint : IConsoleEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
@@ -246,9 +186,28 @@ internal sealed class GetEventEvidenceBundleEndpoint : IEndpoint
                 Result<EvidenceBundleResponse> result = await sender.Send(new GetEventEvidenceBundleQuery(id));
                 return result.Match(Results.Ok, ApiResults.Problem);
             })
+            .RequireRateLimiting(RateLimitPolicies.Export)
             .RequireAuthorization(AppPolicies.PlatformAdmin)
+            .RequirePersonalDataAccess(PersonalDataAccessKind.Export, "event-evidence", "id")
             .WithTags(Tags.Console)
             .WithName("Get Event Evidence Bundle")
             .WithSummary("Exports immutable agreements, attestations, revisions, reports, and audit logs for an event");
+    }
+}
+
+internal sealed class RevealModerationReporterEndpoint : IConsoleEndpoint
+{
+    public void MapEndpoint(IEndpointRouteBuilder app)
+    {
+        app.MapGet("console/reports/{id:guid}/reporter", async (Guid id, ISender sender) =>
+            {
+                Result<ModerationReporterResponse> result = await sender.Send(new GetModerationReporterQuery(id));
+                return result.Match(Results.Ok, ApiResults.Problem);
+            })
+            .RequireAuthorization(AppPolicies.PlatformAdmin)
+            .RequirePersonalDataAccess(PersonalDataAccessKind.Reveal, "report-reporter", "id")
+            .WithTags(Tags.Console)
+            .WithName("Reveal Moderation Reporter")
+            .WithSummary("The reporter's email in full; needs a reason and is logged (Evently staff)");
     }
 }

@@ -48,9 +48,30 @@ internal sealed class EventRevisionRecorder(
                 @event.Latitude,
                 @event.Longitude,
                 @event.VenueMapUrl,
+                Layout = @event.Layout.ToString(),
+                Typeface = @event.Typeface.ToString(),
+                Texture = @event.Texture.ToString(),
+                SurfaceStyle = @event.SurfaceStyle.ToString(),
+                CornerStyle = @event.CornerStyle.ToString(),
+                OrnamentStyle = @event.OrnamentStyle.ToString(),
+                HeadlineStyle = @event.HeadlineStyle.ToString(),
+                @event.AccentColor,
+                @event.BackgroundColor,
+                @event.ForegroundColor,
+                @event.DarkAccentColor,
+                @event.DarkBackgroundColor,
+                @event.DarkForegroundColor,
                 @event.Tagline,
                 @event.HeroBannerUrl,
                 Images = @event.Images.Select(i => new { i.Id, i.ImageUrl, Kind = i.Kind.ToString(), i.IsCover, i.Caption }),
+                ContentBlocks = @event.ContentBlocks.Select(b => new
+                {
+                    Kind = b.Kind.ToString(),
+                    b.IsVisible,
+                    b.Heading,
+                    b.Body,
+                    b.Items
+                }),
                 TicketTypes = ticketTypes.Select(t => new { t.Id, t.Name, t.Price, t.Currency, t.Quantity, t.MaxPerOrder, t.Zone })
             },
             Json);

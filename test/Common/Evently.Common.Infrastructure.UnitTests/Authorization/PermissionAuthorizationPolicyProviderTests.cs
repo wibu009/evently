@@ -14,7 +14,7 @@ public sealed class PermissionAuthorizationPolicyProviderTests
         // Regression: policies used to be added to the shared AuthorizationOptions dictionary from
         // concurrent requests, which corrupted it and made every authorized request fail afterwards.
         var provider = new PermissionAuthorizationPolicyProvider(Options.Create(new AuthorizationOptions()));
-        string[] names = [AppPolicies.Customer, AppPolicies.Organizer, AppPolicies.PlatformAdmin, StepUpPolicies.SensitiveAction, "carts:add", "orders:read", "tickets:read"];
+        string[] names = [AppPolicies.Customer, AppPolicies.Organizer, AppPolicies.PlatformAdmin, StepUpPolicies.SensitiveAction, StepUpPolicies.RecentSensitiveAction, "carts:add", "orders:read", "tickets:read"];
 
         Func<Task> burst = () => Task.WhenAll(Enumerable.Range(0, 2_000).Select(i =>
             Task.Run(() => provider.GetPolicyAsync($"{names[i % names.Length]}{(i % 3 == 0 ? $"-{i}" : string.Empty)}"))));

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Abuse protection shared by every host (gateway and APIs) and by the endpoint definitions of every module.
+       Framework only on purpose: no package here may leak into the modules or their tests. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+</Project>

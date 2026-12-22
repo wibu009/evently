@@ -2,7 +2,6 @@ using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Carts.AddItemToCart;
 using Evently.Modules.Ticketing.Application.Orders.CreateOrder;
 using Evently.Modules.Ticketing.Application.Orders.ReleaseOrder;
-using Evently.Modules.Ticketing.Application.Payments.StartPayment;
 using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Payments;
 using Evently.Modules.Ticketing.IntegrationTests.Abstractions;
@@ -33,8 +32,7 @@ public class OrderExpirationTests(IntegrationTestWebAppFactory factory) : BaseIn
     [Fact]
     public async Task Release_ShouldExpireOrder_AndCancelItsPayment()
     {
-        (Guid customerId, Guid orderId) = await PlaceOrderAsync();
-        await Sender.Send(new StartPaymentCommand(orderId, customerId));
+        (_, Guid orderId) = await PlaceOrderAsync();
 
         Result<ReleaseOutcome> result = await Sender.Send(new ReleaseOrderCommand(orderId, ReleaseKind.Expire, null));
 
@@ -43,29 +41,18 @@ public class OrderExpirationTests(IntegrationTestWebAppFactory factory) : BaseIn
         Order order = await DbContext.Set<Order>().AsNoTracking().SingleAsync(o => o.Id == orderId, CancellationToken.None);
         order.Status.Should().Be(OrderStatus.Expired);
 
-        Payment payment = await DbContext.Set<Payment>().AsNoTracking().SingleAsync(p => p.OrderId == orderId, CancellationToken.None);
+        OrderPaymentReplica payment = await DbContext.Set<OrderPaymentReplica>().AsNoTracking().SingleAsync(p => p.OrderId == orderId, CancellationToken.None);
         payment.Status.Should().Be(PaymentStatus.Canceled);
-    }
-
-    [Fact]
-    public async Task Release_ShouldCloseTheGatewaySession_SoTheCustomerCanNoLongerPay()
-    {
-        (Guid customerId, Guid orderId) = await PlaceOrderAsync();
-        Result<PaymentSessionResponse> session = await Sender.Send(new StartPaymentCommand(orderId, customerId));
-
-        await Sender.Send(new ReleaseOrderCommand(orderId, ReleaseKind.Expire, null));
-
-        (await PaymentSimulator.CompleteAsync(session.Value.ClientSecret, approve: true)).Should().BeFalse();
+        FakePayments.GetByOrderId(orderId)!.Status.Should().Be(PaymentStatus.Canceled);
     }
 
     [Fact]
     public async Task Release_ShouldRecordThePayment_InsteadOfExpiring_WhenTheCustomerAlreadyPaid()
     {
-        (Guid customerId, Guid orderId) = await PlaceOrderAsync();
-        Result<PaymentSessionResponse> session = await Sender.Send(new StartPaymentCommand(orderId, customerId));
+        (_, Guid orderId) = await PlaceOrderAsync();
 
-        // Paid at the gateway, but the confirmation never reached Evently (closed tab, no webhook).
-        await PaymentSimulator.CompleteAsync(session.Value.ClientSecret, approve: true);
+        // Paid at the gateway/Payments service, before the PaymentSucceeded integration event reached Ticketing.
+        FakePayments.MarkSucceeded(orderId);
 
         Result<ReleaseOutcome> result = await Sender.Send(new ReleaseOrderCommand(orderId, ReleaseKind.Expire, null));
 
@@ -88,8 +75,8 @@ public class OrderExpirationTests(IntegrationTestWebAppFactory factory) : BaseIn
     [Fact]
     public async Task Release_ShouldNotApply_ToPaidOrders()
     {
-        (Guid customerId, Guid orderId) = await PlaceOrderAsync();
-        await Sender.PayOrderAsync(PaymentSimulator, orderId, customerId);
+        (_, Guid orderId) = await PlaceOrderAsync();
+        await PayOrderAsync(orderId);
 
         Result<ReleaseOutcome> result = await Sender.Send(new ReleaseOrderCommand(orderId, ReleaseKind.Expire, null));
 

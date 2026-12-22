@@ -6,25 +6,16 @@ using Evently.Modules.Ticketing.Application.Abstractions.Payments;
 using Evently.Modules.Ticketing.Application.Carts.AddItemToCart;
 using Evently.Modules.Ticketing.Application.Carts.ClearCart;
 using Evently.Modules.Ticketing.Application.Orders.CreateOrder;
-using Evently.Modules.Ticketing.Application.Payments.ApplyGatewayState;
-using Evently.Modules.Ticketing.Application.Payments.ReconcilePayment;
-using Evently.Modules.Ticketing.Application.Payments.RefundPayment;
-using Evently.Modules.Ticketing.Application.Payments.StartPayment;
+using Evently.Modules.Ticketing.Application.Payments.SyncReplicas;
+using Evently.Modules.Ticketing.Domain.Payments;
 using MediatR;
+using Microsoft.Extensions.Options;
 
 namespace Evently.Ticketing.Api.Seeding;
 
 /// <summary>
 /// Development only: places sample orders so Studio's sales pages and the Console's platform revenue have
-/// something to show. It runs only when ALL of these hold:
-///   * the host environment is Development (and the service is only registered there);
-///   * <c>SampleData:Enabled</c> is true (appsettings.Development.json);
-///   * the fake payment gateway is active (<see cref="IPaymentSimulator"/> is registered only for it).
-///
-/// Orders go through the real flow — cart, order, payment session, simulated card, reconcile — so the revenue
-/// ledger, platform fees, the ticket-issuing saga and the storefront's sales counters all update exactly as for
-/// a real purchase. The catalog and the fans come from Evently.Api's sample seeder, replicated here through
-/// integration events, so this waits until they arrive. Skipped once any order exists.
+/// something to show.
 /// </summary>
 internal sealed class SampleOrdersSeeder(
     IServiceScopeFactory serviceScopeFactory,
@@ -85,8 +76,8 @@ internal sealed class SampleOrdersSeeder(
     private async Task SeedAsync(CancellationToken cancellationToken)
     {
         await using AsyncServiceScope scope = serviceScopeFactory.CreateAsyncScope();
-        IPaymentSimulator? simulator = scope.ServiceProvider.GetService<IPaymentSimulator>();
-        if (simulator is null)
+        TicketingPaymentsOptions paymentOptions = scope.ServiceProvider.GetRequiredService<IOptions<TicketingPaymentsOptions>>().Value;
+        if (!string.Equals(paymentOptions.DefaultPlatformProvider, "fake", StringComparison.OrdinalIgnoreCase))
         {
             logger.LogInformation("Sample orders skipped: they need the fake payment gateway");
             return;
@@ -106,12 +97,14 @@ internal sealed class SampleOrdersSeeder(
         }
 
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+        IOrderPaymentReplicaStore paymentReplicaStore = scope.ServiceProvider.GetRequiredService<IOrderPaymentReplicaStore>();
+        IPaymentsServiceClient paymentsClient = scope.ServiceProvider.GetRequiredService<IPaymentsServiceClient>();
         List<PlannedOrder> plan = Plan(catalog.Value.Fans, catalog.Value.Tiers);
 
         var counts = new Dictionary<Outcome, int>();
         foreach (PlannedOrder order in plan)
         {
-            if (await PlaceAsync(sender, simulator, order, catalog.Value.OrganizerId, cancellationToken))
+            if (await PlaceAsync(sender, paymentReplicaStore, paymentsClient, order, cancellationToken))
             {
                 counts[order.Outcome] = counts.GetValueOrDefault(order.Outcome) + 1;
             }
@@ -187,14 +180,13 @@ internal sealed class SampleOrdersSeeder(
 
     private async Task<bool> PlaceAsync(
         ISender sender,
-        IPaymentSimulator simulator,
+        IOrderPaymentReplicaStore paymentReplicaStore,
+        IPaymentsServiceClient paymentsClient,
         PlannedOrder order,
-        Guid? organizerId,
         CancellationToken cancellationToken)
     {
         string what = $"{order.Quantity} × {order.Tier.TierName} ({order.Tier.EventTitle}) for {order.Fan.Email}";
 
-        // A fan's cart holds one organizer at a time; start every order from an empty cart.
         await sender.Send(new ClearCartCommand(order.Fan.Id), cancellationToken);
 
         Result added = await sender.Send(new AddItemToCartCommand(order.Fan.Id, order.Tier.TierId, order.Quantity), cancellationToken);
@@ -210,33 +202,49 @@ internal sealed class SampleOrdersSeeder(
             return false;
         }
 
-        Result<PaymentSessionResponse> session = await sender.Send(new StartPaymentCommand(created.Value, order.Fan.Id), cancellationToken);
-        if (!Succeeded(session, "open the payment for", what))
-        {
-            return false;
-        }
-
         if (order.Outcome == Outcome.AwaitingPayment)
         {
-            // Left at checkout: the hold expires on its own like an abandoned cart.
             return true;
         }
 
-        await simulator.CompleteAsync(session.Value.ClientSecret, approve: order.Outcome != Outcome.Declined, cancellationToken);
-
-        Result<PaymentStatusResponse> status = await sender.Send(
-            new ReconcilePaymentCommand(OrderId: created.Value, CustomerId: order.Fan.Id),
-            cancellationToken);
-        if (!Succeeded(status, "settle the payment for", what))
+        OrderPaymentReplica? payment = await paymentReplicaStore.GetForOrderAsync(created.Value, cancellationToken);
+        if (payment is null)
         {
             return false;
         }
 
-        if (order.Outcome == Outcome.PaidThenRefunded && organizerId is { } actor)
+        if (order.Outcome == Outcome.Declined)
         {
-            // Refunded by the organizer from Studio, so the ledger books the negative line and returns the fee.
             return Succeeded(
-                await sender.Send(new RefundPaymentCommand(actor, status.Value.PaymentId, Amount: null), cancellationToken),
+                await sender.Send(
+                    new ApplyPaymentAttemptFailedCommand(payment.Id, created.Value, "Your card was declined (simulated).", 1),
+                    cancellationToken),
+                "decline",
+                what);
+        }
+
+        Result paid = await sender.Send(
+            new ApplyPaymentSucceededCommand(
+                payment.Id,
+                created.Value,
+                payment.Provider,
+                payment.PaymentConnectionId,
+                $"fake_pi_{payment.Id:N}",
+                payment.Amount,
+                payment.PlatformFeeCollected,
+                payment.Currency,
+                DateTime.UtcNow),
+            cancellationToken);
+
+        if (!Succeeded(paid, "settle the payment for", what))
+        {
+            return false;
+        }
+
+        if (order.Outcome == Outcome.PaidThenRefunded)
+        {
+            return Succeeded(
+                await paymentsClient.RefundOrderPaymentAsync(created.Value, "Sample refunded order", cancellationToken),
                 "refund",
                 what);
         }

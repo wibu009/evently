@@ -12,7 +12,7 @@ dotnet test test/Modules/Ticketing/Evently.Modules.Ticketing.Saga.UnitTests     
 dotnet test test/Modules/Ticketing/Evently.Modules.Ticketing.Domain.UnitTests
 dotnet test test/Modules/Ticketing/Evently.Modules.Ticketing.IntegrationTests   # Testcontainers (Docker), ~1 min
 cd src/Web; npx tsc -p tsconfig.app.json --noEmit; npx vite build
-docker compose up -d --build            # full stack; Keycloak realm imports only on a fresh .containers/identity
+docker compose up -d --build            # full stack; Keycloak imports a realm only when it does not exist yet
 ```
 
 Gotchas:
@@ -172,7 +172,7 @@ Gotchas:
 - Fixed: `POST users/register` marked any email as verified. Now unverified + Keycloak `VERIFY_EMAIL`; only the dev
   seeder passes `EmailVerified: true`. Realm `verifyEmail=true`, SMTP → Mailpit.
 - Email: `Common.Application/Email/IEmailSender` (SMTP when `Email:Smtp:Host` set, else logged).
-  Mailpit in compose (`mailpit:1025`, UI http://localhost:8025) and Aspire.
+  Mailpit in compose (`evently.mailpit:1025`, UI http://localhost:8025) and Aspire.
 - Tests: `Tickets/TicketTransferTests` (7). Ticketing IT 78/78.
 
 ## Done: discovery (Events) — no offset pagination anywhere on the storefront
@@ -415,7 +415,7 @@ Review of the batch 2 work found money and evidence holes; all fixed:
   steps) and keeps going when one email fails. It does not raise the event-cancel saga events.
 - Migration: Ticketing `Payment_Reference_Per_Connection_And_Review_Hold`. Tests: `ByopgHardeningTests` (cooldown,
   rotation, webhook scoping, takedown, review hold), vault refuses dev key in Production, publish without declaration.
-- Still open: rate limiting for the anonymous report endpoint (batch 3).
+- Rate limiting for the anonymous report endpoint: done (see "Done: security hardening batch", 2026-12-02).
 
 ## Done: easier payouts and growth-based sales limits (2026-11-30)
 - **Stripe Connect** replaces pasted Stripe keys (`PaymentConnectionProvider.StripeConnect`, key `stripe-connect`):
@@ -444,6 +444,175 @@ Review of the batch 2 work found money and evidence holes; all fixed:
   Tests: `StripeConnectTests`, new limit tests in `OrganizationLifecycleTests`.
 - Not done: paying Evently's PayOS fees by VietQR from Studio (needs Evently's own PayOS channel); the vault KEK in a
   KMS (needs the cloud choice, batch 3); a waitlist (tier quantities cannot grow after publishing yet).
+
+## Done: AI agent accounts for development (2026-12-02)
+- The development seeder creates `ai.organizer@evently.local` (Studio, owns the empty **AI Sandbox** organization with a
+  ready seller of record) and `ai.admin@evently.local` (Console). Studio refuses Evently staff, so they are two accounts.
+- Both are enrolled with a fixed authenticator secret (`AiOtpSecret` in `DemoCredentials`), so an agent can pass the
+  always-on second factor by computing a TOTP instead of sharing the developer's device. `RegisterUserCommand` and
+  `UserModel` gained an optional `OtpSecret` (seeder only, like `EmailVerified`); the identity service sends it to
+  Keycloak as an `otp` credential. The public register endpoint never sets it.
+- The organization is seeded independently of the catalog (every start, only when missing).
+- The accounts are dedicated to any AI agent doing local development and exist only when `SampleData:AiAgentAccounts=true`
+  (default off). Only docker-compose (`AI_AGENT_ACCOUNTS`, default true), Aspire and the `Evently.Api` launch settings
+  enable it, so a shared or demo host never carries accounts with public credentials.
+- Test: `RegisterUserTests.Seeder_ShouldEnrollAKnownAuthenticator_WhenAnOtpSecretIsGiven` (real Keycloak container).
+- Found while verifying: the unverified sample organizers' tiers exceeded the new starter plan (about USD 2,000 of paid
+  tickets per event), so three sample events could not be published. Their tier quantities are smaller now. The Studio
+  banner and the Console description still said "500 tickets each" (old rule); both describe the plan now.
+- The module-extract migrations (Organizations, Payments) do not carry organization data over: upgrading an existing
+  development database leaves organizations in the Events replica tables only. Recreate the development database
+  (`scripts/reset-dev`, or drop the `evently` database) when moving across them.
+
+## Done: agent instructions, rules and skills (2026-12-02)
+- The six scaffolding skills under `.github/skills` were removed (outdated: four modules, no security guidance). `.claude/`
+  now holds `CLAUDE.md`, always-on and path-scoped `rules/`, and seven skills: `secure-dev-workflow`, `threat-model`,
+  `security-audit`, `architecture-guard`, `test-strategy`, `safe-migrations`, `local-dev-env`.
+- Design principle: the repository is public, so every change must stay safe against an attacker who knows all the code.
+  Deny by default, fail closed on unsafe configuration, tenant isolation with `404`, server-side truth for money and tickets,
+  tests for abuse cases, reviewed dependencies, no usable secret in git.
+- CI security gates and the shared rate limiter followed the same day (see "Done: security hardening batch").
+
+## Done: security hardening batch (2026-12-02)
+- **Rate limiting and anti-DDoS** (`src/Common/Evently.Common.Security`, new framework-only project referenced by the four
+  hosts): per-client (IPv6 /64) and per-user sliding windows, named policies (`sensitive`, `checkout`, `webhook`, `export`;
+  30 endpoints in 20 files carry them), per-client concurrency cap, global load shedding (`503`), escalating bounded
+  penalty box, Kestrel limits (slowloris min data rate, header/body/connection caps), request timeouts, `429`/`503`
+  ProblemDetails with `Retry-After`. Trusted forwarded headers only (`AddTrustedForwardedHeaders`); fails closed at startup
+  outside Development without trusted proxies. The gateway runs as `Role=Edge`. Tests: `Evently.Common.Security.UnitTests`
+  (32). Volumetric DDoS still needs a CDN/WAF in front (README).
+- **Headers and CSP**: API/gateway `SecurityHeadersMiddleware`; web nginx templates with a CSP without inline scripts
+  (theme bootstrap moved to `public/theme-init.js`), `connect-src` generated from the build args, HSTS, COOP, `limit_req`.
+  Checked in the browser (Storefront, event page, Studio and Console sign-in redirect): no CSP violations.
+- **Keycloak**: password policy `length(10) and digits(1) and lowerCase(1) and upperCase(1) and notUsername and notEmail`,
+  brute-force `failureFactor` 5, the confidential client is service-account only; `KeyCloakOptionsValidator` refuses the
+  repository's client secret, short secrets and plain HTTP outside Development. The API register validator matches (10..128
+  characters, length caps on email and names). Applied to the live local realm through the admin API (the import does not
+  overwrite an existing realm).
+- **Demo staff account**: `admin@evently.local` is created only with `SampleData:StaffAccounts=true` (compose
+  `DEMO_STAFF_ACCOUNT`, default true; Aspire and launch settings set it). `SampleDataFlags` centralizes the Development +
+  opt-in rule and is tested.
+- **Recent sign-in**: `StepUpPolicies.RecentSensitiveAction` (acr >= 2 and `auth_time` within 15 minutes, RFC 9470
+  `max_age`) on payment connections, Stripe Connect, refunds, seller details, member invite/role/remove, organization
+  suspend/reinstate, blocked identities, takedown, fee credits and settlements. The challenge carries `acr_values` and
+  `max_age`; the web client re-authenticates with `max_age`. Tests: `RecentAuthenticationTests`, `session.test.ts`.
+- **CI and supply chain**: least-privilege workflows with pinned actions, CodeQL, dependency review, gitleaks
+  (`.gitleaks.toml`, narrow line-level allowlist; history scans clean), Dependabot. Dependencies: unused npm packages
+  removed (zod, react-hook-form, @hookform/resolvers), react-router and MongoDB.Driver updated, Testcontainers 4.17;
+  `npm audit --omit=dev` and `dotnet list package --vulnerable --include-transitive` report nothing.
+- Not done: production gateway routes live outside the repository, so each needs `RateLimiterPolicy`; Keycloak realm
+  hardening beyond this (events, hostname, TLS, a real admin credential) is part of the production checklist; `auth_time`
+  comes from Keycloak's built-in `basic` client scope (present on the live realm and on the freshly imported staff realm).
+
+## Done: test containers and agent instructions (2026-12-12, 2026-12-17)
+- 2026-12-12: the integration-test factories use the Testcontainers 4.17 API (`new XBuilder("image")`, `DisposeAsync`).
+- 2026-12-17: `AGENTS.md` and `.agents/skills/*` mirror `.claude/` for agents other than Claude. Their references point to
+  `.claude/...` (they named a folder that does not exist until 2026-12-22).
+
+## Done: Console split from the marketplace, and defence against a stolen staff account (2026-12-22)
+Design, threat model and operation: `docs/console-isolation.md`.
+- **Own realm and host**: realm `evently-staff`, host `src/API/Evently.Console.Api` (port 5008, bound to 127.0.0.1 in compose,
+  never behind the gateway), audience `evently-console-api`. Staff routes implement `IConsoleEndpoint`; each host registers
+  modules with its `HostSurface`, so marketplace hosts map no `console/*` route. The database stays shared (own schema
+  `console`, migration `Create_ConsoleSecurity`).
+- **Personal data**: masked by default; reveal and export need a recent second factor, a reason and quota, export also a
+  second member of staff; append-only `console.security_log`; immediate account lock; alerts by email; network allowlist;
+  startup validation. Console page **Security**.
+- Both realm exports come from `infra/keycloak/scripts/configure_apps.py`.
+- Demo and AI account constants moved to `src/API/Evently.Api/Seeding/DemoCredentials.cs`; `ai.admin@` lives in the staff realm.
+- Fixed on the way: a token of another client answered `500` instead of `401`; Console texts showed `{time}` literally (a test
+  now checks the placeholders of every language); the staff realm reused ids an existing `evently` realm still holds, which
+  kept Keycloak from starting (all staff ids are its own now, rehearsed on a copy of real Keycloak data).
+
+## Done: event page setups and sections (2026-12-22)
+- **Sections** (`EventContentBlock`, column `events.events.content_blocks` jsonb, migration `Event_Page_Content_Blocks`):
+  13 kinds, 4 arrangements, 4 backgrounds, at most 16 per page and 40 entries each. `PUT /events/{id}/content-blocks` replaces
+  them; texts, images and links are validated and screened, also on published events, and recorded as a revision. Public
+  reads carry no hidden section.
+- **Quick setup** (`apps/studio/shared/event-kits.ts`): 12 types of event, each a look plus sections; offered when creating an
+  event and in the editor. Written content survives a change of setup. Three new looks: stadium, charity, carnival.
+- **Editor** (`content-section.tsx`): native drag and drop plus buttons for the keyboard, pasted lists, suggested entry rules
+  and starter questions (not public until answered), live preview with the renderer of the Storefront
+  (`shared/events/content-blocks.tsx`). No new npm package.
+- Page palettes mix in oklab (oklch gave neutral pages a pink tint).
+- `System.Text.Json` and `YamlDotNet` are raised to patched versions in the AppHost (transitive packages of Aspire 13.6.5).
+
+### Verified on 2026-12-22
+- `dotnet build`: 0 warnings. `dotnet test`: 753 passed (439 unit and architecture, 314 integration), none skipped.
+  `npm run typecheck` clean, vitest 60, Playwright smoke 10 (desktop and mobile, `E2E_CHANNEL=chrome`).
+- `npm audit --omit=dev` and `dotnet list package --vulnerable --include-transitive` (AppHost, after the update) report
+  nothing; gitleaks finds nothing in the files of the working tree.
+- Migrations and the realm import were rehearsed on copies of a stack with data (row counts unchanged), then applied to it.
+- Browser, with the AI accounts: Studio setup, sections, reorder by drag and by keyboard, change of setup, English and
+  Vietnamese, phone width; all section kinds on the Storefront in light and dark. Console: masked data, reveal with a reason,
+  export refused without a reason and without approval, own request cannot be approved, `security_log` refuses `DELETE`.
+- Recent sign-in on the running stack: 16 minutes after signing in to Studio a sensitive call answers `401` with
+  `max_age="900"` and the app leads to Keycloak; with a shortened `max_age` both Studio and the Console ask for the password
+  and the code again and return to the page.
+- Covered by integration tests only, not in the browser: approval by a second member of staff, the export itself, account lock.
+
+### Upgrading an existing local stack
+- The next start imports `evently-staff` beside the existing realm and applies both additive migrations. Staff sign in to the
+  Console with an account of the new realm and enroll their authenticator again.
+- The old realm keeps its former `evently-console` client and staff accounts. They open nothing any more and can be removed by hand.
+
+## Done: lighter Docker stack (2026-12-22)
+- **Build once**: the five .NET Dockerfiles share one identical `build` stage (`src/API/Hosts.slnf`, NuGet cache mount), and the
+  three web images share `npm ci` and the type check. `dotnet publish --no-build` no longer compiles a second time. Analyzers
+  still run. The recipes differ only in the host name: change all of them together.
+- **Context allowlist** (`.dockerignore`): only `src/API`, `src/Common`, `src/Modules`, `Evently.ServiceDefaults` and the build
+  settings enter the .NET build, so docs, tests and web changes do not rebuild it. A new top-level source folder must be added.
+- **Web**: assets are compressed at build time and served with `gzip_static`.
+- **Running**: Mongo cache 256 MB, Keycloak heap 512 MB, a smaller Seq cache, at most 5000 traces in Jaeger, workstation GC,
+  logs rotate at 3 x 10 MB. Health checks poll fast while starting and slowly afterwards.
+- **Name**: the mail container is `evently.mailpit` (compose, both realm exports, Aspire network alias). The alias `mailpit`
+  stays for realms that were imported before.
+- Measured on one developer machine: rebuild after a change in `Common` 703 s before, 165 s after; nothing changed 7 s; CPU of
+  the idle stack 46 s before, 27 s after (per 40 s); first load of the Storefront 824 KB before, 235 KB after. Images of the
+  APIs keep their size (the base image is most of it).
+- Start time is not shown to be better: the comparison ran while the machine was busy with other programs (51 s before, 71 to
+  83 s after). Keycloak decides it, and under the same load it starts as fast with the smaller heap as with the default.
+- `docker compose up` recreates containers: logs in Seq and mail in Mailpit are not in a volume and start empty.
+
+## Done: defence against a stolen organizer or customer account (2026-12-22)
+Convenience first: fans get no extra code to type, and organizers sign in again only for the few actions a thief would want.
+
+| Threat (attacker has the password or an open session) | Control | Test |
+|---|---|---|
+| Enrolls their own second factor on an account that already has one | Keycloak extension (`infra/keycloak/extension`) | `AccountTakeoverTests` |
+| Reads the mailbox and replaces the second factor through "Forgot password" | Realm flow `Account recovery`: an account with an authenticator gives its current code first | `AccountTakeoverTests` |
+| Changes password, second factor or team unnoticed | Emails to the account, to every owner and to the old billing address | `AccountTakeoverTests`, `OwnerProtectionTests` |
+| Redirects ticket money to their own gateway | A gateway with another merchant account starts after 24 h; any owner can disable it before | `PaymentConnectionTests`, `EventTakedownAndReviewTests` |
+| Throws the other owners out | Removing or demoting an owner takes 24 h; any owner can cancel | `OwnerExitTests` |
+| Cancels events, changes prices, issues large discounts | Sign-in within the last 15 minutes (`RecentSensitiveAction`; discounts of 50 % or a fixed amount) | `RecentSignInTests`, `RecentSignInEndpointTests`, `RevenueLedgerTests` |
+| Copies the list of buyers | Emails are masked; each reveal needs a recent sign-in and is logged | `RevenueLedgerTests` |
+| Copies tickets from a stolen customer account | The code is served from 24 h before the start (`Ticketing:TicketCodes:ShowHoursBeforeStart`) | `StockAndWalletTests`, `ticket-pass.test.tsx` |
+| Keeps using a stolen customer session | Profile, "Lock my account": ends sessions, removes the password, emails a link for a new one | `SecureAccountTests`, `secure-account.test.tsx` |
+
+- Accepted: an access token that was already issued stays valid for at most 5 minutes after a lock. The first gateway of an
+  organization that never received a payment starts at once.
+- Migrations (additive): Payments `Connection_Active_From`, Ticketing `Payment_Connection_Active_From`, Organizations
+  `Owner_Exit_Waiting_Period`. Rehearsed on a copy with data, row counts unchanged.
+- **Keycloak**: `evently-keycloak-extension.jar` is built by `infra/keycloak/scripts/build_extension.py` and mounted like the
+  theme. A realm that already exists does not re-import: change it by hand or import again.
+- **Every deployment must fix the public address of Keycloak** (`KC_HOSTNAME`; the local stacks also set
+  `KC_HOSTNAME_BACKCHANNEL_DYNAMIC`). Otherwise the links in emails requested by an API carry the internal host name
+  (`IdentityHostNameTests`).
+- Lost phone: there is no self-service way back into an account with an authenticator. Staff remove the device in Keycloak
+  after checking who is asking.
+- Checked on the running stack with the AI organizer: ticket code hidden at 72 h and shown at 5 h, masked buyer email, alert
+  emails, sensitive actions refused 16 minutes after the sign-in, "Lock my account" and the way back through both emails.
+  The 24 h waits for a second gateway and for an owner's exit are covered by integration tests only.
+- Fixed on the way: the payment routes of the gateway had a lower priority than the catch-all route and answered `404`
+  (`GatewayRouteTests`).
+
+## Done: design showcase in the sample data (2026-12-22)
+- `SampleShowcase.cs`: 12 organizations with 3 events each. No two events share a combination of layout, typeface, texture,
+  surface, corners, ornament and headline; every layout, typeface, texture, surface and kind of section appears.
+- The seeder adds missing showcase organizations by slug, also to a database that already has data, and changes nothing else.
+  To get one again, delete that organization.
+- The hero of an event page no longer prints the title a second time on top of the photo, and a long word in a title shrinks
+  to its column instead of breaking (`event-detail.test.tsx`).
 
 ## Decision: multi-tenancy
 Marketplace with SaaS-style organizer side. **Logical multi-tenancy**: shared DB + shared schema,

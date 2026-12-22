@@ -6,19 +6,16 @@ using Evently.Modules.Ticketing.Application.Orders.CreateOrder;
 using Evently.Modules.Ticketing.Application.Organizations.ApplyStatusChange;
 using Evently.Modules.Ticketing.Application.Organizations.GetAuditLog;
 using Evently.Common.Application.Auditing;
-using Evently.Modules.Ticketing.Application.Payments.RefundPayment;
 using Evently.Modules.Ticketing.Application.PromoCodes.CreatePromoCode;
 using Evently.Modules.Ticketing.Application.PromoCodes.DeactivatePromoCode;
 using Evently.Modules.Ticketing.Application.PromoCodes.GetPromoCodes;
-using Evently.Modules.Ticketing.Domain.Payments;
 using Evently.Modules.Ticketing.Domain.PromoCodes;
 using Evently.Modules.Ticketing.IntegrationTests.Abstractions;
 using FluentAssertions;
-using Microsoft.EntityFrameworkCore;
 
 namespace Evently.Modules.Ticketing.IntegrationTests.Organizations;
 
-/// <summary>Organizers only see and act on their own promo codes, orders and payments.</summary>
+/// <summary>Organizers only see and act on their own promo codes and orders.</summary>
 public class OrganizationIsolationTests(IntegrationTestWebAppFactory factory) : BaseIntegrationTest(factory)
 {
     private static CreatePromoCodeCommand PromoCode(Guid actorId, Guid organizationId, string code) =>
@@ -131,31 +128,6 @@ public class OrganizationIsolationTests(IntegrationTestWebAppFactory factory) : 
 
         // Assert
         result.Error.Should().Be(PromoCodeErrors.NotFoundByCode(code));
-    }
-
-    [Fact]
-    public async Task Should_DenyRefund_OfAnotherOrganizationsPayment()
-    {
-        // Arrange
-        Guid customerId = await Sender.CreateCustomerAsync(Guid.CreateVersion7());
-        var tier = Guid.CreateVersion7();
-        await Sender.CreateEventWithTicketTypeAsync(Guid.CreateVersion7(), tier, 5m);
-        await Sender.Send(new AddItemToCartCommand(customerId, tier, 1m));
-        Result<Guid> order = await Sender.Send(new CreateOrderCommand(customerId));
-
-        Guid paymentId = await DbContext.Set<Payment>()
-            .Where(p => p.OrderId == order.Value)
-            .Select(p => p.Id)
-            .SingleAsync(CancellationToken.None);
-
-        var rival = Guid.CreateVersion7();
-        await Sender.JoinOrganizationAsync(rival, Guid.CreateVersion7(), OrganizationRole.Finance);
-
-        // Act
-        Result result = await Sender.Send(new RefundPaymentCommand(rival, paymentId, null));
-
-        // Assert
-        result.Error.Should().Be(OrganizationAccess.Denied);
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 #pragma warning disable CA1054, CA1056 // Sample media URLs are plain strings; the domain parses them (EventMedia.Parse).
-using Evently.Modules.Events.Domain.Events;
-using Evently.Modules.Events.Domain.Organizations;
+using Evently.Common.Domain.Design;
+using Evently.Common.Domain.Organizations;
+using Evently.Modules.Events.Application.Events.UpdateEventContentBlocks;
 using Evently.Modules.Events.Domain.TicketTypes;
 
 namespace Evently.Api.Seeding;
@@ -23,7 +24,22 @@ internal static class SampleCatalog
         string Accent,
         string? Background,
         string? Foreground,
-        string Tagline);
+        string Tagline,
+        EventSurfaceStyle SurfaceStyle = EventSurfaceStyle.Poster,
+        EventCornerStyle CornerStyle = EventCornerStyle.Rounded,
+        EventOrnamentStyle OrnamentStyle = EventOrnamentStyle.None,
+        EventHeadlineStyle HeadlineStyle = EventHeadlineStyle.Uppercase,
+        string? DarkAccent = null,
+        string? DarkBackground = null,
+        string? DarkForeground = null);
+
+    internal sealed record OrganizationLook(
+        Look Page,
+        OrganizationEventListStyle EventListStyle = OrganizationEventListStyle.Grid,
+        string? HeroBannerUrl = null,
+        string? LogoUrl = null,
+        string? WebsiteUrl = null,
+        string? Location = null);
 
     internal sealed record Venue(string Name, double Latitude, double Longitude);
 
@@ -52,7 +68,8 @@ internal static class SampleCatalog
         Look Look,
         Venue Venue,
         string[] Media,
-        Tier[] Tiers);
+        Tier[] Tiers,
+        EventContentBlockInput[]? Sections = null);
 
     /// <summary>Fictional seller of record (example.* domains, made-up tax numbers).</summary>
     internal sealed record Seller(
@@ -71,7 +88,9 @@ internal static class SampleCatalog
         string Description,
         OrganizationSetup Setup,
         Seller Seller,
-        Event[] Events);
+        Event[] Events,
+        OrganizationLook? Look = null,
+        bool HasDemoManager = false);
 
     internal enum OrganizationSetup
     {
@@ -80,7 +99,7 @@ internal static class SampleCatalog
         Suspended
     }
 
-    private static string Photo(string id, int width = 1600) =>
+    internal static string Photo(string id, int width = 1600) =>
         $"https://images.unsplash.com/{id}?auto=format&fit=crop&w={width}&q=80";
 
     private static string Thumb(string id) => Photo(id, 640);
@@ -185,8 +204,10 @@ internal static class SampleCatalog
                     "Smooth jazz quartets and big-band evenings on the riverfront stage under open skies.\n\nTwo sets a night with a short interval; the bar stays open until the last encore.",
                     "Övelgönne, Hamburg",
                     45, 18, 5,
-                    new Look(EventPageLayout.Editorial, EventTypeface.Serif, EventTexture.None, "#C8A15A", "#0E1A2B", "#F5EBDD",
-                        "Brass, bass and the river at dusk."),
+                    new Look(EventPageLayout.Editorial, EventTypeface.Imperial, EventTexture.ArtDeco, "#9B6D1F", "#FAF6EE", "#1D1912",
+                        "Brass, bass and the river at dusk.",
+                        EventSurfaceStyle.Classic, EventCornerStyle.Sharp, EventOrnamentStyle.Filigree, EventHeadlineStyle.TitleCase,
+                        "#E2BA6B", "#0E1525", "#F5ECDA"),
                     new Venue("Övelgönne beach stage", 53.5446, 9.9178),
                     [
                         Photo("photo-1415201364774-f6f0bb35f28f"),
@@ -328,8 +349,10 @@ internal static class SampleCatalog
                     "A guided tasting through the new vintage in the baroque cellar, followed by a winemaker dinner in the orangery.",
                     "Schloss Vollrads, Rheingau",
                     100, 17, 4,
-                    new Look(EventPageLayout.Editorial, EventTypeface.Serif, EventTexture.None, "#8C1C3A", "#2A0A12", "#F7E7CE",
-                        "The new vintage, poured in a baroque cellar."),
+                    new Look(EventPageLayout.Classical, EventTypeface.Imperial, EventTexture.ArtDeco, "#9B2335", "#FAF4EA", "#1D1412",
+                        "The new vintage, poured in a baroque cellar.",
+                        EventSurfaceStyle.Classic, EventCornerStyle.Arch, EventOrnamentStyle.Filigree, EventHeadlineStyle.Italic,
+                        "#E893A0", "#1E0A10", "#F7E7CE"),
                     new Venue("Schloss Vollrads", 50.0128, 8.0225),
                     [
                         Photo("photo-1611575189074-9dfbbceb258a"),
@@ -351,8 +374,10 @@ internal static class SampleCatalog
                     "A walk-through light installation across a decommissioned power station. Headphones on, phones away.\n\nThe route takes about an hour; timed entry every fifteen minutes.",
                     "Kraftwerk, Berlin",
                     40, 18, 3,
-                    new Look(EventPageLayout.Cinematic, EventTypeface.Mono, EventTexture.Grid, "#00F0FF", "#07070F", "#E9F7FF",
-                        "Headphones on. Lights everywhere."),
+                    new Look(EventPageLayout.Stage, EventTypeface.AvantGarde, EventTexture.Scanlines, "#007D8C", "#EDF8FA", "#081C21",
+                        "Headphones on. Lights everywhere.",
+                        EventSurfaceStyle.Glass, EventCornerStyle.Soft, EventOrnamentStyle.Geometric, EventHeadlineStyle.Uppercase,
+                        "#00F0FF", "#07070F", "#E9F7FF"),
                     new Venue("Kraftwerk Berlin", 52.5105, 13.4199),
                     [
                         Photo("photo-1561794919-75618574e915"),
@@ -371,8 +396,10 @@ internal static class SampleCatalog
                     "A Midsummer Night's Dream performed on the open-air stage by the lake. Blankets encouraged, picnics welcome.",
                     "Englischer Garten, Munich",
                     70, 19, 3,
-                    new Look(EventPageLayout.Poster, EventTypeface.Serif, EventTexture.Grain, "#2F6B3A", Paper, "#141414",
-                        "Bring a blanket. Bring a friend."),
+                    new Look(EventPageLayout.Classical, EventTypeface.Serif, EventTexture.Paper, "#2F6B3A", "#F7F3E9", "#192118",
+                        "Bring a blanket. Bring a friend.",
+                        EventSurfaceStyle.Classic, EventCornerStyle.Arch, EventOrnamentStyle.Botanical, EventHeadlineStyle.Italic,
+                        "#78C284", "#0E1911", "#EDF4EC"),
                     new Venue("Englischer Garten, lake stage", 48.1642, 11.6056),
                     [
                         Photo("photo-1758818035036-5c6a3faf9996"),
@@ -392,8 +419,10 @@ internal static class SampleCatalog
                     "Photography, sculpture and digital art from forty emerging European artists, with curator tours every hour.",
                     "Deichtorhallen, Hamburg",
                     9, 10, 8,
-                    new Look(EventPageLayout.Split, EventTypeface.Grotesk, EventTexture.None, "#FF3B30", null, null,
-                        "Forty artists you'll hear about next year."),
+                    new Look(EventPageLayout.Gallery, EventTypeface.Editorial, EventTexture.Paper, "#C83E2B", "#F6F5F1", "#161616",
+                        "Forty artists you'll hear about next year.",
+                        EventSurfaceStyle.Gallery, EventCornerStyle.Sharp, EventOrnamentStyle.None, EventHeadlineStyle.TitleCase,
+                        "#FF6B57", "#111214", "#F2F0EB"),
                     new Venue("Deichtorhallen", 53.5476, 10.0051),
                     [
                         Photo("photo-1569783721854-33a99b4c0bae"),
@@ -533,12 +562,24 @@ internal static class SampleCatalog
                         new Tier("Standard", 58m, 16, "Two pieces, glazed and fired.", null, null, 2),
                         new Tier("Standard + Extra Piece", 74m, 16, "Three pieces, glazed and fired.", null, null, 2, "#C26A4A")
                     ])
-            ]),
+            ],
+            new OrganizationLook(
+                new Look(EventPageLayout.Stage, EventTypeface.Imperial, EventTexture.ArtDeco, "#9B6D1F", "#FAF6EE", "#1B1712",
+                    "Curated live nights, harbour stages and seasonal salons across Germany.",
+                    EventSurfaceStyle.Classic, EventCornerStyle.Sharp, EventOrnamentStyle.Filigree, EventHeadlineStyle.TitleCase,
+                    "#D7FF3A", "#111210", "#F4EFE6"),
+                OrganizationEventListStyle.Editorial,
+                Photo("photo-1470229722913-7c0e2dbbafd3"),
+                Thumb("photo-1514525253161-7a46d19cd819"),
+                "https://demo-promotions.example",
+                "Berlin & Hamburg, Germany"),
+            HasDemoManager: true),
         new Organization(
             "promoter@evently.local",
             "Nachtschicht Collective",
             "nachtschicht",
             "A DIY club night collective throwing warehouse parties in Berlin and Hamburg.",
+            // Unverified organizers sell within the starter plan (about USD 2,000 of paid tickets per event): keep tiers small.
             OrganizationSetup.Unverified,
             new Seller(SellerEntityType.Individual, "Pia Promoter", "DE", null,
                 "Warschauer Straße 70, 10243 Berlin, Germany", "pia@nachtschicht.example", VatRegistered: false),
@@ -549,16 +590,18 @@ internal static class SampleCatalog
                     "Six DJs, one room, no phones on the floor. Doors at 23:00, last track at 10:00.",
                     "Warehouse 47, Berlin",
                     9, 22, 11,
-                    new Look(EventPageLayout.Split, EventTypeface.Condensed, EventTexture.Halftone, "#FF3D7F", Ink, Paper,
-                        "One room. Eleven hours. No phones."),
+                    new Look(EventPageLayout.Brutalist, EventTypeface.Kinetic, EventTexture.Halftone, "#D92662", "#F4F2ED", "#111111",
+                        "One room. Eleven hours. No phones.",
+                        EventSurfaceStyle.Brutal, EventCornerStyle.Sharp, EventOrnamentStyle.Stamp, EventHeadlineStyle.Uppercase,
+                        "#FF3D7F", "#0C0B0E", "#F7F2EB"),
                     new Venue("Warehouse 47", 52.4934, 13.4467),
                     [
                         Photo("photo-1594623930572-300a3011d9ae"),
                         Photo("photo-1630395822970-acd6a691d97e")
                     ],
                     [
-                        new Tier("Early Entry", 18m, 150, "Before 01:00.", null, 25m, 4),
-                        new Tier("Standard", 25m, 250)
+                        new Tier("Early Entry", 18m, 40, "Before 01:00.", null, 25m, 4),
+                        new Tier("Standard", 25m, 50)
                     ]),
                 new Event(
                     "Music Festivals",
@@ -574,9 +617,19 @@ internal static class SampleCatalog
                         Photo("photo-1619229667009-e7e51684e8e6")
                     ],
                     [
-                        new Tier("Standard", 22m, 300)
+                        new Tier("Standard", 22m, 90)
                     ])
-            ]),
+            ],
+            new OrganizationLook(
+                new Look(EventPageLayout.Brutalist, EventTypeface.Kinetic, EventTexture.Halftone, "#D92662", "#F2F0EC", "#111111",
+                    "Concrete rooms, no flash, resident selectors.",
+                    EventSurfaceStyle.Brutal, EventCornerStyle.Sharp, EventOrnamentStyle.Stamp, EventHeadlineStyle.Uppercase,
+                    "#FF3D7F", "#0B0A0D", "#F4F1EA"),
+                OrganizationEventListStyle.Lineup,
+                Photo("photo-1594623930572-300a3011d9ae"),
+                null,
+                null,
+                "Berlin, Germany")),
         new Organization(
             "promoter@evently.local",
             "Ghost Kitchen Pop-ups",
@@ -600,8 +653,18 @@ internal static class SampleCatalog
                         Photo("photo-1597241693839-07d7fb803af1")
                     ],
                     [
-                        new Tier("Seat", 85m, 24, "Wine pairing available on the night.", null, null, 2)
+                        new Tier("Seat", 85m, 23, "Wine pairing available on the night.", null, null, 2)
                     ])
-            ])
+            ],
+            new OrganizationLook(
+                new Look(EventPageLayout.Classical, EventTypeface.Serif, EventTexture.Paper, "#8C6D1F", "#FBF7EE", "#1E1912",
+                    "Seven courses in borrowed rooms.",
+                    EventSurfaceStyle.Classic, EventCornerStyle.Arch, EventOrnamentStyle.Botanical, EventHeadlineStyle.Italic,
+                    "#E0BD63", "#12100C", "#F6EFE2"),
+                OrganizationEventListStyle.Grid,
+                null,
+                null,
+                null,
+                "Berlin Mitte"))
     ];
 }

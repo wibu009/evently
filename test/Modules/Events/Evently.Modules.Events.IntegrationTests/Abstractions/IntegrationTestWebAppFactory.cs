@@ -21,29 +21,25 @@ public class IntegrationTestWebAppFactory : WebApplicationFactory<Program>, IAsy
     static IntegrationTestWebAppFactory()
     {
         // Ryuk (the Testcontainers resource reaper) is a convenience, not a requirement:
-        // xUnit disposes the containers itself, and skipping it lets test runs work even
+        // DisposeAsync below stops AND removes the containers, and skipping it lets test runs work even
         // when the container registry is unreachable (offline / firewalled machines).
         Environment.SetEnvironmentVariable("TESTCONTAINERS_RYUK_DISABLED", "true");
     }
 
     public readonly IDateTimeProvider DateTimeProviderMock = Substitute.For<IDateTimeProvider>();
     
-    private readonly PostgreSqlContainer _postgreSqlContainer = new PostgreSqlBuilder()
-        .WithImage("postgres:17.5")
+    private readonly PostgreSqlContainer _postgreSqlContainer = new PostgreSqlBuilder("postgres:17.5")
         .WithDatabase("evently")
         .WithUsername("postgres")
         .WithPassword("postgres")
         .Build();
-    private readonly MongoDbContainer _mongoDbContainer = new MongoDbBuilder()
-        .WithImage("mongo:8.2")
+    private readonly MongoDbContainer _mongoDbContainer = new MongoDbBuilder("mongo:8.2")
         .WithUsername("admin")
         .WithPassword("admin")
         .Build();
-    private readonly RedisContainer _redisContainer = new RedisBuilder()
-        .WithImage("redis:8.0.2")
+    private readonly RedisContainer _redisContainer = new RedisBuilder("redis:8.0.2")
         .Build();
-    private readonly RabbitMqContainer _rabbitMqContainer = new RabbitMqBuilder()
-        .WithImage("rabbitmq:4.1.3-management-alpine")
+    private readonly RabbitMqContainer _rabbitMqContainer = new RabbitMqBuilder("rabbitmq:4.1.3-management-alpine")
         .WithUsername("guest")
         .WithPassword("guest")
         .Build();
@@ -90,9 +86,9 @@ public class IntegrationTestWebAppFactory : WebApplicationFactory<Program>, IAsy
 
     public new async Task DisposeAsync()
     {
-        await _postgreSqlContainer.StopAsync();
-        await _mongoDbContainer.StopAsync();
-        await _redisContainer.StopAsync();
-        await _rabbitMqContainer.StopAsync();
+        await _postgreSqlContainer.DisposeAsync();
+        await _mongoDbContainer.DisposeAsync();
+        await _redisContainer.DisposeAsync();
+        await _rabbitMqContainer.DisposeAsync();
     }
 }

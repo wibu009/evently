@@ -1,12 +1,17 @@
+using Evently.Common.Application.Auditing;
 using Evently.Common.Domain;
 using Evently.Common.Domain.Organizations;
+using Evently.Common.Infrastructure.Auditing;
 using Evently.Modules.Ticketing.Application.Carts.AddItemToCart;
 using Evently.Modules.Ticketing.Application.Orders.CreateOrder;
-using Evently.Modules.Ticketing.Application.Payments.RefundPayment;
+using Evently.Modules.Ticketing.Application.Payments.SyncReplicas;
+using Evently.Modules.Ticketing.Application.PromoCodes.CreatePromoCode;
 using Evently.Modules.Ticketing.Application.Revenue.GetOrganizationOrders;
 using Evently.Modules.Ticketing.Application.Revenue.GetRevenueSummary;
 using Evently.Modules.Ticketing.Application.Revenue.RecordRefund;
 using Evently.Modules.Ticketing.Application.Revenue.RecordSale;
+using Evently.Modules.Ticketing.Application.Revenue.RevealBuyerEmail;
+using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Payments;
 using Evently.Modules.Ticketing.Domain.Revenue;
 using Evently.Modules.Ticketing.IntegrationTests.Abstractions;
@@ -27,12 +32,12 @@ public class RevenueLedgerTests(IntegrationTestWebAppFactory factory) : BaseInte
         Result<Guid> order = await Sender.Send(new CreateOrderCommand(customerId));
         order.IsSuccess.Should().BeTrue();
 
-        await Sender.PayOrderAsync(PaymentSimulator, order.Value, customerId);
+        await PayOrderAsync(order.Value);
 
         // The outbox books it too; the command is idempotent, so calling it here just removes the race.
         (await Sender.Send(new RecordSaleCommand(order.Value))).IsSuccess.Should().BeTrue();
 
-        Guid paymentId = await DbContext.Set<Payment>().Where(p => p.OrderId == order.Value).Select(p => p.Id).SingleAsync();
+        Guid paymentId = await DbContext.Set<OrderPaymentReplica>().Where(p => p.OrderId == order.Value).Select(p => p.Id).SingleAsync();
 
         return (orgId, order.Value, paymentId);
     }
@@ -55,12 +60,11 @@ public class RevenueLedgerTests(IntegrationTestWebAppFactory factory) : BaseInte
     [Fact]
     public async Task Refunds_AreBookedAsNegativeLines_WithTheFeeReturnedProRata()
     {
-        (Guid orgId, Guid orderId, Guid paymentId) = await PaidOrderAsync(30m, 2);
-        await Sender.JoinOrganizationAsync(CommandHelpers.ActorId, orgId, OrganizationRole.Finance);
-
-        (await Sender.Send(new RefundPaymentCommand(CommandHelpers.ActorId, paymentId, 20m))).IsSuccess.Should().BeTrue();
+        (_, Guid orderId, Guid paymentId) = await PaidOrderAsync(30m, 2);
         var refundId = Guid.CreateVersion7();
-        await Sender.Send(new RecordRefundCommand(paymentId, refundId, 20m, IsFinal: false));
+
+        (await Sender.Send(new ApplyPaymentRefundedCommand(paymentId, orderId, refundId, 20m, 20m, IsFullyRefunded: false, DateTime.UtcNow)))
+            .IsSuccess.Should().BeTrue();
         await Sender.Send(new RecordRefundCommand(paymentId, refundId, 20m, IsFinal: false)); // replay
 
         List<RevenueEntry> refunds = await DbContext.Set<RevenueEntry>()
@@ -124,4 +128,51 @@ public class RevenueLedgerTests(IntegrationTestWebAppFactory factory) : BaseInte
         (await Sender.Send(new GetRevenueSummaryQuery(doorStaff, orgId, DateTime.UtcNow.Year))).Error.Should().Be(OrganizationAccess.Denied);
         (await Sender.Send(new GetOrganizationOrdersQuery(rival, orgId, null, null))).Error.Should().Be(OrganizationAccess.Denied);
     }
+
+    [Fact]
+    public async Task BuyerEmails_AreMasked_AndRevealingOneIsLogged()
+    {
+        (Guid orgId, Guid orderId, _) = await PaidOrderAsync(5m, 1);
+        await Sender.JoinOrganizationAsync(CommandHelpers.ActorId, orgId, OrganizationRole.Finance);
+
+        OrganizationOrderResponse row = (await Sender.Send(new GetOrganizationOrdersQuery(CommandHelpers.ActorId, orgId, null, null))).Value.Items.Single();
+        Result<BuyerEmailResponse> revealed = await Sender.Send(new RevealBuyerEmailCommand(CommandHelpers.ActorId, orgId, orderId));
+
+        revealed.Value.Email.Should().Contain("@").And.NotContain("•••");
+        row.BuyerEmail.Should().Contain("•••").And.NotBe(revealed.Value.Email);
+        (await RevealsLoggedAsync(orderId, CommandHelpers.ActorId, AuditOutcome.Succeeded)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task BuyerEmails_CannotBeRevealed_ByDoorStaffOrThroughAnotherOrganization()
+    {
+        (Guid orgId, Guid orderId, _) = await PaidOrderAsync(5m, 1);
+        var doorStaff = Guid.CreateVersion7();
+        await Sender.JoinOrganizationAsync(doorStaff, orgId, OrganizationRole.DoorStaff);
+        var rival = Guid.CreateVersion7();
+        var rivalOrg = Guid.CreateVersion7();
+        await Sender.JoinOrganizationAsync(rival, rivalOrg, OrganizationRole.Owner);
+
+        (await Sender.Send(new RevealBuyerEmailCommand(doorStaff, orgId, orderId))).Error.Should().Be(OrganizationAccess.Denied);
+        (await Sender.Send(new RevealBuyerEmailCommand(rival, orgId, orderId))).Error.Should().Be(OrganizationAccess.Denied);
+        // An owner of another organization, asking through that organization: the order does not exist there.
+        (await Sender.Send(new RevealBuyerEmailCommand(rival, rivalOrg, orderId))).Error.Should().Be(OrderErrors.NotFound(orderId));
+        (await RevealsLoggedAsync(orderId, doorStaff, AuditOutcome.Denied)).Should().Be(1);
+    }
+
+    private async Task<int> RevealsLoggedAsync(Guid orderId, Guid actorId, AuditOutcome outcome)
+    {
+        int expected = (int)outcome;
+
+        return await DbContext.Set<AuditLogEntry>()
+            .CountAsync(e => e.TargetId == orderId && e.ActorId == actorId && e.Action == "RevealBuyerEmail" && e.Outcome == expected);
+    }
+
+    [Theory]
+    [InlineData(0, 49, false)]
+    [InlineData(0, 50, true)]
+    [InlineData(1, 1, true)]
+    public void OnlyLargeDiscounts_AskForARecentSignIn(int discountType, int value, bool large) =>
+        new CreatePromoCodeCommand(CommandHelpers.ActorId, CommandHelpers.OrganizationId, "CODE", discountType, value, "USD", null, null, null)
+            .IsLargeDiscount.Should().Be(large);
 }

@@ -24,10 +24,10 @@ public sealed class EventsDbContext(DbContextOptions<EventsDbContext> options) :
     internal DbSet<EventPublishAttestation> EventPublishAttestations { get; set; }
     internal DbSet<Category> Categories { get; set; }
     internal DbSet<TicketType> TicketTypes { get; set; }
-    internal DbSet<Organization> Organizations { get; set; }
-    internal DbSet<SellerAgreementAcceptance> SellerAgreementAcceptances { get; set; }
+    internal DbSet<OrganizationReplica> Organizations { get; set; }
+    internal DbSet<OrganizationMembershipReplica> OrganizationMembers { get; set; }
+    internal DbSet<SellerAgreementReplica> SellerAgreementAcceptances { get; set; }
     internal DbSet<ModerationReport> ModerationReports { get; set; }
-    internal DbSet<BlockedIdentity> BlockedIdentities { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -44,10 +44,9 @@ public sealed class EventsDbContext(DbContextOptions<EventsDbContext> options) :
         modelBuilder.ApplyConfiguration(new EventRevisionConfiguration());
         modelBuilder.ApplyConfiguration(new EventPublishAttestationConfiguration());
         modelBuilder.ApplyConfiguration(new TicketTypeConfiguration());
-        modelBuilder.ApplyConfiguration(new OrganizationConfiguration());
-        modelBuilder.ApplyConfiguration(new SellerAgreementAcceptanceConfiguration());
-        modelBuilder.ApplyConfiguration(new OrganizationMemberConfiguration());
+        modelBuilder.ApplyConfiguration(new OrganizationReplicaConfiguration());
+        modelBuilder.ApplyConfiguration(new OrganizationMembershipReplicaConfiguration());
+        modelBuilder.ApplyConfiguration(new SellerAgreementReplicaConfiguration());
         modelBuilder.ApplyConfiguration(new ModerationReportConfiguration());
-        modelBuilder.ApplyConfiguration(new BlockedIdentityConfiguration());
     }
 }

@@ -11,6 +11,10 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <InternalsVisibleTo Include="Evently.Modules.Users.IntegrationTests" />
+    </ItemGroup>
+
+    <ItemGroup>
         <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="9.0.4" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="9.0.4">
           <PrivateAssets>all</PrivateAssets>
@@ -31,8 +35,10 @@
     <ItemGroup>
       <ProjectReference Include="..\..\Modules\Attendance\Evently.Modules.Attendance.Infrastructure\Evently.Modules.Attendance.Infrastructure.csproj" />
       <ProjectReference Include="..\..\Modules\Events\Evently.Modules.Events.Infrastructure\Evently.Modules.Events.Infrastructure.csproj" />
+      <ProjectReference Include="..\..\Modules\Organizations\Evently.Modules.Organizations.Infrastructure\Evently.Modules.Organizations.Infrastructure.csproj" />
       <ProjectReference Include="..\..\Modules\Users\Evently.Modules.Users.Infrastructure\Evently.Modules.Users.Infrastructure.csproj" />
       <ProjectReference Include="..\..\Aspire\Evently.ServiceDefaults\Evently.ServiceDefaults.csproj" />
+      <ProjectReference Include="..\..\Common\Evently.Common.Security\Evently.Common.Security.csproj" />
     </ItemGroup>
 
 </Project>

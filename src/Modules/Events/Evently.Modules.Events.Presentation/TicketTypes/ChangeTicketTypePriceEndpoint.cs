@@ -21,6 +21,7 @@ internal sealed class ChangeTicketTypePriceEndpoint : IEndpoint
                 return result.Match(Results.NoContent, ApiResults.Problem);
             })
             .RequireAuthorization(AppPolicies.Organizer)
+            .RequireAuthorization(StepUpPolicies.RecentSensitiveAction)
             .WithTags(Tags.TicketTypes)
             .WithName("Change Ticket Type Price")
             .Produces(StatusCodes.Status204NoContent)

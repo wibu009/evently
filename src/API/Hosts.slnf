@@ -1,0 +1,12 @@
+{
+  "solution": {
+    "path": "..\\..\\Evently.sln",
+    "projects": [
+      "src\\API\\Evently.Api\\Evently.Api.csproj",
+      "src\\API\\Evently.Console.Api\\Evently.Console.Api.csproj",
+      "src\\API\\Evently.Gateway\\Evently.Gateway.csproj",
+      "src\\API\\Evently.Payments.Api\\Evently.Payments.Api.csproj",
+      "src\\API\\Evently.Ticketing.Api\\Evently.Ticketing.Api.csproj"
+    ]
+  }
+}

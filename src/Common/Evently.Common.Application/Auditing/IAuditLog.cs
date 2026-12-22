@@ -43,5 +43,9 @@ public static class AuditLogs
 {
     public const string Events = "events";
 
+    public const string Organizations = "organizations";
+
+    public const string Payments = "payments";
+
     public const string Ticketing = "ticketing";
 }
