@@ -71,13 +71,13 @@ internal sealed class StaffAccountsSeeder(HttpClient http, IConfiguration config
         RoleRepresentation role = await http.GetFromJsonAsync<RoleRepresentation>(new Uri($"{realm}/roles/{StaffClaimsTransformation.StaffRole}"), cancellationToken)
                                   ?? throw new HttpRequestException("The staff role is missing in the staff realm");
 
-        foreach (DemoStaff member in staff)
+        for (int i = 0; i < staff.Count; i++)
         {
-            await CreateAsync(realm, role, member, cancellationToken);
+            await CreateAsync(realm, role, staff[i], $"{i + 1} of {staff.Count}", cancellationToken);
         }
     }
 
-    private async Task CreateAsync(string realm, RoleRepresentation role, DemoStaff member, CancellationToken cancellationToken)
+    private async Task CreateAsync(string realm, RoleRepresentation role, DemoStaff member, string label, CancellationToken cancellationToken)
     {
         List<object> credentials = [new { type = "password", value = DemoCredentials.DemoPassword, temporary = false }];
         if (member.OtpSecret is not null)
@@ -98,7 +98,7 @@ internal sealed class StaffAccountsSeeder(HttpClient http, IConfiguration config
 
         if (created.StatusCode == HttpStatusCode.Conflict)
         {
-            logger.LogInformation("Demo staff {Email} already exists", member.Email);
+            logger.LogInformation("Demo staff {Label} already exists", label);
             return;
         }
 
@@ -108,11 +108,11 @@ internal sealed class StaffAccountsSeeder(HttpClient http, IConfiguration config
             new Uri($"{created.Headers.Location}/role-mappings/realm"), new[] { role }, cancellationToken);
         if (granted.IsSuccessStatusCode)
         {
-            logger.LogInformation("Seeded demo staff {Email}", member.Email);
+            logger.LogInformation("Seeded demo staff {Label}", label);
             return;
         }
 
-        logger.LogWarning("Demo staff {Email} was created without the staff role ({Status})", member.Email, granted.StatusCode);
+        logger.LogWarning("Demo staff {Label} was created without the staff role ({Status})", label, granted.StatusCode);
     }
 
     private async Task<string> SignInAsync(string keycloak, CancellationToken cancellationToken)

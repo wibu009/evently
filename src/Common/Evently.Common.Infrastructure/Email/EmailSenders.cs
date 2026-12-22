@@ -21,6 +21,7 @@ public sealed class SmtpOptions
     public string From { get; init; } = "Evently <no-reply@evently.local>";
 }
 
+// Neither sender logs the recipient, the subject or the body: they carry addresses, names and links (see EmailSenderTests).
 internal sealed class SmtpEmailSender(IOptions<SmtpOptions> options, ILogger<SmtpEmailSender> logger) : IEmailSender
 {
     public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
@@ -38,7 +39,7 @@ internal sealed class SmtpEmailSender(IOptions<SmtpOptions> options, ILogger<Smt
 
         await client.SendMailAsync(mail, cancellationToken);
 
-        logger.LogInformation("Email {Subject} sent to {Recipient}", message.Subject, message.To);
+        logger.LogInformation("Email sent");
     }
 }
 
@@ -46,7 +47,7 @@ internal sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : I
 {
     public Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
     {
-        logger.LogInformation("Email (not sent, no SMTP configured) {Subject} to {Recipient}: {Body}", message.Subject, message.To, message.TextBody);
+        logger.LogWarning("Email not sent: Email:Smtp:Host is not configured");
 
         return Task.CompletedTask;
     }

@@ -182,7 +182,7 @@ internal sealed class SampleDataSeeder(
         Result<Guid> owner = await sender.Send(new GetUserIdByEmailQuery(organization.OwnerEmail), cancellationToken);
         if (owner.IsFailure)
         {
-            logger.LogWarning("Sample organization {Organization} skipped: {Email} is missing", organization.Name, organization.OwnerEmail);
+            logger.LogWarning("Sample organization {Organization} skipped: its owner account is missing", organization.Name);
             return;
         }
 
@@ -302,12 +302,12 @@ internal sealed class SampleDataSeeder(
         if (Succeeded(
                 await sender.Send(new InviteMemberCommand(ownerId, organizationId, MemberEmail, OrganizationRole.Manager), cancellationToken),
                 "invite the demo manager",
-                MemberEmail))
+                "the demo member"))
         {
             Succeeded(
                 await sender.Send(new AcceptInvitationsCommand(member.Value, MemberEmail), cancellationToken),
                 "accept the demo invitation",
-                MemberEmail);
+                "the demo member");
         }
     }
 
@@ -525,16 +525,16 @@ internal sealed class SampleDataSeeder(
             new RegisterUserCommand("paul.fischer@fans.evently.local", DemoPassword, "Paul", "Fischer", EmailVerified: true)
         ];
 
-        foreach (RegisterUserCommand command in demoUsers)
+        for (int i = 0; i < demoUsers.Length; i++)
         {
-            await RegisterDemoUserWithRetryAsync(sender, command);
+            await RegisterDemoUserWithRetryAsync(sender, demoUsers[i], $"{i + 1} of {demoUsers.Length}");
         }
 
         if (AiAgentAccountsEnabled)
         {
             // Its own sign-in, so agents never share the developer's session or authenticator. The staff counterpart is
             // created by the Console host in the staff realm.
-            await RegisterDemoUserWithRetryAsync(sender, new RegisterUserCommand(AiOrganizerEmail, DemoPassword, "AI", "Organizer", EmailVerified: true, OtpSecret: AiOtpSecret));
+            await RegisterDemoUserWithRetryAsync(sender, new RegisterUserCommand(AiOrganizerEmail, DemoPassword, "AI", "Organizer", EmailVerified: true, OtpSecret: AiOtpSecret), "AI organizer");
         }
     }
 
@@ -550,7 +550,7 @@ internal sealed class SampleDataSeeder(
         Result<Guid> owner = await sender.Send(new GetUserIdByEmailQuery(AiOrganizerEmail), cancellationToken);
         if (owner.IsFailure)
         {
-            logger.LogWarning("AI sandbox organization skipped: {Email} is missing", AiOrganizerEmail);
+            logger.LogWarning("AI sandbox organization skipped: the AI organizer account is missing");
             return;
         }
 
@@ -598,7 +598,7 @@ internal sealed class SampleDataSeeder(
     /// Registers a demo user, retrying briefly so that orchestrations that gate on
     /// container start (rather than IdP health) still succeed on a cold first run.
     /// </summary>
-    private async Task RegisterDemoUserWithRetryAsync(ISender sender, RegisterUserCommand command)
+    private async Task RegisterDemoUserWithRetryAsync(ISender sender, RegisterUserCommand command, string label)
     {
         const int maxAttempts = 5;
         const int delaySeconds = 10;
@@ -613,15 +613,15 @@ internal sealed class SampleDataSeeder(
 
                 if (result.IsSuccess)
                 {
-                    logger.LogInformation("Seeded demo user {Email}", command.Email);
+                    logger.LogInformation("Seeded demo user {Label}", label);
                 }
                 else if (result.Error == IdentityProviderErrors.EmailIsNotUnique)
                 {
-                    logger.LogInformation("Demo user {Email} already exists", command.Email);
+                    logger.LogInformation("Demo user {Label} already exists", label);
                 }
                 else
                 {
-                    logger.LogWarning("Sample data seeding failed while registering {Email}: {Error}", command.Email, result.Error.Description);
+                    logger.LogWarning("Sample data seeding failed while registering demo user {Label}: {Error}", label, result.Error.Description);
                 }
 
                 return;
@@ -632,15 +632,15 @@ internal sealed class SampleDataSeeder(
                 {
                     logger.LogWarning(
                         exception,
-                        "Sample data seeding could not reach the identity provider while registering {Email}",
-                        command.Email);
+                        "Sample data seeding could not reach the identity provider while registering demo user {Label}",
+                        label);
 
                     return;
                 }
 
                 logger.LogInformation(
-                    "Identity provider not reachable yet; retrying demo user {Email} ({Attempt}/{Max})",
-                    command.Email,
+                    "Identity provider not reachable yet; retrying demo user {Label} ({Attempt}/{Max})",
+                    label,
                     attempt,
                     maxAttempts);
 
