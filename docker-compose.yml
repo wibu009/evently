@@ -207,7 +207,7 @@ services:
   # UI http://localhost:8025, SMTP evently.mailpit:1025. Never configure it in production.
   evently.mail:
     logging: *logging
-    image: axllent/mailpit:v1.21.0
+    image: axllent/mailpit:v1.35.1
     container_name: evently.mailpit
     networks:
       default:
