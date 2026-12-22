@@ -13,16 +13,16 @@
     "esbuild@0.25.12": true
   },
   "dependencies": {
-    "@keycloakify/login-ui": "~250004.8.0",
-    "keycloakify": "^11.16.1",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0",
+    "@keycloakify/login-ui": "~250004.8.2",
+    "keycloakify": "^11.16.7",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tsafe": "^1.8.5"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.1.7",
-    "@types/node": "^26.6.4",
-    "@types/react": "^19.1.5",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.1.5",
     "@vitejs/plugin-react": "^4.5.0",
     "tailwindcss": "^4.1.7",
