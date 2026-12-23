@@ -323,7 +323,7 @@ services:
 
   evently.seq:
     logging: *logging
-    image: datalust/seq:2025.1
+    image: datalust/seq:2026.2.17959
     container_name: evently.sequence
     environment:
       - ACCEPT_EULA=Y
