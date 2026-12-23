@@ -243,7 +243,7 @@ services:
   # ------------------------------------------------------------------
   evently.write.db:
     logging: *logging
-    image: postgres:17.5
+    image: postgres:18.7
     container_name: evently.write.database
     environment:
       - POSTGRES_USER=postgres
