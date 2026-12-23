@@ -18,6 +18,15 @@ internal sealed class EventRepository(EventsDbContext context) : IEventRepositor
             .SingleOrDefaultAsync(e => e.Id == id, cancellationToken);
     }
 
+    public async Task<bool> TrySaveDraftCurrencyAsync(Event @event, CancellationToken cancellationToken)
+    {
+        int updated = await context.Events
+            .Where(e => e.Id == @event.Id && e.Status == EventStatus.Draft)
+            .ExecuteUpdateAsync(set => set.SetProperty(e => e.Currency, @event.Currency), cancellationToken);
+
+        return updated == 1;
+    }
+
     public void Insert(Event @event)
     {
         context.Events.Add(@event);

@@ -45,6 +45,7 @@ public abstract class BaseIntegrationTest : IDisposable
             DELETE FROM events.organizations;
             DELETE FROM events.audit_log;
             DELETE FROM events.event_sales_days;
+            DELETE FROM events.payment_connections;
             DELETE FROM events.categories;
             """);
     }

@@ -1,7 +1,9 @@
 using Evently.Common.Application.Clock;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
+using Evently.Common.Domain.Money;
 using Evently.Modules.Events.Application.Abstractions.Data;
+using Evently.Modules.Events.Application.Abstractions.Organizations;
 using Evently.Modules.Events.Domain.Categories;
 using Evently.Modules.Events.Domain.Events;
 using MediatR;
@@ -12,6 +14,7 @@ internal sealed class CreateEventCommandHandler(
     IDateTimeProvider dateTimeProvider,
     IEventRepository eventRepository,
     ICategoryRepository categoryRepository,
+    IOrganizationSalesSnapshotReader salesSnapshotReader,
     IUnitOfWork unitOfWork)
     : ICommandHandler<CreateEventCommand, Guid>
 {
@@ -29,6 +32,9 @@ internal sealed class CreateEventCommandHandler(
             return Result.Failure<Guid>(CategoryErrors.NotFound(request.CategoryId));
         }
 
+        string currency = request.Currency ?? Currencies.ForCountry(
+            (await salesSnapshotReader.ForOrganizationAsync(request.OrganizationId, cancellationToken))?.SellerCountryCode);
+
         Result<Event> @event = Event.Create(
             category,
             request.OrganizationId,
@@ -36,7 +42,8 @@ internal sealed class CreateEventCommandHandler(
             request.Description,
             request.Location,
             request.StartAtUtc,
-            request.EndAtUtc);
+            request.EndAtUtc,
+            currency);
         
         if (@event.IsFailure)
         {

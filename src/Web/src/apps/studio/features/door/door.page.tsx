@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router"
 import { useQuery } from "@tanstack/react-query"
-import { Camera, CameraOff, CheckCircle2, CopyX, HelpCircle, Keyboard, ShieldAlert, Shuffle } from "lucide-react"
+import { Camera, CameraOff, CheckCircle2, CopyX, HelpCircle, Keyboard, ShieldAlert, Shuffle, Undo2 } from "lucide-react"
 
 import { ErrorState, LoadingState, PageHeader } from "@/shared/components/states"
+import { useI18n, type TranslationKey } from "@/shared/i18n"
 import { errorMessage } from "@/shared/lib/http"
 import { cn } from "@/shared/lib/utils"
 import { Button } from "@/shared/ui/button"
@@ -28,9 +29,10 @@ interface Scan {
   message?: string
 }
 
-const OUTCOMES: Record<string, { label: string; tone: string; icon: typeof CheckCircle2 }> = {
+const OUTCOMES: Record<string, { label?: string; labelKey?: TranslationKey; tone: string; icon: typeof CheckCircle2 }> = {
   CheckedIn: { label: "Admit", tone: "bg-success text-white", icon: CheckCircle2 },
   Duplicate: { label: "Already inside", tone: "bg-warning text-ink", icon: CopyX },
+  Voided: { labelKey: "studio.door.voided", tone: "bg-destructive text-white", icon: Undo2 },
   WrongEvent: { label: "Wrong event", tone: "bg-flare text-ink", icon: Shuffle },
   Invalid: { label: "Invalid ticket", tone: "bg-destructive text-white", icon: ShieldAlert },
   NotFound: { label: "Unknown code", tone: "bg-destructive text-white", icon: HelpCircle },
@@ -46,6 +48,7 @@ const DETECT_EVERY_MS = 250
  * a valid ticket for another show is refused. The scanner keeps running through failures.
  */
 export function DoorPage() {
+  const { t } = useI18n()
   const org = useCurrentOrg()
   const [params] = useSearchParams()
   const [eventId, setEventId] = useState(params.get("event") ?? "")
@@ -217,7 +220,7 @@ export function DoorPage() {
               <div key={latest.id} className={cn("animate-stamp absolute inset-x-4 bottom-4 flex items-center gap-3 rounded-md px-4 py-3 shadow-hard-sm", latestStyle.tone)}>
                 <latestStyle.icon className="size-7 shrink-0" />
                 <div className="min-w-0">
-                  <p className="font-display text-2xl leading-none font-extrabold uppercase">{latestStyle.label}</p>
+                  <p className="font-display text-2xl leading-none font-extrabold uppercase">{latestStyle.labelKey ? t(latestStyle.labelKey) : latestStyle.label}</p>
                   <p className="truncate font-mono text-xs opacity-80">{latest.message ?? latest.code}</p>
                 </div>
               </div>
@@ -270,7 +273,7 @@ export function DoorPage() {
                       <style.icon className="size-4" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold">{style.label}</p>
+                      <p className="text-sm font-semibold">{style.labelKey ? t(style.labelKey) : style.label}</p>
                       <p className="truncate font-mono text-[11px] text-muted-foreground">{scan.code}</p>
                     </div>
                     <time className="font-mono text-[11px] text-muted-foreground">{scan.at.toLocaleTimeString()}</time>

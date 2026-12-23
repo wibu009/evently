@@ -11,20 +11,20 @@ public class PaymentTests : BaseTest
     private const string Reference = "pi_test_123";
     private static readonly DateTime Now = new(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
 
-    private static Payment CreatePayment(decimal amount = 100m) =>
+    private static Payment CreatePayment(decimal amount = 100m, string currency = "USD") =>
         Payment.Create(
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             amount,
-            "USD",
+            currency,
             Provider,
             Now,
             Now.AddMinutes(15));
 
-    private static Payment CreateSucceededPayment(decimal amount = 100m)
+    private static Payment CreateSucceededPayment(decimal amount = 100m, string currency = "USD")
     {
-        Payment payment = CreatePayment(amount);
+        Payment payment = CreatePayment(amount, currency);
         payment.AttachGatewayPayment(Provider, Reference);
         payment.Succeed(Reference, Now);
         payment.ClearDomainEvents();
@@ -198,6 +198,19 @@ public class PaymentTests : BaseTest
         Result result = payment.Refund(30m, Now);
 
         result.Error.Should().Be(PaymentErrors.NotEnoughFunds);
+    }
+
+    [Fact]
+    public void Refund_ShouldFail_WhenTheCurrencyCannotExpressTheAmount()
+    {
+        Payment yen = CreateSucceededPayment(1_000m, "JPY");
+
+        yen.Refund(99.5m, Now).Error.Should().Be(PaymentErrors.RefundHasTooManyDecimals("JPY"));
+        yen.AmountRefunded.GetValueOrDefault().Should().Be(0m);
+        yen.Refund(99m, Now).IsSuccess.Should().BeTrue();
+
+        // An old payment with an odd amount can still be given back in full.
+        CreateSucceededPayment(1_000.5m, "JPY").Refund(1_000.5m, Now).IsSuccess.Should().BeTrue();
     }
 
     [Fact]

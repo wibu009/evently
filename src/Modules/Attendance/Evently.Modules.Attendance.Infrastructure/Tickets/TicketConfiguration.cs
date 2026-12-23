@@ -16,7 +16,10 @@ internal sealed class TicketConfiguration : IEntityTypeConfiguration<Ticket>
 
         builder.HasIndex(t => t.Code).IsUnique();
         
-        builder.HasOne<Attendee>().WithOne().HasForeignKey<Ticket>(t => t.AttendeeId);
-        builder.HasOne<Event>().WithOne().HasForeignKey<Ticket>(t => t.EventId);
+        // Two scanners reading the same ticket at the same moment: only one of them lets the person in.
+        builder.Property(t => t.UsedAtUtc).IsConcurrencyToken();
+
+        builder.HasOne<Attendee>().WithMany().HasForeignKey(t => t.AttendeeId);
+        builder.HasOne<Event>().WithMany().HasForeignKey(t => t.EventId);
     }
 }

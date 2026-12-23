@@ -1,3 +1,4 @@
+using Evently.Common.Domain.Money;
 using FluentValidation;
 
 namespace Evently.Modules.Ticketing.Application.PromoCodes.CreatePromoCode;
@@ -14,7 +15,9 @@ internal sealed class CreatePromoCodeCommandValidator : AbstractValidator<Create
 
         RuleFor(x => x.DiscountValue).GreaterThan(decimal.Zero);
 
-        RuleFor(x => x.Currency).NotEmpty().MaximumLength(3);
+        RuleFor(x => x.Currency)
+            .Must(Currencies.IsSupported)
+            .WithMessage("The currency is not supported");
 
         RuleFor(x => x.MaxRedemptions).GreaterThan(0).When(x => x.MaxRedemptions.HasValue);
 

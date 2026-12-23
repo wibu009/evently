@@ -1,3 +1,4 @@
+using System.Globalization;
 using Evently.Common.Domain;
 
 namespace Evently.Modules.Events.Domain.TicketTypes;
@@ -6,6 +7,23 @@ public static class TicketTypeErrors
 {
     public static Error NotFound(Guid ticketTypeId)
         => Error.NotFound("TicketTypes.NotFound", $"Ticket type with id {ticketTypeId} not found");
+
+    public static Error UnsupportedCurrency(string currency) => Error.Problem("TicketTypes.UnsupportedCurrency", $"Tickets can't be sold in {currency}");
+
+    public static Error CurrencyMismatch(string eventCurrency) => Error.Problem(
+        "TicketTypes.CurrencyMismatch",
+        $"This event sells in {eventCurrency}. All its tiers use one currency.");
+
+    public static Error PriceHasTooManyDecimals(string currency, int decimals) => Error.Problem(
+        "TicketTypes.PriceHasTooManyDecimals",
+        decimals == 0 ? $"Prices in {currency} are whole numbers" : $"Prices in {currency} have at most {decimals} decimals");
+
+    public static Error PriceOutOfRange(decimal lowest, decimal highest, string currency) => Error.Problem(
+        "TicketTypes.PriceOutOfRange",
+        string.Create(CultureInfo.InvariantCulture, $"A paid ticket costs between {lowest:#,0.##} and {highest:#,0.##} {currency}. Use 0 for a free one."));
+
+    /// <summary>The same problem, found while publishing: says which tier to fix.</summary>
+    public static Error InTier(string tierName, Error error) => Error.Problem(error.Code, $"Tier \"{tierName}\": {error.Description}");
 
     public static readonly Error DetailsTooLong = Error.Problem("TicketTypes.DetailsTooLong", "Description is at most 500 characters and zone at most 60");
 

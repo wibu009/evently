@@ -47,7 +47,7 @@ The [demo accounts](#sample-data-and-demo-accounts) are listed below. To code an
 **Fans (Storefront)**
 
 - Browse and search events without an account; guided checkout with a time-limited reservation (15 minutes by default).
-- Promo codes, waiting list for sold-out tickets, order cancellation and refunds.
+- Promo codes, waiting list for sold-out tickets, and refunds: buyers give single tickets back under the rule the organizer chose.
 - Ticket transfer in two steps: the new owner has to accept. The QR code appears 24 hours before the show.
 - "Lock my account" ends every session and sends a link for a new password.
 
@@ -276,8 +276,21 @@ mounted the same way.
   the `dotnet user-secrets` commands in `src/Aspire/Evently.AppHost/Program.cs`.
 - **Organizer gateways**: Stripe through Connect (only the account id is stored) or PayOS (credentials encrypted with
   AES-GCM). A gateway with another merchant account starts after 24 hours, and any owner can stop it before.
-- **Platform fee** (`Ticketing:PlatformFees`): free up to 10,000 of revenue per year, then 2 % plus 0.25 per paid ticket,
-  at most 5 %.
+- **Currencies**: an event sells in one of 20 currencies (`Currencies.cs`). It is suggested from the seller's country and
+  fixed when the event is published. Buyers pay exactly that amount; Evently never converts. A cart and an order hold one
+  currency.
+- **Selling without a matching gateway**: an organizer whose own gateway does not take the event's currency cannot publish
+  paid tickets. Set `Events:Payments:RequireOrganizerConnection` to `true` to also refuse organizers without a gateway.
+- **Platform fee** (`Ticketing:PlatformFees`): 2 % plus a fixed amount per paid ticket, at most 5 %, after a free yearly
+  allowance. The allowance and the fixed amount are set per currency (10,000 and 0.25 in USD) under
+  `Ticketing:PlatformFees:Currencies:{CODE}`. The older top-level amounts stop the service at startup.
+- **Refunds**: the organizer picks a rule per event (none, on request, or automatic until 30, 7 or 1 day before the start).
+  Buyers see it before they pay. A canceled event is always refunded in full; a moved one opens a refund window. When a
+  gateway cannot send money back (PayOS), the organizer pays the buyer and confirms it in Studio. Details:
+  [`docs/order-fulfillment-saga.md`](docs/order-fulfillment-saga.md#refunds).
+- **Stripe webhooks** must deliver `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.canceled`,
+  `charge.refunded`, `refund.created`, `refund.updated`, `refund.failed` and `charge.dispute.created|updated|closed`. A
+  restricted key also needs permission to read disputes.
 - Amounts and stock always come from the database. Webhooks are verified, and the state is read again from the provider.
 
 ## Security
@@ -340,6 +353,8 @@ check these yourself:
   `Payments__InternalApiKey` (the same value as `Ticketing__PaymentsService__InternalApiKey`),
   `Payments__Vault__MasterKeyBase64` and `Payments__Stripe__*`.
 - Mail leaves over TLS: every host with `Email__Smtp__Host` also needs `Email__Smtp__EnableSsl=true`, or it does not start.
+- Before you deploy a version that changes the refund messages, let the outbox tables run empty: stop new orders, wait, then
+  update Ticketing and Payments together.
 - `Cors:AllowedOrigins` lists only your own web addresses.
 - `ForwardedHeaders:KnownProxies` or `KnownNetworks` lists your proxies.
 - The gateway routes are in `appsettings.Development.json` only. Provide `ReverseProxy` routes for your environment, never for

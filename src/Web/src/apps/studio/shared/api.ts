@@ -21,12 +21,14 @@ import type {
   MyOrganization,
   Organization,
   OrganizationFeeAccountOverview,
+  OrderRefunds,
   OrdersPage,
   OrgRole,
   PaymentConnection,
   PaymentProviderOptions,
   PromoCodesPage,
   PublishAttestationPolicy,
+  RefundTask,
   RevenueSummary,
   SalesAllowance,
   SellerAgreementText,
@@ -127,6 +129,9 @@ export const studioEventsApi = {
     endAtUtc?: string | null
   }) => api.post<string>("/events", body),
   update: (eventId: string, body: { title: string; description: string; location: string }) => api.put<void>(`/events/${eventId}`, body),
+  /** Drafts only. The tiers follow, and their prices keep their numbers. */
+  changeCurrency: (eventId: string, currency: string) => api.put<void>(`/events/${eventId}/currency`, { currency }),
+  changeRefundPolicy: (eventId: string, refundPolicy: string) => api.put<void>(`/events/${eventId}/refund-policy`, { refundPolicy }),
   updateAppearance: (eventId: string, body: AppearanceBody) => api.put<void>(`/events/${eventId}/appearance`, body),
   /** Replaces all sections; the array order is the page order. */
   updateContentBlocks: (eventId: string, blocks: ContentBlock[]) => api.put<void>(`/events/${eventId}/content-blocks`, { blocks }),
@@ -194,8 +199,6 @@ export const salesApi = {
   },
   revealBuyerEmail: (organizationId: string, orderId: string) =>
     api.ticketing.post<{ email: string }>(`/organizations/${organizationId}/orders/${orderId}/buyer-email`, {}),
-  /** Finance action; the API asks for a fresh second factor (step-up). */
-  refund: (paymentId: string, amount?: number) => api.payments.put<void>(`/payments/${paymentId}/refund`, { amount: amount ?? null }),
   statement: (organizationId: string, year: number, signal?: AbortSignal) =>
     api.ticketing.get<SellerStatement>(`/organizations/${organizationId}/statements?year=${year}`, signal),
   /** Every sale and refund line of the year (or one month) as CSV. */
@@ -204,6 +207,24 @@ export const salesApi = {
       `/organizations/${organizationId}/ledger.csv?year=${year}${month ? `&month=${month}` : ""}`,
       `evently-ledger-${year}${month ? `-${String(month).padStart(2, "0")}` : ""}.csv`
     )
+}
+
+/** Reading needs access to the sales; everything that moves money asks for a fresh second factor (step-up). */
+export const refundsApi = {
+  tasks: (organizationId: string, signal?: AbortSignal) => api.ticketing.get<RefundTask[]>(`/organizations/${organizationId}/refund-requests`, signal),
+  order: (organizationId: string, orderId: string, signal?: AbortSignal) =>
+    api.ticketing.get<OrderRefunds>(`/organizations/${organizationId}/orders/${orderId}/refunds`, signal),
+  /** Voids these tickets and returns what was paid for them. */
+  tickets: (organizationId: string, orderId: string, ticketIds: string[], reason?: string) =>
+    api.ticketing.post<void>(`/organizations/${organizationId}/orders/${orderId}/refunds`, { ticketIds, reason: reason ?? null }),
+  /** Money only: the buyer keeps the tickets until everything is refunded. */
+  amount: (paymentId: string, amount: number) => api.payments.put<void>(`/payments/${paymentId}/refund`, { amount }),
+  approve: (organizationId: string, refundId: string) =>
+    api.ticketing.put<void>(`/organizations/${organizationId}/refund-requests/${refundId}/approve`, { note: null }),
+  decline: (organizationId: string, refundId: string, note: string) =>
+    api.ticketing.put<void>(`/organizations/${organizationId}/refund-requests/${refundId}/decline`, { note }),
+  /** "I have paid the buyer myself", for gateways that cannot refund. */
+  settle: (paymentId: string, refundId: string) => api.payments.put<void>(`/payments/${paymentId}/refunds/${refundId}/settle`)
 }
 
 export const paymentConnectionsApi = {

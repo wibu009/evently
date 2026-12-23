@@ -34,7 +34,7 @@ internal sealed class OrganizationSalesSnapshotReader(IDbConnectionFactory dbCon
                   WHERE other.organization_id = o.id AND other.id <> e.id AND other.status = 1
                     AND COALESCE(other.end_at_utc, other.start_at_utc) > now())::int AS OtherLiveEvents,
                  COALESCE((SELECT SUM(tt.price * tt.quantity) FROM events.ticket_types tt WHERE tt.event_id = e.id AND tt.price > 0), 0)::numeric(20, 2) AS EventPaidValue,
-                 (SELECT tt.currency FROM events.ticket_types tt WHERE tt.event_id = e.id AND tt.price > 0 ORDER BY tt.price DESC LIMIT 1) AS EventCurrency,
+                 e.currency::text AS EventCurrency,
                  EXISTS (SELECT 1 FROM events.ticket_types tt WHERE tt.event_id = e.id AND tt.price > 0) AS EventHasPaidTiers,
                  COALESCE((SELECT MAX(tt.price) FROM events.ticket_types tt WHERE tt.event_id = e.id), 0) AS MaxTicketPrice
              FROM events.events e

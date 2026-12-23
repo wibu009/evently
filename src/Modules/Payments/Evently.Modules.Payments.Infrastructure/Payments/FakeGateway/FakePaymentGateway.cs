@@ -11,6 +11,8 @@ internal sealed class FakePaymentGateway : IPaymentGateway, IPaymentSimulator
 
     private readonly ConcurrentDictionary<string, FakeIntent> _intents = new(StringComparer.Ordinal);
 
+    private readonly ConcurrentDictionary<string, MoneyBackLedger> _moneyBack = new(StringComparer.Ordinal);
+
     public string Provider => ProviderName;
 
     public Task<GatewaySession> OpenSessionAsync(GatewaySessionRequest request, CancellationToken cancellationToken = default)
@@ -46,8 +48,60 @@ internal sealed class FakePaymentGateway : IPaymentGateway, IPaymentSimulator
         }
     }
 
-    public Task RefundAsync(string transactionReference, decimal amount, string currency, Guid refundId, CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
+    public Task<GatewayRefundResult> RefundAsync(string transactionReference, decimal amount, string currency, Guid refundId, CancellationToken cancellationToken = default)
+    {
+        MoneyBackLedger ledger = _moneyBack.GetOrAdd(transactionReference, _ => new MoneyBackLedger());
+
+        lock (ledger)
+        {
+            if (ledger.RefuseNext is { } refusal)
+            {
+                ledger.RefuseNext = null;
+                return Task.FromResult(refusal);
+            }
+
+            if (ledger.Refunds.Find(r => r.RefundId == refundId) is not { } record)
+            {
+                record = new GatewayRefundRecord($"fake_re_{refundId:N}", refundId, amount, Failed: false);
+                ledger.Refunds.Add(record);
+            }
+
+            return Task.FromResult(new GatewayRefundResult(GatewayRefundOutcome.Accepted, record.Reference));
+        }
+    }
+
+    public Task<GatewayMoneyBack> GetMoneyBackAsync(string transactionReference, CancellationToken cancellationToken = default)
+    {
+        if (!_moneyBack.TryGetValue(transactionReference, out MoneyBackLedger? ledger))
+        {
+            return Task.FromResult(GatewayMoneyBack.None);
+        }
+
+        lock (ledger)
+        {
+            return Task.FromResult(new GatewayMoneyBack([.. ledger.Refunds], ledger.Dispute));
+        }
+    }
+
+    /// <summary>Lets tests play what happens at a real gateway outside Evently.</summary>
+    internal void Simulate(string transactionReference, Action<MoneyBackLedger> change)
+    {
+        MoneyBackLedger ledger = _moneyBack.GetOrAdd(transactionReference, _ => new MoneyBackLedger());
+
+        lock (ledger)
+        {
+            change(ledger);
+        }
+    }
+
+    internal sealed class MoneyBackLedger
+    {
+        public List<GatewayRefundRecord> Refunds { get; } = [];
+
+        public GatewayDispute? Dispute { get; set; }
+
+        public GatewayRefundResult? RefuseNext { get; set; }
+    }
 
     public Task<bool> CompleteAsync(string transactionReference, bool approve, CancellationToken cancellationToken = default)
     {

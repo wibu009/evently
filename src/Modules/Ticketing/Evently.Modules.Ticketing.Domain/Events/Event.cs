@@ -1,4 +1,5 @@
 using Evently.Common.Domain;
+using Evently.Common.Domain.Refunds;
 
 namespace Evently.Modules.Ticketing.Domain.Events;
 
@@ -22,6 +23,34 @@ public sealed class Event : Entity
     /// <summary>Flagged by Evently's screening: visible, but nothing can be bought until staff clear it.</summary>
     public bool SalesHeldForReview { get; private set; }
 
+    /// <summary>What buyers were promised, replicated from the Events module.</summary>
+    public RefundPolicy RefundPolicy { get; private set; }
+
+    /// <summary>When the event last moved by enough to free its earlier buyers from their purchase.</summary>
+    public DateTime? RescheduledAtUtc { get; private set; }
+
+    /// <summary>Until when those buyers get their money back on their own.</summary>
+    public DateTime? RefundWindowUntilUtc { get; private set; }
+
+    /// <summary>The start buyers counted on while the event has only moved by small steps since; null: the current start.</summary>
+    public DateTime? PromisedStartUtc { get; private set; }
+
+    /// <summary>A smaller move (a later door time) is no reason to undo a purchase.</summary>
+    public static readonly TimeSpan SignificantMove = TimeSpan.FromHours(2);
+
+    public static readonly TimeSpan RefundWindow = TimeSpan.FromDays(14);
+
+    /// <summary>Canceled by the organizer or removed by Evently: every buyer gets their money back.</summary>
+    public bool WillNotHappen => Canceled || TakenDown;
+
+    /// <summary>Without an end time an event counts as over a day after its start.</summary>
+    public bool HasEnded(DateTime utcNow) => utcNow >= (EndAtUtc ?? StartAtUtc.AddDays(1));
+
+    /// <summary>Whether tickets can be sold, places that were given back included.</summary>
+    public bool CanResell(DateTime utcNow) => !WillNotHappen && !HasEnded(utcNow);
+
+    public void ChangeRefundPolicy(RefundPolicy policy) => RefundPolicy = policy;
+
     public void HoldSalesForReview() => SalesHeldForReview = true;
 
     public void ReleaseSalesAfterReview() => SalesHeldForReview = false;
@@ -33,7 +62,8 @@ public sealed class Event : Entity
         string description,
         string location,
         DateTime startAtUtc,
-        DateTime? endAtUtc)
+        DateTime? endAtUtc,
+        RefundPolicy refundPolicy = RefundPolicies.Default)
     {
         var @event = new Event
         {
@@ -43,18 +73,33 @@ public sealed class Event : Entity
             Description = description,
             Location = location,
             StartAtUtc = startAtUtc,
-            EndAtUtc = endAtUtc
+            EndAtUtc = endAtUtc,
+            RefundPolicy = refundPolicy
         };
 
         return @event;
     }
     
-    public void Reschedule(DateTime startAtUtc, DateTime? endAtUtc)
+    public void Reschedule(DateTime startAtUtc, DateTime? endAtUtc, DateTime utcNow)
     {
+        if (startAtUtc == StartAtUtc && endAtUtc == EndAtUtc)
+        {
+            return;
+        }
+
+        DateTime promised = PromisedStartUtc ?? StartAtUtc;
+        bool significant = (startAtUtc - promised).Duration() >= SignificantMove;
+        if (significant)
+        {
+            RescheduledAtUtc = utcNow;
+            RefundWindowUntilUtc = utcNow + RefundWindow < startAtUtc ? utcNow + RefundWindow : startAtUtc;
+        }
+
+        PromisedStartUtc = significant ? null : promised;
         StartAtUtc = startAtUtc;
         EndAtUtc = endAtUtc;
 
-        RaiseDomainEvent(new EventRescheduledDomainEvent(Id, startAtUtc, endAtUtc));
+        RaiseDomainEvent(new EventRescheduledDomainEvent(Id, startAtUtc, endAtUtc) { OpensRefunds = significant });
     }
 
     public void UpdateDetails(string title, string description, string location)

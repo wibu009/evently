@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { ArrowRight, BadgePercent, MailWarning, ScanLine, Users } from "lucide-react"
 
 import { useAuthContext } from "@/shared/auth"
+import { useI18n } from "@/shared/i18n"
 import { LogoMark } from "@/shared/brand/logo"
 import { Button } from "@/shared/ui/button"
 import { Input } from "@/shared/ui/input"
@@ -25,6 +26,7 @@ function slugify(name: string): string {
 
 /** First run: open an organization. Free until you sell 10 000 a year; no card needed. */
 export function OnboardingPage() {
+  const { t } = useI18n()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { user, logout } = useAuthContext()
@@ -57,7 +59,7 @@ export function OnboardingPage() {
         <div className="relative">
           <h1 className="text-mega uppercase">Run your own show.</h1>
           <ul className="mt-10 space-y-5 text-lg">
-            <li className="flex gap-4"><BadgePercent className="mt-1 size-6 shrink-0 text-volt" /> Free until you sell 10 000 a year. Then 2% + 0.25 a paid ticket — never more than 5%.</li>
+            <li className="flex gap-4"><BadgePercent className="mt-1 size-6 shrink-0 text-volt" /> {t("studio.currency.feePitch")}</li>
             <li className="flex gap-4"><Users className="mt-1 size-6 shrink-0 text-volt" /> Invite managers, finance and door staff — each sees only what their role needs.</li>
             <li className="flex gap-4"><ScanLine className="mt-1 size-6 shrink-0 text-volt" /> Scan tickets at the door from any phone.</li>
           </ul>

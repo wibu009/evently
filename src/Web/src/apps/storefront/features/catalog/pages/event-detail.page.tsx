@@ -19,7 +19,8 @@ import {
   ShieldCheck,
   Sparkles,
   Ticket,
-  Timer
+  Timer,
+  Undo2
 } from "lucide-react"
 
 import { cartApi } from "@/apps/storefront/features/cart"
@@ -49,6 +50,7 @@ import { VenueSection } from "../event-venue"
 import { formatEventDate, formatMoney } from "@/shared/lib/format"
 import { ApiError, errorMessage } from "@/shared/lib/http"
 import { safeHttpUrl } from "@/shared/lib/safe-url"
+import { RefundPromise } from "@/shared/components/refund-promise"
 import { useI18n } from "@/shared/i18n"
 import { useTheme } from "@/shared/theme"
 import { isHex } from "@/shared/events"
@@ -795,6 +797,11 @@ export function EventDetailPage() {
                 <li className="flex gap-3">
                   <ShieldCheck className="size-4 shrink-0 text-[var(--page-accent,var(--flare))]" /> {t("eventDetail.autoRefund")}
                 </li>
+                {event.ticketTypes.some((tier) => tier.price > 0) && (
+                  <li className="flex gap-3">
+                    <Undo2 className="size-4 shrink-0 text-[var(--page-accent,var(--flare))]" /> <RefundPromise event={event} />
+                  </li>
+                )}
                 <li className="flex gap-3">
                   <Ticket className="size-4 shrink-0 text-[var(--page-accent,var(--flare))]" /> {t("eventDetail.safeTransfer")}
                 </li>

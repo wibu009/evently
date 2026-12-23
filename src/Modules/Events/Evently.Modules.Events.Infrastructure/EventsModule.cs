@@ -12,6 +12,7 @@ using Evently.Common.Presentation.Endpoints;
 using Evently.Modules.Events.Application.Abstractions.Data;
 using Evently.Modules.Events.Application.Abstractions.Events;
 using Evently.Modules.Events.Application.Abstractions.Organizations;
+using Evently.Modules.Events.Application.Abstractions.Payments;
 using Evently.Modules.Events.Domain.Categories;
 using Evently.Modules.Events.Domain.Events;
 using Evently.Modules.Events.Domain.Moderation;
@@ -24,6 +25,7 @@ using Evently.Modules.Events.Infrastructure.Inbox;
 using Evently.Modules.Events.Infrastructure.Moderation;
 using Evently.Modules.Events.Infrastructure.Organizations;
 using Evently.Modules.Events.Infrastructure.Outbox;
+using Evently.Modules.Events.Infrastructure.Payments;
 using Evently.Modules.Events.Infrastructure.TicketTypes;
 using Evently.Modules.Events.Presentation.Events;
 using MassTransit.Configuration;
@@ -92,6 +94,14 @@ public static class EventsModule
         #region Ticket Types
 
         services.AddScoped<ITicketTypeRepository, TicketTypeRepository>();
+
+        #endregion
+
+        #region Payment connections (replica of the Payments module)
+
+        services.AddScoped<IPaymentConnectionReplicaStore, PaymentConnectionReplicaStore>();
+        services.AddScoped<PaidTicketGate>();
+        services.Configure<EventPaymentsOptions>(configuration.GetSection("Events:Payments"));
 
         #endregion
 

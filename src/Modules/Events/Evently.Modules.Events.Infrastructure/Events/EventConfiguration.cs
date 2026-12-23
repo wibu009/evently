@@ -1,4 +1,5 @@
 using Evently.Common.Domain.Design;
+using Evently.Common.Domain.Refunds;
 using Evently.Modules.Events.Domain.Categories;
 using Evently.Modules.Events.Domain.Events;
 using Microsoft.EntityFrameworkCore;
@@ -29,6 +30,16 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
         builder.Property(e => e.TakedownPublicNotice).HasMaxLength(500).IsRequired(false);
         builder.Property(e => e.TakedownLegalBasisRef).HasMaxLength(120).IsRequired(false);
         builder.Property(e => e.FlagReason).HasMaxLength(300).IsRequired(false);
+
+        // A concurrency token: prices, limits and gateways were checked in the currency the handler read. If it changed in
+        // the meantime, publishing must fail instead of putting unchecked prices on sale.
+        builder.Property(e => e.Currency).HasMaxLength(3).IsConcurrencyToken();
+
+        // Likewise for the status: what a draft may still change (refund policy, currency) must not slip in while it is published.
+        builder.Property(e => e.Status).IsConcurrencyToken();
+
+        // Events from before the policy existed let buyers cancel at any time: they keep the closest policy to that.
+        builder.Property(e => e.RefundPolicy).HasDefaultValue(RefundPolicy.OneDay).HasSentinel((RefundPolicy)(-1));
 
         builder.HasIndex(e => new { e.OrganizationId, e.StartAtUtc });
         builder.HasIndex(e => new { e.Status, e.StartAtUtc, e.Id });

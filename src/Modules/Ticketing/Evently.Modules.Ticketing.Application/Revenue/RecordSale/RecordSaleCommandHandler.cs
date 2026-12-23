@@ -47,8 +47,9 @@ internal sealed class RecordSaleCommandHandler(
             return Result.Success();
         }
 
-        List<OrderItem> items = [.. order.OrderItems];
-        IReadOnlyList<decimal> nets = PlatformFeeCalculator.AllocateNet([.. items.Select(i => i.Price)], order.NetPrice);
+        // The same order as TicketShares: a ticket is refunded with exactly the money booked for it here.
+        List<OrderItem> items = [.. order.OrderItems.OrderBy(i => i.Id)];
+        IReadOnlyList<decimal> nets = PlatformFeeCalculator.AllocateNet([.. items.Select(i => i.Price)], order.NetPrice, order.Currency);
 
         var lines = new List<SaleLine>(items.Count);
         for (int i = 0; i < items.Count; i++)
@@ -60,7 +61,7 @@ internal sealed class RecordSaleCommandHandler(
         DateTime utcNow = dateTimeProvider.UtcNow;
         decimal yearGross = await ledger.GetYearGrossAsync(order.OrganizationId, order.Currency, utcNow.Year, cancellationToken);
 
-        IReadOnlyList<LedgerAmounts> amounts = PlatformFeeCalculator.ForSale(feeOptions.Value.ToPolicy(), yearGross, lines);
+        IReadOnlyList<LedgerAmounts> amounts = PlatformFeeCalculator.ForSale(feeOptions.Value.For(order.Currency), yearGross, lines);
 
         ledger.InsertRange(amounts.Select(a => RevenueEntry.Sale(order.OrganizationId, order.Id, a, order.Currency, utcNow)));
 

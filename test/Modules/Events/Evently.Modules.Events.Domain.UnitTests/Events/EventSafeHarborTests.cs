@@ -22,7 +22,8 @@ public class EventSafeHarborTests : BaseTest
             description,
             "123 Main St",
             Now.AddDays(10),
-            Now.AddDays(11)).Value;
+            Now.AddDays(11),
+            "USD").Value;
 
         @event.Publish(Now).IsSuccess.Should().BeTrue();
         @event.ClearDomainEvents();

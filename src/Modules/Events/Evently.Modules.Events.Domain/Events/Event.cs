@@ -1,6 +1,9 @@
 using Evently.Common.Domain;
 using Evently.Common.Domain.Design;
+using Evently.Common.Domain.Money;
+using Evently.Common.Domain.Refunds;
 using Evently.Modules.Events.Domain.Categories;
+using Evently.Modules.Events.Domain.TicketTypes;
 
 #pragma warning disable CA1054 // Image/banner URLs are stored as validated strings by design (EF-mapped value, validated as absolute http(s) at the application boundary).
 
@@ -25,6 +28,15 @@ public sealed class Event : Entity
     public EventStatus Status { get; private set; }
 
     public DateTime? PublishedAtUtc { get; private set; }
+
+    /// <summary>
+    /// ISO code every tier of the event is priced and paid in. Fixed once the event is on sale. The database keeps the
+    /// tiers in step with it (a tier can't be stored in another currency).
+    /// </summary>
+    public string Currency { get; private set; }
+
+    /// <summary>What buyers were promised about refunds. Once on sale it can only become more generous.</summary>
+    public RefundPolicy RefundPolicy { get; private set; }
 
     /// <summary>Name of the place, e.g. "Harbour Hall". <see cref="Location"/> holds the street address.</summary>
     public string? VenueName { get; private set; }
@@ -107,11 +119,17 @@ public sealed class Event : Entity
         string description,
         string location,
         DateTime startAtUtc,
-        DateTime? endAtUtc)
+        DateTime? endAtUtc,
+        string currency)
     {
         if (endAtUtc.HasValue && endAtUtc < startAtUtc)
         {
             return Result.Failure<Event>(EventErrors.EndDatePrecedesStartDate);
+        }
+
+        if (!Currencies.IsSupported(currency))
+        {
+            return Result.Failure<Event>(TicketTypeErrors.UnsupportedCurrency(currency));
         }
 
         var @event = new Event
@@ -124,6 +142,8 @@ public sealed class Event : Entity
             Location = location,
             StartAtUtc = startAtUtc,
             EndAtUtc = endAtUtc,
+            Currency = Currencies.Normalize(currency),
+            RefundPolicy = RefundPolicies.Default,
             Status = EventStatus.Draft
         };
 
@@ -152,6 +172,65 @@ public sealed class Event : Entity
         return Result.Success();
     }
     
+    /// <summary>
+    /// Sells the event in another currency. Only a draft can change: buyers of a published event have seen, and maybe
+    /// paid, its prices.
+    /// </summary>
+    public Result ChangeCurrency(string currency)
+    {
+        if (LegalHold || Status == EventStatus.TakenDown)
+        {
+            return Result.Failure(EventErrors.UnderLegalHold);
+        }
+
+        if (Status != EventStatus.Draft)
+        {
+            return Result.Failure(EventErrors.CurrencyLocked);
+        }
+
+        if (!Currencies.IsSupported(currency))
+        {
+            return Result.Failure(TicketTypeErrors.UnsupportedCurrency(currency));
+        }
+
+        Currency = Currencies.Normalize(currency);
+
+        return Result.Success();
+    }
+
+    /// <summary>Changes the refund promise. People who bought under it keep at least what they were promised.</summary>
+    public Result ChangeRefundPolicy(RefundPolicy refundPolicy)
+    {
+        if (LegalHold || Status == EventStatus.TakenDown)
+        {
+            return Result.Failure(EventErrors.UnderLegalHold);
+        }
+
+        if (Status is EventStatus.Completed or EventStatus.Canceled)
+        {
+            return Result.Failure(EventErrors.CannotUpdate);
+        }
+
+        if (Status == EventStatus.Published && !refundPolicy.IsAtLeastAsGenerousAs(RefundPolicy))
+        {
+            return Result.Failure(EventErrors.RefundPolicyLocked);
+        }
+
+        if (RefundPolicy == refundPolicy)
+        {
+            return Result.Success();
+        }
+
+        RefundPolicy = refundPolicy;
+
+        if (Status == EventStatus.Published)
+        {
+            RaiseDomainEvent(new EventRefundPolicyChangedDomainEvent(Id, refundPolicy));
+        }
+
+        return Result.Success();
+    }
+
     public Result Reschedule(DateTime startAtUtc, DateTime? endAtUtc)
     {
         if (LegalHold || Status == EventStatus.TakenDown)

@@ -25,7 +25,8 @@ internal sealed class CreateEventEndpoint : IEndpoint
                     request.Description,
                     request.Location,
                     request.StartAtUtc,
-                    request.EndAtUtc));
+                    request.EndAtUtc,
+                    request.Currency));
                 return result.Match(Results.Ok, ApiResults.Problem);
             })
             .RequireAuthorization(AppPolicies.Organizer)
@@ -46,5 +47,6 @@ internal sealed class CreateEventEndpoint : IEndpoint
         string Description,
         string Location,
         DateTime StartAtUtc,
-        DateTime? EndAtUtc);
+        DateTime? EndAtUtc,
+        string? Currency = null);
 }

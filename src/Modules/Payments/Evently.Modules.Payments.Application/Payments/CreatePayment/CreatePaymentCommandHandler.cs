@@ -29,7 +29,7 @@ internal sealed class CreatePaymentCommandHandler(
         {
             if (request.Amount <= decimal.Zero)
             {
-                provider = "none";
+                provider = PaymentProviders.None;
                 connectionId = null;
             }
             else
@@ -46,6 +46,14 @@ internal sealed class CreatePaymentCommandHandler(
 
                 provider = resolved.Provider;
                 connectionId = resolved.ConnectionId;
+            }
+        }
+        else
+        {
+            provider = PaymentProviders.FindKey(provider);
+            if (provider is null)
+            {
+                return Result.Failure<Guid>(PaymentErrors.UnknownProvider);
             }
         }
 

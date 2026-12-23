@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { ArrowUpRight, Wallet } from "lucide-react"
 
 import { EmptyState, ErrorState, LoadingState, PageHeader, PaginationControls, StatusBadge } from "@/shared/components/states"
+import { useI18n } from "@/shared/i18n"
 import { formatDateTime, formatMoney } from "@/shared/lib/format"
 import { cn } from "@/shared/lib/utils"
 import { paymentsApi } from "../api"
@@ -11,10 +12,10 @@ import { paymentsApi } from "../api"
 const PAGE_SIZE = 10
 
 /**
- * Read-only payment history. Refunds are never self-served from here: a customer cancels the
- * order (the saga refunds it), and partial refunds are an operator action in Backstage.
+ * Read-only payment history. Tickets are given back on the order itself.
  */
 export function PaymentsPage() {
+  const { t } = useI18n()
   const [page, setPage] = useState(1)
 
   const paymentsQuery = useQuery({
@@ -28,7 +29,7 @@ export function PaymentsPage() {
       <PageHeader
         eyebrow="Your account"
         title="Payments"
-        description="Money in, money back. To get a refund, cancel the order it belongs to."
+        description={t("refunds.paymentsHint")}
       />
 
       {paymentsQuery.isPending ? (

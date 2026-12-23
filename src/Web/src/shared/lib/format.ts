@@ -2,12 +2,13 @@ import { format, formatDistanceToNowStrict } from "date-fns"
 
 import { getActiveLocaleMeta } from "@/shared/i18n"
 
+/** "symbol" and not "narrowSymbol": a Canadian and a US price must not both read "$28". */
 export function formatMoney(amount: number, currency: string, localeOverride?: string): string {
   const locale = localeOverride ?? getActiveLocaleMeta().intlLocale
   return new Intl.NumberFormat(locale, {
     style: "currency",
     currency: currency || "USD",
-    currencyDisplay: "narrowSymbol"
+    currencyDisplay: "symbol"
   }).format(amount)
 }
 

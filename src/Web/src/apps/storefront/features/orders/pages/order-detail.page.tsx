@@ -15,6 +15,7 @@ import { Button } from "@/shared/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog"
 import { Textarea } from "@/shared/ui/textarea"
 import { ordersApi } from "../api"
+import { RefundDialog, RefundStatus, useRefundOptions } from "../refunds"
 import type { FulfillmentState, OrderResponse } from "../types"
 
 const POLL_MS = 2_500
@@ -136,14 +137,11 @@ function CancelDialog({ order }: { order: OrderResponse }) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState("")
-  const paid = order.status === "Paid"
 
   const cancel = useMutation({
     mutationFn: () => ordersApi.cancel(order.id, reason.trim() || undefined),
     onSuccess: () => {
-      toast.success(paid ? "Refund requested" : "Cancellation requested", {
-        description: paid ? "Your money is on its way back; the tickets are voided." : "Your seats are being released."
-      })
+      toast.success("Cancellation requested", { description: "Your seats are being released." })
       setOpen(false)
       setReason("")
       void queryClient.invalidateQueries({ queryKey: ["order", order.id] })
@@ -156,16 +154,14 @@ function CancelDialog({ order }: { order: OrderResponse }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
-          {paid ? "Cancel & refund" : "Cancel order"}
+          Cancel order
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl font-extrabold tracking-tight">{paid ? "Refund this order?" : "Cancel this order?"}</DialogTitle>
+          <DialogTitle className="font-display text-2xl font-extrabold tracking-tight">Cancel this order?</DialogTitle>
           <DialogDescription className="leading-relaxed">
-            {paid
-              ? "You’ll be refunded in full, the tickets are voided and the seats go back on sale. A second factor may be requested."
-              : "Your reserved seats are released and the payment window closes. This can’t be undone."}
+            Your reserved seats are released and the payment window closes. This can’t be undone.
           </DialogDescription>
         </DialogHeader>
         <Textarea placeholder="Reason (optional)" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -174,7 +170,7 @@ function CancelDialog({ order }: { order: OrderResponse }) {
             Keep it
           </Button>
           <Button variant="destructive" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
-            {cancel.isPending ? "Working…" : paid ? "Refund" : "Cancel order"}
+            {cancel.isPending ? "Working…" : "Cancel order"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -204,6 +200,8 @@ export function OrderDetailPage() {
     enabled: order !== undefined && order.status !== "Pending"
   })
 
+  const refundOptions = useRefundOptions(order).data
+
   const orderItems = order?.orderItems ?? []
   const tickets = ticketsQuery.data ?? []
   const { lookup } = useTicketTypeInfo(
@@ -215,10 +213,12 @@ export function OrderDetailPage() {
   if (orderQuery.isError || !order) return <ErrorState error={orderQuery.error} onRetry={() => void orderQuery.refetch()} />
 
   const awaitingPayment = order.status === "Pending" && (order.fulfillmentState ?? "AwaitingPayment") === "AwaitingPayment"
-  const canCancel = order.status === "Pending" || order.status === "Paid"
   const net = order.totalPrice - order.discountAmount
-  const steps = stepsFor(order, tickets.length)
-  const voided = order.status === "Refunded" || order.fulfillmentState === "Refunding"
+  const allVoided = order.status === "Refunded" || order.fulfillmentState === "Refunding"
+  // The refund options only list tickets that still work.
+  const isVoided = (ticketId: string) =>
+    allVoided || (order.status === "Paid" && refundOptions !== undefined && !refundOptions.tickets.some((t) => t.ticketId === ticketId))
+  const steps = stepsFor(order, tickets.filter((t) => !isVoided(t.id)).length)
 
   return (
     <div>
@@ -244,7 +244,8 @@ export function OrderDetailPage() {
               </Link>
             </Button>
           )}
-          {canCancel && <CancelDialog order={order} />}
+          {order.status === "Pending" && <CancelDialog order={order} />}
+          {order.status === "Paid" && refundOptions && <RefundDialog order={order} options={refundOptions} />}
         </div>
       </header>
 
@@ -280,7 +281,7 @@ export function OrderDetailPage() {
                     codeVisibleFromUtc={ticket.codeVisibleFromUtc}
                     ticketTypeName={info.name}
                     event={info.event}
-                    voided={voided}
+                    voided={isVoided(ticket.id)}
                     className="animate-rise"
                     style={{ animationDelay: `${Math.min(i, 6) * 60}ms` }}
                   />
@@ -296,6 +297,7 @@ export function OrderDetailPage() {
 
         <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
           {awaitingPayment && <PaymentPanel orderId={order.id} />}
+          {refundOptions && <RefundStatus options={refundOptions} />}
 
           <div className="rounded-lg border-2 border-border-strong bg-card">
             <p className="border-b-2 border-border-strong p-5 font-display text-2xl font-extrabold tracking-tight uppercase">Receipt</p>

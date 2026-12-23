@@ -16,12 +16,16 @@ using Evently.Modules.Ticketing.Application.Abstractions.Notifications;
 using Evently.Modules.Ticketing.Application.Abstractions.Organizations;
 using Evently.Modules.Ticketing.Application.Abstractions.Payments;
 using Evently.Modules.Ticketing.Application.Carts;
+using Evently.Modules.Ticketing.Application.Events;
 using Evently.Modules.Ticketing.Application.Orders;
+using Evently.Modules.Ticketing.Application.Refunds;
+using Evently.Modules.Ticketing.Application.Refunds.Notifications;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Payments;
 using Evently.Modules.Ticketing.Domain.PromoCodes;
+using Evently.Modules.Ticketing.Domain.Refunds;
 using Evently.Modules.Ticketing.Domain.Revenue;
 using Evently.Modules.Ticketing.Application.Revenue;
 using Evently.Modules.Ticketing.Application.Tickets;
@@ -38,6 +42,7 @@ using Evently.Modules.Ticketing.Infrastructure.Organizations;
 using Evently.Modules.Ticketing.Infrastructure.Outbox;
 using Evently.Modules.Ticketing.Infrastructure.Payments;
 using Evently.Modules.Ticketing.Infrastructure.PromoCodes;
+using Evently.Modules.Ticketing.Infrastructure.Refunds;
 using Evently.Modules.Ticketing.Infrastructure.Revenue;
 using Evently.Modules.Ticketing.Infrastructure.WaitingList;
 using Evently.Modules.Ticketing.Infrastructure.Notifications;
@@ -121,7 +126,13 @@ public static class TicketingModule
 
         services.AddScoped<IOrderPaymentReplicaStore, OrderPaymentReplicaStore>();
         services.AddScoped<IPaymentConnectionReplicaStore, PaymentConnectionReplicaStore>();
-        services.Configure<TicketingPaymentsOptions>(configuration.GetSection(TicketingPaymentsOptions.SectionName));
+        services
+            .AddOptions<TicketingPaymentsOptions>()
+            .Bind(configuration.GetSection(TicketingPaymentsOptions.SectionName))
+            .Validate(
+                o => o.PlatformProviderKey is not null,
+                $"{TicketingPaymentsOptions.SectionName}:DefaultPlatformProvider must be Fake or Stripe.")
+            .ValidateOnStart();
         services.AddHttpClient<IPaymentsServiceClient, HttpPaymentsServiceClient>((sp, client) =>
         {
             TicketingPaymentsOptions options = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<TicketingPaymentsOptions>>().Value;
@@ -154,8 +165,10 @@ public static class TicketingModule
         services.AddScoped<ISellerFeeAccountRepository, SellerFeeAccountRepository>();
         services.AddOptions<PlatformFeeOptions>()
             .Bind(configuration.GetSection("Ticketing:PlatformFees"))
-            .Validate(o => o.FreeRevenueThresholdPerYear >= 0 && o.Rate is >= 0 and < 1 && o.FixedPerPaidTicket >= 0 && o.CapRate is >= 0 and < 1,
-                "Ticketing:PlatformFees is out of range")
+            .Validate(o => o.IsInRange(), "Ticketing:PlatformFees is out of range or names an unsupported currency")
+            .Validate(
+                o => !o.UsesMovedSettings(),
+                "Ticketing:PlatformFees:FreeRevenueThresholdPerYear and FixedPerPaidTicket are set per currency now: use Ticketing:PlatformFees:Currencies:{code}")
             .ValidateOnStart();
 
         #endregion
@@ -163,6 +176,14 @@ public static class TicketingModule
         #region Ticket transfers
 
         services.AddScoped<ITicketTransferRepository, TicketTransferRepository>();
+
+        services.AddScoped<IOrderRefundRepository, OrderRefundRepository>();
+
+        services.AddScoped<OrderRefunder>();
+
+        services.AddScoped<EventOrderCloser>();
+
+        services.AddScoped<RefundNotices>();
         services.Configure<TransferOptions>(configuration.GetSection("Ticketing:Transfers"));
         services
             .AddOptions<TicketCodeOptions>()

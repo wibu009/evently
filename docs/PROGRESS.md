@@ -629,6 +629,76 @@ Convenience first: fans get no extra code to type, and organizers sign in again 
 - Pinned until their parents ask for them: `Microsoft.Bcl.Cryptography` 11.0.1, `YamlDotNet` 18.1.2 (security fixes).
 - No schema change: every `DbContext` matches its last migration.
 
+## Fixed: paid checkout with the default Compose and Aspire settings (2026-12-23)
+- `PAYMENTS_PROVIDER=Fake` (also `Stripe`) reached Payments as written, was stored that way and then never matched the gateway
+  key `fake`: every paid order through the platform gateway could not be paid.
+- Payments turns the provider into its key before storing it and refuses one that does not exist (`PaymentProviders`).
+  Ticketing accepts `Fake` or `Stripe` in any letter case and refuses anything else at startup.
+- Tests: `PaymentFlowTests`, `TicketingPaymentsOptionsTests`; the Ticketing test host now uses the Compose spelling.
+- No data change: the rows stored as `Fake` never had a gateway session, so no money moved. Their orders expire as usual.
+
+## Done: one currency per event (2026-12-23)
+
+- `Common.Domain/Money/Currencies.cs` is the allowlist: 20 currencies with their decimals and lowest price. The web copy is
+  `shared/lib/currencies.ts`; a test compares the two.
+- `Event.Currency` is suggested from the seller's country, can change while the event is a draft
+  (`PUT /events/{id}/currency`) and is locked by publishing. Tiers follow it; a composite foreign key enforces it.
+- Carts and orders hold one currency. Fixed promo codes only apply to their own currency, percentages to every one.
+- Fee allowance, fixed fee and starter-plan limits exist per currency (`PlatformFeePolicy`, `modules.ticketing.json`).
+- Publishing re-checks every price, and refuses paid tickets when the organizer's own gateway does not take the currency
+  (replica `events.payment_connections`).
+- Migration `Event_Currency` keeps every row. It was rehearsed twice on a copy of the development database.
+- Sample data uses local currencies on a fresh database; an existing one keeps its USD events.
+
+| Threat | Control | Test |
+|---|---|---|
+| Pay a high price in a weak currency by mixing tickets | Cart, `Order.AddItem` and checkout refuse a second currency | `OrderCurrencyTests` |
+| Send another currency or price from a modified client | Tier currency must equal the event's; amounts come from the database | `EventCurrencyTests` |
+| Change the currency while the event is being published | Draft-only conditional write plus a concurrency token | `EventCurrencyTests` (race) |
+| Change another organization's event | `IEventScoped` with `ManageEvents`; a foreign id answers 404 | `EventCurrencyTests` (isolation) |
+| Skip the fee through a currency without a plan | Allowlist only; every currency has a plan, checked at startup | `PlatformFeeOptionsTests` |
+| Charge or refund 100 times too much (no-decimal currencies) | Amounts must fit the currency's decimals | `CurrencyMinorUnitsTests`, `PaymentTests` |
+
+Verify: `dotnet test` for Events, Ticketing and Payments, then create a VND event in Studio, buy a ticket and cancel the event.
+
+Open:
+- The per-currency fee amounts are proposals and need a business review.
+- Prices are not shown in the buyer's own currency yet.
+
+## Done: refunds for every case (2026-12-23)
+
+- Rules and cases: `docs/order-fulfillment-saga.md`, section Refunds. `Common.Domain/Refunds/RefundPolicy.cs` holds the
+  five rules. New events start with "automatic until 7 days before"; existing ones got "1 day before".
+- Ticketing: `Refunds/` (buyer request, organizer refund, answer, history), `OrderRefunder` works under a lock on the order.
+  Payments: `PaymentRefund` with retries, disputes, dashboard refunds and "the seller pays". Attendance: a refunded ticket
+  is voided and the door says so; a used ticket is reported back to Ticketing.
+- Web: rule selector in the event editor, rule on the event page and in the cart, "Give back tickets" on the order,
+  "Refunds to handle" and a refund dialog under Sales in Studio.
+- Fixed on the way: Attendance kept only one ticket per event and per attendee (two wrong unique indexes; the migration
+  queues the lost messages again); two people changing the same thing at once now get 409 instead of 500; tiers added after publishing
+  reach Ticketing; an old Stripe connection learns new currencies on its next sync.
+- Migrations `Event_Refund_Policy`, `Order_Refunds`, `Payment_Refunds`, `Ticket_Voiding`: additive apart from the two
+  indexes. Rehearsed on a copy of the development database with equal counts and sums.
+
+| Threat | Control | Test |
+|---|---|---|
+| Refund twice, or more than was paid, by parallel or repeated calls | Row lock on order and payment, one refund id, cap at the rest | `RefundLifecycleTests`, `RefundMoneyTests` |
+| Give back another buyer's ticket, or choose the amount | Order and tickets checked against the caller, 404 otherwise; the amount is never taken from the request | `BuyerRefundTests` |
+| Use the ticket and take the money | A refund voids the ticket at the door; a used one needs the organizer | `VoidTicketTests`, `BuyerRefundRulesTests` |
+| Sell with a generous rule, then tighten it | Published events only accept a more generous rule | `EventRefundPolicyTests` |
+| Refund during a bank dispute, so the seller pays twice | Refunds wait while a dispute is open | `RefundLifecycleTests` |
+| Forged webhook "refunded" | Signature, then the state is read from the gateway | `RefundLifecycleTests` |
+| Staff without finance rights, or another organization, moves money | `ManageFinance` plus a recent second factor; audited; 404 for foreign ids | `OrganizerRefundTests`, `RefundLifecycleTests` |
+
+Verify: `dotnet test` for Ticketing, Payments, Events and Attendance; then buy two tickets, give one back, and refund the
+other from Studio.
+
+Open:
+- Not tried against real Stripe or PayOS accounts.
+- The door learns of new and refunded tickets with a delay of up to about 15 seconds (outbox and inbox intervals).
+- The storefront header is about 20 px too wide on a 390 px phone when signed in; it was so before this change.
+- The cases under "Not covered" in `docs/order-fulfillment-saga.md`.
+
 ## Decision: multi-tenancy
 Marketplace with SaaS-style organizer side. **Logical multi-tenancy**: shared DB + shared schema,
 `organization_id` on seller data, enforced by one pipeline behavior per module, isolation tests,

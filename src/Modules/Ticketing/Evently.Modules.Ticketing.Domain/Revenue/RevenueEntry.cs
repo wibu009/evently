@@ -34,7 +34,7 @@ public sealed class RevenueEntry
 
     public Guid SourceId { get; private init; }
 
-    /// <summary>Tickets sold (sale) or taken back (full refund: negative; partial refund: 0).</summary>
+    /// <summary>Tickets sold (sale) or given back (refund: negative, 0 when the buyer keeps the tickets).</summary>
     public decimal Quantity { get; private init; }
 
     public decimal Gross { get; private init; }
@@ -65,7 +65,7 @@ public sealed class RevenueEntry
         OccurredAtUtc = utcNow
     };
 
-    public static RevenueEntry Refund(RevenueEntry sale, Guid refundId, decimal gross, decimal fee, bool final, DateTime utcNow) => new()
+    public static RevenueEntry Refund(RevenueEntry sale, Guid refundId, decimal gross, decimal fee, decimal returnedTickets, DateTime utcNow) => new()
     {
         Id = Guid.CreateVersion7(),
         OrganizationId = sale.OrganizationId,
@@ -75,7 +75,7 @@ public sealed class RevenueEntry
         TicketTypeId = sale.TicketTypeId,
         Kind = RevenueEntryKind.Refund,
         SourceId = refundId,
-        Quantity = final ? -sale.Quantity : decimal.Zero,
+        Quantity = -returnedTickets,
         Gross = gross,
         Fee = fee,
         Net = gross - fee,
@@ -94,7 +94,8 @@ public interface IRevenueLedgerRepository
     /// <summary>Gross (sales minus refunds) of the organization in <paramref name="year"/>, in <paramref name="currency"/>.</summary>
     Task<decimal> GetYearGrossAsync(Guid organizationId, string currency, int year, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<RevenueEntry>> GetSaleEntriesAsync(Guid orderId, CancellationToken cancellationToken = default);
+    /// <summary>The sale and every refund booked for an order.</summary>
+    Task<IReadOnlyList<RevenueEntry>> GetEntriesAsync(Guid orderId, CancellationToken cancellationToken = default);
 
     void InsertRange(IEnumerable<RevenueEntry> entries);
 }

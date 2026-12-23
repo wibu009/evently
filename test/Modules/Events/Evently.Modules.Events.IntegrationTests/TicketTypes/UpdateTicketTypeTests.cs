@@ -15,7 +15,7 @@ public class UpdateTicketTypeTests(IntegrationTestWebAppFactory factory) : BaseI
         // Arrange
         var command = new UpdateTicketTypePriceCommand(
                 CommandHelpers.ActorId,
-                Guid.CreateVersion7(), Faker.Random.Decimal());
+                Guid.CreateVersion7(), 25m);
 
         // Act
         Result result = await Sender.Send(command);
@@ -34,7 +34,7 @@ public class UpdateTicketTypeTests(IntegrationTestWebAppFactory factory) : BaseI
 
         var command = new UpdateTicketTypePriceCommand(
                 CommandHelpers.ActorId,
-                ticketTypeId, Faker.Random.Decimal());
+                ticketTypeId, 25m);
 
         // Act
         Result result = await Sender.Send(command);

@@ -63,7 +63,9 @@ export function TicketPass({
       </div>
 
       <div className="flex items-center gap-4 px-5 pb-5">
-        {code ? (
+        {voided ? (
+          <p className="text-sm font-bold">{t("customer.ticketVoid")}</p>
+        ) : code ? (
           <>
             <TicketQr code={code} className="size-24 shrink-0" />
             <div className="min-w-0">

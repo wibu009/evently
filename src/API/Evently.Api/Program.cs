@@ -1,3 +1,4 @@
+using Evently.Common.Infrastructure.Data;
 using Evently.Common.Security;
 using Evently.Api.Extensions;
 using Evently.Api.Middleware;
@@ -45,6 +46,7 @@ if (builder.Environment.IsDevelopment())
 }
 
 // Other Setup
+builder.Services.AddExceptionHandler<ConcurrencyExceptionHandler>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddCors();

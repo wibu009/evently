@@ -67,7 +67,7 @@ export function OverviewPage() {
             <Stat label="You keep" value={main ? formatMoney(main.net, main.currency) : "—"} hint={main ? `Fees ${formatMoney(main.fees, main.currency)}` : undefined} />
             <Stat
               label="Free allowance left"
-              value={main ? formatMoney(main.freeAllowanceRemaining, main.currency) : revenue.data ? formatMoney(revenue.data.feePlan.freeRevenueThresholdPerYear, "USD") : "—"}
+              value={main ? formatMoney(main.freeAllowanceRemaining, main.currency) : revenue.data ? formatMoney(revenue.data.feePlan.freeRevenueThresholdPerYear, revenue.data.feePlan.currency) : "—"}
               hint="Sales below it pay no platform fee"
             />
           </>

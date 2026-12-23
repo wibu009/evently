@@ -2,6 +2,7 @@ using Evently.Common.Application.EventBus;
 using Evently.Common.Application.Exceptions;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
+using Evently.Common.Domain.Refunds;
 using Evently.Modules.Events.Application.Events.GetEvent;
 using Evently.Modules.Events.Domain.Events;
 using Evently.Modules.Events.IntegrationEvents;
@@ -44,7 +45,8 @@ internal sealed class EventPublishedDomainEventHandler(ISender sender, IEventBus
                     MaxPerOrder = t.MaxPerOrder
                 })])
             {
-                SalesHeldForReview = domainEvent.SalesHeldForReview
+                SalesHeldForReview = domainEvent.SalesHeldForReview,
+                RefundPolicy = (int)Enum.Parse<RefundPolicy>(result.Value.RefundPolicy)
             },
             cancellationToken);
     }

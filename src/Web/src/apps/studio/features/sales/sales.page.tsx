@@ -1,21 +1,19 @@
 import { useState } from "react"
 import { Link } from "react-router"
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { CircleDollarSign, Download, Eye, FileText, Info, Undo2 } from "lucide-react"
+import { CircleDollarSign, Download, Eye, FileText, Info } from "lucide-react"
 
 import { EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from "@/shared/components/states"
 import { Button } from "@/shared/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog"
-import { Input } from "@/shared/ui/input"
-import { Label } from "@/shared/ui/label"
 import { useI18n } from "@/shared/i18n"
 import { formatDateTime, formatMoney } from "@/shared/lib/format"
 import { errorMessage } from "@/shared/lib/http"
 import { cn } from "@/shared/lib/utils"
 import { organizationsApi, salesApi } from "../../shared/api"
 import { useCurrentOrg, useOrg } from "../../shared/org-context"
-import type { CurrencyRevenue, OrganizationOrder, RevenueSummary } from "../../shared/types"
+import type { CurrencyRevenue, FeePlan as FeePlanTerms, OrganizationOrder } from "../../shared/types"
+import { RefundDialog, RefundTasks } from "./refunds"
 import { lastThirtyDays, WINDOW_DAYS } from "./sales-chart"
 
 function Bars({ days, currency }: { days: CurrencyRevenue["days"]; currency: string }) {
@@ -50,58 +48,13 @@ function Bars({ days, currency }: { days: CurrencyRevenue["days"]; currency: str
   )
 }
 
-function FeePlan({ plan }: { plan: RevenueSummary["feePlan"] }) {
+function FeePlan({ plan }: { plan: FeePlanTerms }) {
   return (
     <p className="flex items-start gap-2 text-xs text-muted-foreground">
       <Info className="mt-0.5 size-3.5 shrink-0" />
-      Free until {formatMoney(plan.freeRevenueThresholdPerYear, "USD")} gross a year, then {(plan.rate * 100).toFixed(0)}% + {formatMoney(plan.fixedPerPaidTicket, "USD")} per paid ticket,
+      Free until {formatMoney(plan.freeRevenueThresholdPerYear, plan.currency)} gross a year, then {(plan.rate * 100).toFixed(0)}% + {formatMoney(plan.fixedPerPaidTicket, plan.currency)} per paid ticket,
       never more than {(plan.capRate * 100).toFixed(0)}% of a ticket. Free tickets never pay a fee; refunds return the fee too.
     </p>
-  )
-}
-
-function RefundDialog({ order, onDone }: { order: OrganizationOrder; onDone: () => void }) {
-  const [open, setOpen] = useState(false)
-  const [amount, setAmount] = useState("")
-  const value = amount.trim() ? Number(amount) : undefined
-  const valid = value === undefined || (value > 0 && value <= order.refundable)
-
-  const refund = useMutation({
-    mutationFn: () => salesApi.refund(order.paymentId!, value),
-    onSuccess: () => {
-      toast.success("Refund sent", { description: "The buyer is notified; a full refund also voids their tickets." })
-      setOpen(false)
-      onDone()
-    },
-    onError: (error) => toast.error(errorMessage(error, "Refund failed"))
-  })
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
-        <Undo2 /> Refund
-      </Button>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Refund {order.buyerName}</DialogTitle>
-          <DialogDescription>
-            Up to {formatMoney(order.refundable, order.currency)}. Leave empty for a full refund (tickets are voided and go back on sale). You’ll confirm with your second factor.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-1.5">
-          <Label htmlFor="refund-amount">Amount ({order.currency})</Label>
-          <Input id="refund-amount" type="number" min={0.01} step="0.01" max={order.refundable} placeholder={`Full: ${order.refundable}`} value={amount} onChange={(e) => setAmount(e.target.value)} />
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)}>
-            Cancel
-          </Button>
-          <Button variant="destructive" disabled={!valid || refund.isPending} onClick={() => refund.mutate()}>
-            {refund.isPending ? "Refunding…" : value ? `Refund ${formatMoney(value, order.currency)}` : "Refund in full"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   )
 }
 
@@ -135,7 +88,6 @@ function BuyerEmail({ organizationId, order }: { organizationId: string; order: 
 function Orders() {
   const org = useCurrentOrg()
   const { can } = useOrg()
-  const queryClient = useQueryClient()
   const [eventId, setEventId] = useState("")
   const events = useQuery({ queryKey: ["org-events", org.id], queryFn: ({ signal }) => organizationsApi.events(org.id, signal) })
   const orders = useInfiniteQuery({
@@ -145,10 +97,6 @@ function Orders() {
     getNextPageParam: (last) => last.nextCursor
   })
   const rows = orders.data?.pages.flatMap((p) => p.items) ?? []
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ["org-orders", org.id] })
-    void queryClient.invalidateQueries({ queryKey: ["revenue", org.id] })
-  }
 
   return (
     <section className="mt-12">
@@ -192,12 +140,12 @@ function Orders() {
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">{formatDateTime(o.createdAtUtc)}</td>
                   <td className="px-4 py-3">
-                    <StatusBadge status={o.paymentStatus === "PartiallyRefunded" ? "Partially refunded" : o.status} />
+                    <StatusBadge status={o.paymentStatus === "PartiallyRefunded" ? "PartiallyRefunded" : o.status} />
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">{o.tickets}</td>
                   <td className="px-4 py-3 text-right font-mono tabular-nums">{formatMoney(o.total - o.discount, o.currency)}</td>
                   <td className="px-4 py-3 text-right font-mono text-muted-foreground tabular-nums">{formatMoney(o.platformFee, o.currency)}</td>
-                  <td className="sticky right-0 bg-card shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.5)] md:static md:shadow-none px-4 py-3 text-right">{can("ManageFinance") && o.paymentId && o.refundable > 0 && <RefundDialog order={o} onDone={refresh} />}</td>
+                  <td className="sticky right-0 bg-card shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.5)] md:static md:shadow-none px-4 py-3 text-right">{can("ManageFinance") && o.status === "Paid" && o.tickets > 0 && <RefundDialog order={o} />}</td>
                 </tr>
               ))}
             </tbody>
@@ -333,7 +281,7 @@ export function SalesPage() {
                 <div className="h-3 overflow-hidden rounded-full border-2 border-border-strong">
                   <div
                     className="h-full bg-sky"
-                    style={{ width: `${Math.min(100, (current.gross / revenue.data.feePlan.freeRevenueThresholdPerYear) * 100)}%` }}
+                    style={{ width: `${Math.min(100, (current.gross / current.feePlan.freeRevenueThresholdPerYear) * 100)}%` }}
                   />
                 </div>
                 <p className="mt-2 text-sm">
@@ -346,7 +294,7 @@ export function SalesPage() {
                   )}
                 </p>
               </div>
-              <FeePlan plan={revenue.data.feePlan} />
+              <FeePlan plan={current.feePlan} />
             </div>
           </div>
 
@@ -379,6 +327,8 @@ export function SalesPage() {
           </section>
         </>
       )}
+
+      <RefundTasks />
 
       <Statements year={year} />
 

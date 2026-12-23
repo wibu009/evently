@@ -334,6 +334,7 @@ export const en = {
     organizersEyebrow: "For organizers",
     organizersTitle: "Run your events without fighting the ticketing tool",
     ticketsDesc: "Your passes live here. The QR appears 24 hours before the show. Can’t make it? Send the ticket to a friend.",
+    ticketVoid: "This ticket is no longer valid",
     qrFrom: "Your QR code appears on {{at}}",
     qrWhy: "Your ticket is safe. We show the code close to the show so nobody can copy it.",
     lockTitle: "Someone else in your account?",
@@ -348,7 +349,132 @@ export const en = {
     lockDoneNoEmail: "We could not send the email. Choose “Forgot password” on the sign-in page and enter {{email}}.",
     lockDoneButton: "Got it"
   },
+  refunds: {
+    title: "Refunds",
+    working: "Working…",
+    cancel: "Cancel",
+    partlyRefunded: "Part of this order was already refunded, so {{amount}} is left to pay back.",
+    ticketCount: "Tickets: {{count}}",
+    reasonGiven: "Reason: {{reason}}",
+    noteGiven: "Organizer: {{note}}",
+    paymentsHint: "Money in, money back. To give tickets back, open the order.",
+    promise: {
+      until: "Plans changed? Full refund until {{at}}.",
+      onRequest: "Plans changed? Ask the organizer for a refund.",
+      none: "No refunds unless the event is canceled or moved to another date."
+    },
+    policy: {
+      label: "Refunds for buyers",
+      None: "No refunds",
+      OnRequest: "I decide on every request",
+      ThirtyDays: "Automatic until 30 days before the start",
+      SevenDays: "Automatic until 7 days before the start",
+      OneDay: "Automatic until 1 day before the start",
+      hint: "Buyers see this before they pay. After the deadline they can still ask, and you decide. If you cancel the event, everyone gets their money back.",
+      hintPublished: "The event is on sale, so you can only make this more generous.",
+      changed: "Refund rule saved"
+    },
+    status: {
+      Requested: "Waiting for the organizer",
+      Declined: "Declined",
+      Processing: "On its way",
+      SellerMustPay: "Paid by the organizer directly",
+      Completed: "Refunded",
+      Superseded: "Settled by another refund"
+    },
+    origin: {
+      Buyer: "Returned by the buyer",
+      Organizer: "Refunded by the organizer",
+      EventCanceled: "Event canceled",
+      EventTakenDown: "Event removed by Evently",
+      LatePayment: "Payment arrived too late",
+      Gateway: "Refunded in the payment provider",
+      Dispute: "Taken back by the bank"
+    },
+    why: {
+      used: "Already used at the door. Only the organizer can refund it.",
+      transferred: "You gave this ticket to someone else. Only the organizer can refund it.",
+      noRefunds: "The organizer doesn't offer refunds for this event.",
+      tooLate: "It's too late to give this ticket back."
+    },
+    blocked: {
+      notReady: "Your tickets are still being issued. You can give them back in a moment.",
+      dispute: "Your bank is checking this payment. Refunds are on hold until it has decided.",
+      pending: "The organizer has your request. Your tickets keep working until they answer."
+    },
+    buyer: {
+      open: "Give back tickets",
+      ask: "Ask for a refund",
+      title: "Give back tickets",
+      automatic: "You get back everything you paid for the selected tickets. They stop working right away.",
+      needsAnswer: "The organizer decides on this refund. Your tickets keep working until they answer.",
+      organizerDecides: "The organizer decides",
+      automaticUntil: "Refunded automatically until {{at}}",
+      reason: "Reason (optional)",
+      keep: "Keep my tickets",
+      confirm: "Refund {{amount}}",
+      send: "Ask for {{amount}}",
+      started: "Your refund has started",
+      startedDesc: "The money goes back to the way you paid.",
+      requested: "Request sent",
+      requestedDesc: "We'll email you as soon as the organizer answers.",
+      processingHint: "We are sending the money back to the way you paid.",
+      completedHint: "Banks usually need 5 to 10 days to show it.",
+      sellerPays: "Your payment method can't take the money back, so {{seller}} pays you directly. Contact: {{contact}}",
+      sellerPaysUnknown: "Your payment method can't take the money back, so the organizer pays you directly."
+    },
+    organizer: {
+      open: "Refund",
+      title: "Refund {{name}}",
+      description: "The money goes back to the way the buyer paid, and they get an email. You'll confirm with your second factor.",
+      modeLabel: "What to refund",
+      byTicket: "Take back tickets",
+      byAmount: "Only money",
+      byTicketHint: "The tickets stop working and go back on sale.",
+      byAmountHint: "For goodwill, such as a worse seat. The tickets keep working unless you return everything.",
+      selectAll: "Select all",
+      selectNone: "Select none",
+      returned: "Given back",
+      used: "Used at the door",
+      transferred: "Passed on to someone else",
+      reason: "Reason, the buyer reads it (optional)",
+      amount: "Amount in {{currency}} (up to {{max}})",
+      dispute: "The buyer's bank is checking this payment. Refunding now could cost you the money twice, so it has to wait.",
+      confirm: "Refund {{amount}}",
+      sent: "Refund started",
+      sentDesc: "The buyer gets an email."
+    },
+    tasks: {
+      title: "Refunds to handle",
+      description: "Answer requests soon: a buyer who hears nothing often asks their bank for the money instead.",
+      requestHint: "The buyer asked for this after your automatic deadline.",
+      manualHint: "Your payment provider can't send this refund. Pay the buyer yourself, then confirm it here.",
+      approve: "Refund",
+      decline: "Decline",
+      note: "Why? The buyer reads this.",
+      sendDecline: "Send answer",
+      settle: "I have paid the buyer",
+      approved: "Refund started",
+      declined: "Answer sent",
+      settled: "Marked as paid. The buyer gets an email."
+    }
+  },
   studio: {
+    door: {
+      voided: "Ticket was refunded"
+    },
+    currency: {
+      label: "Currency",
+      hint: "Suggested from your seller country. Buyers see and pay exactly this currency; nothing is converted.",
+      hintWithTiers: "Changing it keeps the numbers of your prices, nothing is converted: check every tier afterwards.",
+      locked: "Fixed, because the event has been published.",
+      changed: "Currency changed. Check your prices.",
+      feePitch: "Free until you sell about US$10,000 a year (or as much in your currency). Then 2% plus about US$0.25 a paid ticket, never more than 5%.",
+      priceIn: "Price ({{currency}})",
+      priceTooLow: "A paid ticket costs at least {{price}}. Use 0 for a free one.",
+      promoPercent: "A percentage works for all your events, whatever they sell in.",
+      promoFixed: "A fixed amount only works for events that sell in {{currency}}."
+    },
     team: {
       exitScheduled: "Owner access ends on {{at}}",
       exitScheduledDesc: "Every owner was told by email and can stop it until then.",

@@ -4,15 +4,16 @@ import { toast } from "sonner"
 import { Gift, ImagePlus, MapPin, Plus, Save, Sparkles, Star, Trash2 } from "lucide-react"
 
 import type { EventDetail, TicketPerk, TicketTypeResponse } from "@/shared/events"
-import { MediaFrame } from "@/shared/events"
+import { allowedPolicies, MediaFrame, type RefundPolicy } from "@/shared/events"
 import { Button } from "@/shared/ui/button"
 import { Input } from "@/shared/ui/input"
 import { Label } from "@/shared/ui/label"
 import { Textarea } from "@/shared/ui/textarea"
 import { errorMessage } from "@/shared/lib/http"
+import { CURRENCIES, currencyLabel, currencyStep, isSellablePrice, lowestPrice } from "@/shared/lib/currencies"
 import { formatDateTimeInput, formatMoney, normalizeDateTimeInput } from "@/shared/lib/format"
 import { safeHttpUrl } from "@/shared/lib/safe-url"
-import { useI18n } from "@/shared/i18n"
+import { useI18n, type TranslationKey } from "@/shared/i18n"
 import { cn } from "@/shared/lib/utils"
 import { categoriesApi, studioEventsApi, studioTiersApi, type PerkBody } from "../../shared/api"
 import { PageDesigner } from "../../shared/page-designer"
@@ -399,11 +400,12 @@ function TierEditor({ eventId, tier }: { eventId: string; tier: TicketTypeRespon
       <div className="grid gap-4 border-t-2 border-dashed border-border p-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="space-y-1.5">
           <Label>Price ({tier.currency})</Label>
-          <Input type="number" min={0} step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} />
+          <Input type="number" min={0} step={currencyStep(tier.currency)} value={price} onChange={(e) => setPrice(e.target.value)} />
+          <PriceWarning price={price} currency={tier.currency} />
         </div>
         <div className="space-y-1.5">
           <Label>Usual price (shows a discount)</Label>
-          <Input type="number" min={0} step="0.01" value={compareAt} onChange={(e) => setCompareAt(e.target.value)} placeholder="—" />
+          <Input type="number" min={0} step={currencyStep(tier.currency)} value={compareAt} onChange={(e) => setCompareAt(e.target.value)} placeholder="—" />
         </div>
         <div className="space-y-1.5">
           <Label>Zone / area</Label>
@@ -457,29 +459,119 @@ function TierEditor({ eventId, tier }: { eventId: string; tier: TicketTypeRespon
   )
 }
 
+/** Shown before the server refuses it: gateways don't charge tiny amounts, and a changed currency keeps the old numbers. */
+function PriceWarning({ price, currency }: { price: string; currency: string }) {
+  const { t } = useI18n()
+  if (price === "" || isSellablePrice(Number(price), currency)) return null
+
+  return (
+    <p role="alert" className="text-xs font-medium text-destructive">
+      {t("studio.currency.priceTooLow", { price: formatMoney(lowestPrice(currency), currency) })}
+    </p>
+  )
+}
+
+/** One currency for the whole event. It can change until the event goes on sale. */
+function EventCurrency({ event }: { event: EventDetail }) {
+  const { t } = useI18n()
+  const change = useEventMutation(event.id, (code: string) => studioEventsApi.changeCurrency(event.id, code), t("studio.currency.changed"))
+  const isDraft = event.status === "Draft"
+
+  return (
+    <div className="mb-5 max-w-xl space-y-1.5">
+      <Label htmlFor="ev-currency">{t("studio.currency.label")}</Label>
+      {isDraft ? (
+        <select
+          id="ev-currency"
+          value={change.isPending ? change.variables : event.currency}
+          disabled={change.isPending}
+          onChange={(e) => change.mutate(e.target.value)}
+          aria-describedby="ev-currency-hint"
+          className="h-10 w-full rounded-md border-2 border-input bg-background px-3 text-sm"
+        >
+          {!CURRENCIES.some((c) => c.code === event.currency) && <option value={event.currency}>{event.currency}</option>}
+          {CURRENCIES.map((c) => (
+            <option key={c.code} value={c.code}>
+              {currencyLabel(c.code)}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <p id="ev-currency" className="text-sm font-bold">
+          {currencyLabel(event.currency)}
+        </p>
+      )}
+      <p id="ev-currency-hint" className="text-xs text-muted-foreground">
+        {t(!isDraft ? "studio.currency.locked" : event.ticketTypes.length > 0 ? "studio.currency.hintWithTiers" : "studio.currency.hint")}
+      </p>
+    </div>
+  )
+}
+
+const POLICY_LABEL = {
+  None: "refunds.policy.None",
+  OnRequest: "refunds.policy.OnRequest",
+  ThirtyDays: "refunds.policy.ThirtyDays",
+  SevenDays: "refunds.policy.SevenDays",
+  OneDay: "refunds.policy.OneDay"
+} as const satisfies Record<RefundPolicy, TranslationKey>
+
+/** Buyers see it before they pay. Once on sale it can only become more generous. */
+function EventRefundPolicy({ event }: { event: EventDetail }) {
+  const { t } = useI18n()
+  const change = useEventMutation(event.id, (policy: string) => studioEventsApi.changeRefundPolicy(event.id, policy), t("refunds.policy.changed"))
+  const editable = event.status === "Draft" || event.status === "Published"
+
+  return (
+    <div className="mb-5 max-w-xl space-y-1.5">
+      <Label htmlFor="ev-refund-policy">{t("refunds.policy.label")}</Label>
+      <select
+        id="ev-refund-policy"
+        value={change.isPending ? change.variables : event.refundPolicy}
+        disabled={!editable || change.isPending}
+        onChange={(e) => change.mutate(e.target.value)}
+        aria-describedby="ev-refund-policy-hint"
+        className="h-10 w-full rounded-md border-2 border-input bg-background px-3 text-sm"
+      >
+        {allowedPolicies(event.refundPolicy, event.status !== "Draft").map((policy) => (
+          <option key={policy} value={policy}>
+            {t(POLICY_LABEL[policy])}
+          </option>
+        ))}
+      </select>
+      <p id="ev-refund-policy-hint" className="text-xs text-muted-foreground">
+        {t(event.status === "Draft" ? "refunds.policy.hint" : "refunds.policy.hintPublished")}
+      </p>
+    </div>
+  )
+}
+
 export function TicketsSection({ event }: { event: EventDetail }) {
+  const { t } = useI18n()
   const [name, setName] = useState("")
   const [price, setPrice] = useState("")
-  const [currency, setCurrency] = useState(event.ticketTypes[0]?.currency ?? "USD")
+  const currency = event.currency
   const [quantity, setQuantity] = useState("")
-  const plan = useSalesAllowance(event.organizationId, event.id, currency.toUpperCase())
+  const plan = useSalesAllowance(event.organizationId, event.id, currency)
   const queryClient = useQueryClient()
   const create = useEventMutation(
     event.id,
-    () => studioTiersApi.create({ eventId: event.id, name: name.trim(), price: Number(price), currency: currency.toUpperCase(), quantity: Number(quantity) }),
+    () => studioTiersApi.create({ eventId: event.id, name: name.trim(), price: Number(price), currency, quantity: Number(quantity) }),
     "Tier added"
   )
   const overPlan = exceedsPlan(plan.data, Number(price), Number(quantity), currency)
 
   return (
     <Section title="Ticket tiers" description="Each tier is a price, a zone and what’s included.">
+      <EventCurrency event={event} />
+      <EventRefundPolicy event={event} />
       <div className="space-y-3">
         {event.ticketTypes.map((tier) => (
           <TierEditor key={tier.ticketTypeId} eventId={event.id} tier={tier} />
         ))}
       </div>
       <form
-        className="mt-5 grid gap-3 rounded-lg border-2 border-dashed border-border p-4 sm:grid-cols-[2fr_1fr_6rem_1fr_auto]"
+        className="mt-5 grid gap-3 rounded-lg border-2 border-dashed border-border p-4 sm:grid-cols-[2fr_1fr_1fr_auto]"
         onSubmit={(e) => {
           e.preventDefault()
           create.mutate(undefined, {
@@ -493,10 +585,20 @@ export function TicketsSection({ event }: { event: EventDetail }) {
         }}
       >
         <Input aria-label="Tier name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Early bird" />
-        <Input aria-label="Price" type="number" min={0} step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Price" />
-        <Input aria-label="Currency" maxLength={3} value={currency} onChange={(e) => setCurrency(e.target.value)} className="font-mono uppercase" />
+        <div className="space-y-1.5">
+          <Input
+            aria-label={t("studio.currency.priceIn", { currency })}
+            type="number"
+            min={0}
+            step={currencyStep(currency)}
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            placeholder={t("studio.currency.priceIn", { currency })}
+          />
+          <PriceWarning price={price} currency={currency} />
+        </div>
         <Input aria-label="Tickets" type="number" min={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="How many" />
-        <Button type="submit" disabled={create.isPending || !name.trim() || price === "" || !quantity || overPlan}>
+        <Button type="submit" disabled={create.isPending || !name.trim() || price === "" || !quantity || overPlan || !isSellablePrice(Number(price), currency)}>
           <Plus /> Add tier
         </Button>
       </form>

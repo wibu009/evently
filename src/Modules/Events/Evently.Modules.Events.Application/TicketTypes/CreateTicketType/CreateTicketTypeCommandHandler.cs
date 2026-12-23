@@ -1,7 +1,9 @@
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
+using Evently.Common.Domain.Money;
 using Evently.Modules.Events.Application.Abstractions.Data;
 using Evently.Modules.Events.Application.Abstractions.Organizations;
+using Evently.Modules.Events.Application.Abstractions.Payments;
 using Evently.Modules.Events.Domain.Events;
 using Evently.Modules.Events.Domain.TicketTypes;
 
@@ -11,6 +13,7 @@ internal sealed class CreateTicketTypeCommandHandler(
     IEventRepository eventRepository,
     ITicketTypeRepository ticketTypeRepository,
     IOrganizationSalesSnapshotReader salesSnapshotReader,
+    PaidTicketGate paidTicketGate,
     IUnitOfWork unitOfWork)
     : ICommandHandler<CreateTicketTypeCommand, Guid>
 {
@@ -28,6 +31,22 @@ internal sealed class CreateTicketTypeCommandHandler(
             return Result.Failure<Guid>(EventErrors.UnderLegalHold);
         }
 
+        // The client names the currency its price is meant in: a stale form must not sell 20 USD as 20 VND.
+        if (!Currencies.AreSame(request.Currency, @event.Currency))
+        {
+            return Result.Failure<Guid>(TicketTypeErrors.CurrencyMismatch(@event.Currency));
+        }
+
+        // It goes on sale at once, so it needs what publishing would have asked for.
+        if (@event.Status == EventStatus.Published && request.Price > decimal.Zero)
+        {
+            Result payable = await paidTicketGate.CheckAsync(@event, cancellationToken);
+            if (payable.IsFailure)
+            {
+                return Result.Failure<Guid>(payable.Error);
+            }
+        }
+
         OrganizationSalesSnapshot? snapshot = await salesSnapshotReader.ForEventAsync(@event.Id, cancellationToken);
         if (snapshot is not null)
         {
@@ -35,18 +54,23 @@ internal sealed class CreateTicketTypeCommandHandler(
                 snapshot,
                 publishing: false,
                 request.Price > 0 ? request.Price * request.Quantity : 0,
-                request.Currency);
+                @event.Currency);
             if (withinLimits.IsFailure)
             {
                 return Result.Failure<Guid>(withinLimits.Error);
             }
         }
 
-        var ticketType = TicketType.Create(@event, request.Name, request.Price, request.Currency, request.Quantity);
-        ticketTypeRepository.Insert(ticketType);
+        Result<TicketType> ticketType = TicketType.Create(@event, request.Name, request.Price, request.Quantity);
+        if (ticketType.IsFailure)
+        {
+            return Result.Failure<Guid>(ticketType.Error);
+        }
+
+        ticketTypeRepository.Insert(ticketType.Value);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return ticketType.Id;
+        return ticketType.Value.Id;
     }
 }

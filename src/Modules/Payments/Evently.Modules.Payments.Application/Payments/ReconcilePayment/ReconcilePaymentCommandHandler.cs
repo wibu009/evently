@@ -2,6 +2,7 @@ using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Payments.Application.Abstractions.Payments;
 using Evently.Modules.Payments.Application.Payments.ApplyGatewayState;
+using Evently.Modules.Payments.Application.Payments.SyncMoneyBack;
 using Evently.Modules.Payments.Domain.Payments;
 using MediatR;
 
@@ -60,6 +61,17 @@ internal sealed class ReconcilePaymentCommandHandler(
         try
         {
             state = await resolved.Gateway.GetStateAsync(payment.TransactionReference, cancellationToken);
+
+            // A message about a payment that is already settled is about money going back.
+            if (request.TransactionReference is not null && payment.Status == PaymentStatus.Succeeded)
+            {
+                GatewayMoneyBack moneyBack = await resolved.Gateway.GetMoneyBackAsync(payment.TransactionReference, cancellationToken);
+                Result synced = await sender.Send(new SyncMoneyBackCommand(payment.Id, moneyBack), cancellationToken);
+                if (synced.IsFailure)
+                {
+                    return Result.Failure<PaymentStatusResponse>(synced.Error);
+                }
+            }
         }
         catch (GatewayAuthenticationException exception)
         {

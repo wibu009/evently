@@ -74,11 +74,27 @@ internal sealed class StripeDirectGateway(
         }
     }
 
-    public async Task RefundAsync(string transactionReference, decimal amount, string currency, Guid refundId, CancellationToken cancellationToken = default)
+    public async Task<GatewayRefundResult> RefundAsync(string transactionReference, decimal amount, string currency, Guid refundId, CancellationToken cancellationToken = default)
     {
         try
         {
-            await _inner.RefundAsync(transactionReference, amount, currency, refundId, cancellationToken);
+            return await _inner.RefundAsync(transactionReference, amount, currency, refundId, cancellationToken);
+        }
+        catch (StripeException ex) when (ex.HttpStatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        {
+            throw new GatewayAuthenticationException(ex.Message, ex);
+        }
+        catch (StripeException ex) when ((int)ex.HttpStatusCode >= 500)
+        {
+            throw new GatewayUnavailableException(ex.Message, ex);
+        }
+    }
+
+    public async Task<GatewayMoneyBack> GetMoneyBackAsync(string transactionReference, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await _inner.GetMoneyBackAsync(transactionReference, cancellationToken);
         }
         catch (StripeException ex) when (ex.HttpStatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
@@ -180,6 +196,7 @@ internal sealed class StripeDirectGateway(
                 PaymentIntent intent => intent.Id,
                 Charge charge => charge.PaymentIntentId,
                 Refund refund => refund.PaymentIntentId,
+                Dispute dispute => dispute.PaymentIntentId,
                 _ => null
             };
 

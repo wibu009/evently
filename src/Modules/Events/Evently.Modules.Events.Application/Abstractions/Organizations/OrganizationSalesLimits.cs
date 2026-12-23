@@ -7,7 +7,7 @@ namespace Evently.Modules.Events.Application.Abstractions.Organizations;
 /// <summary>Where an organization (and optionally one of its events) stands against the sales limits.</summary>
 /// <param name="OtherLiveEvents">Events on sale now, not counting the event of the snapshot.</param>
 /// <param name="EventPaidValue">Face value of the event's paid tiers (price × quantity).</param>
-/// <param name="EventCurrency">Currency of the event's paid tiers, when it has any.</param>
+/// <param name="EventCurrency">Currency the event sells in; null for a snapshot without an event.</param>
 /// <param name="CompletedPaidEvents">Paid events of the organization that ran to the end (not canceled or taken down).</param>
 /// <param name="SellerReady">The organization has a legal seller profile and accepted the current seller agreement.</param>
 /// <param name="EventHasPaidTiers">At least one tier of the event costs money.</param>

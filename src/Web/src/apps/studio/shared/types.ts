@@ -1,3 +1,4 @@
+import type { RefundHistoryItem } from "@/shared/components/refund-history"
 import type { OrganizationEventListStyle, PageAppearanceFields } from "@/shared/events"
 
 export type OrgRole = "Owner" | "Manager" | "Finance" | "DoorStaff"
@@ -99,7 +100,16 @@ export interface PromoCodesPage {
 export interface RevenueSummary {
   year: number
   currencies: CurrencyRevenue[]
-  feePlan: { freeRevenueThresholdPerYear: number; rate: number; fixedPerPaidTicket: number; capRate: number }
+  /** In the usual currency of the seller's country; every currency with sales carries its own plan. */
+  feePlan: FeePlan
+}
+
+export interface FeePlan {
+  currency: string
+  freeRevenueThresholdPerYear: number
+  rate: number
+  fixedPerPaidTicket: number
+  capRate: number
 }
 
 export interface CurrencyRevenue {
@@ -110,6 +120,7 @@ export interface CurrencyRevenue {
   refunded: number
   ticketsSold: number
   freeAllowanceRemaining: number
+  feePlan: FeePlan
   events: { eventId: string; title: string; gross: number; fees: number; net: number; ticketsSold: number }[]
   days: { date: string; gross: number; net: number; ticketsSold: number }[]
 }
@@ -131,6 +142,43 @@ export interface OrganizationOrder {
   platformFee: number
 }
 
+export interface OrderRefunds {
+  orderId: string
+  paymentId: string | null
+  currency: string
+  paid: number
+  refundable: number
+  disputeOpen: boolean
+  ticketsIssued: boolean
+  tickets: {
+    ticketId: string
+    ticketType: string
+    eventTitle: string
+    amount: number
+    returned: boolean
+    used: boolean
+    transferred: boolean
+  }[]
+  history: RefundHistoryItem[]
+}
+
+/** Something an organizer has to do about a refund. */
+export interface RefundTask {
+  refundId: string
+  orderId: string
+  paymentId: string | null
+  status: "Requested" | "SellerMustPay" | string
+  eventTitle: string
+  buyerName: string
+  /** Masked, like in the order list. */
+  buyerEmail: string
+  tickets: number
+  amount: number
+  currency: string
+  reason: string | null
+  createdAtUtc: string
+}
+
 export interface OrdersPage {
   items: OrganizationOrder[]
   nextCursor: string | null
@@ -147,7 +195,7 @@ export interface AuditEntry {
 }
 
 export interface CheckInResult {
-  outcome: "CheckedIn" | "Duplicate" | "WrongEvent" | "Invalid" | "NotFound" | string
+  outcome: "CheckedIn" | "Duplicate" | "Voided" | "WrongEvent" | "Invalid" | "NotFound" | string
   attendeeId: string | null
   eventId: string | null
 }

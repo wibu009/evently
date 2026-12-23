@@ -4,6 +4,8 @@ import { Ban, Plus } from "lucide-react"
 import { toast } from "sonner"
 
 import { EmptyState, ErrorState, LoadingState, PageHeader, PaginationControls, StatusBadge } from "@/shared/components/states"
+import { useI18n } from "@/shared/i18n"
+import { CURRENCIES, currencyLabel, currencyStep } from "@/shared/lib/currencies"
 import { formatDateTime, formatMoney } from "@/shared/lib/format"
 import { errorMessage } from "@/shared/lib/http"
 import { Button } from "@/shared/ui/button"
@@ -11,6 +13,7 @@ import { Input } from "@/shared/ui/input"
 import { Label } from "@/shared/ui/label"
 import { promoCodesApi } from "../../shared/api"
 import { useCurrentOrg } from "../../shared/org-context"
+import { useSalesAllowance } from "../../shared/sales-plan"
 import type { PromoCode as PromoCodeResponse } from "../../shared/types"
 
 const PAGE_SIZE = 20
@@ -19,12 +22,13 @@ interface Draft {
   code: string
   kind: "Percentage" | "FixedAmount"
   value: string
-  currency: string
+  /** Null until the organizer picks one: the currency they usually sell in. */
+  currency: string | null
   maxRedemptions: string
   validUntil: string
 }
 
-const emptyDraft: Draft = { code: "", kind: "Percentage", value: "10", currency: "USD", maxRedemptions: "", validUntil: "" }
+const emptyDraft: Draft = { code: "", kind: "Percentage", value: "10", currency: null, maxRedemptions: "", validUntil: "" }
 
 function describe(promo: PromoCodeResponse) {
   return promo.discountType === "Percentage" ? `${promo.discountValue}% off` : `${formatMoney(promo.discountValue, promo.currency)} off`
@@ -41,6 +45,9 @@ export function PromoCodesPage() {
   const org = useCurrentOrg()
   const [page, setPage] = useState(1)
   const [draft, setDraft] = useState<Draft>(emptyDraft)
+  const { t } = useI18n()
+  const usualCurrency = useSalesAllowance(org.id).data?.currency ?? CURRENCIES[0].code
+  const currency = draft.currency ?? usualCurrency
 
   const promoQuery = useQuery({
     queryKey: ["promo-codes", org.id, page],
@@ -64,7 +71,7 @@ export function PromoCodesPage() {
         code: draft.code,
         discountType: draft.kind === "Percentage" ? 0 : 1,
         discountValue: value,
-        currency: draft.currency,
+        currency,
         maxRedemptions: draft.maxRedemptions ? Number(draft.maxRedemptions) : null,
         validFromUtc: new Date().toISOString(),
         validUntilUtc: draft.validUntil ? new Date(draft.validUntil).toISOString() : null
@@ -121,8 +128,22 @@ export function PromoCodesPage() {
             </select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="value">{draft.kind === "Percentage" ? "Percent" : `Amount (${draft.currency})`}</Label>
-            <Input id="value" type="number" min="0.01" step="0.01" value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} />
+            <Label htmlFor="value">{draft.kind === "Percentage" ? "Percent" : `Amount (${currency})`}</Label>
+            <Input id="value" type="number" min={draft.kind === "Percentage" ? "0.01" : currencyStep(currency)} step={draft.kind === "Percentage" ? "0.01" : currencyStep(currency)} value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} />
+            {draft.kind === "FixedAmount" && (
+              <select
+                aria-label={t("studio.currency.label")}
+                value={currency}
+                onChange={(e) => setDraft({ ...draft, currency: e.target.value })}
+                className="h-10 w-full rounded-md border-2 border-input bg-card px-2 text-sm"
+              >
+                {CURRENCIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {currencyLabel(c.code)}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="max">Max uses</Label>
@@ -132,6 +153,9 @@ export function PromoCodesPage() {
             <Label htmlFor="until">Valid until</Label>
             <Input id="until" type="datetime-local" value={draft.validUntil} onChange={(e) => setDraft({ ...draft, validUntil: e.target.value })} />
           </div>
+          <p className="text-xs text-muted-foreground md:col-span-6">
+            {t(draft.kind === "Percentage" ? "studio.currency.promoPercent" : "studio.currency.promoFixed", { currency })}
+          </p>
           <div className="md:col-span-6">
             <Button type="submit" disabled={!valid || create.isPending}>
               <Plus /> Create code

@@ -2,6 +2,7 @@ using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Events.Application.Abstractions.Data;
 using Evently.Modules.Events.Application.Abstractions.Organizations;
+using Evently.Modules.Events.Application.Abstractions.Payments;
 using Evently.Modules.Events.Domain.Events;
 using Evently.Modules.Events.Domain.TicketTypes;
 
@@ -11,6 +12,7 @@ internal sealed class UpdateTicketTypePriceCommandHandler(
     ITicketTypeRepository ticketTypeRepository,
     IEventRepository eventRepository,
     IOrganizationSalesSnapshotReader salesSnapshotReader,
+    PaidTicketGate paidTicketGate,
     IUnitOfWork unitOfWork)
     : ICommandHandler<UpdateTicketTypePriceCommand>
 {
@@ -29,6 +31,15 @@ internal sealed class UpdateTicketTypePriceCommandHandler(
             return Result.Failure(EventErrors.UnderLegalHold);
         }
 
+        if (@event is { Status: EventStatus.Published } && request.Price > decimal.Zero && ticketType.Price == decimal.Zero)
+        {
+            Result payable = await paidTicketGate.CheckAsync(@event, cancellationToken);
+            if (payable.IsFailure)
+            {
+                return payable;
+            }
+        }
+
         // Raising a price raises the value on sale: it counts against the plan like a new tier.
         decimal oldValue = ticketType.Price > 0 ? ticketType.Price * ticketType.Quantity : 0;
         decimal newValue = request.Price > 0 ? request.Price * ticketType.Quantity : 0;
@@ -41,7 +52,11 @@ internal sealed class UpdateTicketTypePriceCommandHandler(
             }
         }
 
-        ticketType.UpdatePrice(request.Price);
+        Result updated = ticketType.UpdatePrice(request.Price);
+        if (updated.IsFailure)
+        {
+            return updated;
+        }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

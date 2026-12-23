@@ -135,7 +135,7 @@ internal sealed class RefundOrderPaymentInternalEndpoint : IEndpoint
                 }
 
                 Result result = await sender.Send(
-                    new RefundOrderPaymentCommand(orderId, request?.Reason),
+                    new RefundOrderPaymentCommand(orderId, request?.Reason, request?.RefundId, request?.Amount),
                     cancellationToken);
 
                 return result.Match(Results.NoContent, ApiResults.Problem);
@@ -145,5 +145,5 @@ internal sealed class RefundOrderPaymentInternalEndpoint : IEndpoint
             .WithName("Internal Refund Order Payment");
     }
 
-    internal sealed record Request(string? Reason = null);
+    internal sealed record Request(string? Reason = null, Guid? RefundId = null, decimal? Amount = null);
 }

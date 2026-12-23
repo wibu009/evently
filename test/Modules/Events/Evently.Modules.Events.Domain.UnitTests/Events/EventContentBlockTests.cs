@@ -18,7 +18,8 @@ public class EventContentBlockTests : BaseTest
         "An evening by the water",
         "1 Harbour Road",
         Now.AddDays(10),
-        null).Value;
+        null,
+        "USD").Value;
 
     private static EventContentItem Item(
         string title = "The Night Shift",

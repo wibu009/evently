@@ -11,9 +11,9 @@ internal sealed class TicketTypeRepository(EventsDbContext context) : ITicketTyp
         return await context.TicketTypes.SingleOrDefaultAsync(t => t.Id == id, cancellationToken);
     }
 
-    public async Task<bool> ExistsAsync(Guid eventId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<TicketType>> GetForEventAsync(Guid eventId, CancellationToken cancellationToken = default)
     {
-        return await context.TicketTypes.AnyAsync(t => t.EventId == eventId, cancellationToken);
+        return await context.TicketTypes.AsNoTracking().Where(t => t.EventId == eventId).ToListAsync(cancellationToken);
     }
 
     public void Insert(TicketType ticketType)

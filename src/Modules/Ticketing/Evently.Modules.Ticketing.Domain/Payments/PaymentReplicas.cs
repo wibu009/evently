@@ -47,6 +47,9 @@ public sealed class OrderPaymentReplica
 
     public DateTime? RefundedAtUtc { get; private set; }
 
+    /// <summary>The buyer's bank is deciding on a chargeback: nobody refunds until it has.</summary>
+    public bool DisputeOpen { get; private set; }
+
     public bool IsFullyRefunded => AmountRefunded >= Amount;
 
     public decimal RefundableAmount => Status == PaymentStatus.Succeeded ? Amount - (AmountRefunded ?? decimal.Zero) : decimal.Zero;
@@ -130,6 +133,8 @@ public interface IOrderPaymentReplicaStore
         bool isFullyRefunded,
         DateTime refundedAtUtc,
         CancellationToken cancellationToken);
+
+    Task ApplyDisputeAsync(Guid paymentId, bool isOpen, CancellationToken cancellationToken);
 
     Task MarkCanceledAsync(
         Guid paymentId,

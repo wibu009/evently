@@ -24,7 +24,8 @@ public class EventTests : BaseTest
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
             startsAtUtc,
-            endsAtUtc);
+            endsAtUtc,
+            "USD");
 
         // Assert
         result.Error.Should().Be(EventErrors.EndDatePrecedesStartDate);
@@ -45,7 +46,8 @@ public class EventTests : BaseTest
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
             startsAtUtc,
-            null);
+            null,
+            "USD");
 
         Event @event = result.Value;
 
@@ -69,7 +71,8 @@ public class EventTests : BaseTest
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
             startsAtUtc,
-            null);
+            null,
+            "USD");
 
         Event @event = result.Value;
 
@@ -97,7 +100,8 @@ public class EventTests : BaseTest
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
             startsAtUtc,
-            null);
+            null,
+            "USD");
 
         Event @event = result.Value;
 
@@ -125,7 +129,8 @@ public class EventTests : BaseTest
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
             startsAtUtc,
-            null);
+            null,
+            "USD");
 
         Event @event = result.Value;
 
@@ -153,7 +158,8 @@ public class EventTests : BaseTest
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
             startsAtUtc,
-            null);
+            null,
+            "USD");
 
         Event @event = result.Value;
 
@@ -181,7 +187,8 @@ public class EventTests : BaseTest
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
             startsAtUtc,
-            null);
+            null,
+            "USD");
 
         Event @event = result.Value;
 
@@ -208,7 +215,8 @@ public class EventTests : BaseTest
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
             startsAtUtc,
-            null);
+            null,
+            "USD");
 
         Event @event = result.Value;
 

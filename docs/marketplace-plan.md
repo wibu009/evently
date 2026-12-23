@@ -52,7 +52,8 @@ the last line of defense. No database/schema/deployment per org (only for specia
 Defaults (configurable in the Console, applied per org per calendar year):
 
 - **Free** until the org's ticket revenue reaches a **threshold** (default USD 10,000/year).
-- Above it: **2% + USD 0.25 per paid ticket**, capped at **5% of the ticket price**; free tickets pay nothing.
+  Each currency has its own allowance and its own count; nothing is converted.
+- Above it: **2% + USD 0.25 per paid ticket** (a round local amount in other currencies), capped at **5% of the ticket price**; free tickets pay nothing.
 - The **organizer pays** the fee (deducted from proceeds); fans see the org's price. ("Pass fee to buyer" is
   a later option.)
 - Every paid order writes a **revenue ledger** entry (gross, fee, net); refunds write matching negative entries

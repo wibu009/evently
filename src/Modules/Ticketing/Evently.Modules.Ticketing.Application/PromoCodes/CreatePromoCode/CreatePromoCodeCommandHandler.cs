@@ -1,6 +1,7 @@
 using Evently.Common.Application.Clock;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
+using Evently.Common.Domain.Money;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
 using Evently.Modules.Ticketing.Domain.PromoCodes;
 
@@ -34,7 +35,7 @@ internal sealed class CreatePromoCodeCommandHandler(
             normalizedCode,
             discountType,
             request.DiscountValue,
-            request.Currency.ToUpperInvariant(),
+            Currencies.Normalize(request.Currency),
             request.MaxRedemptions,
             request.ValidFromUtc ?? dateTimeProvider.UtcNow,
             request.ValidUntilUtc);

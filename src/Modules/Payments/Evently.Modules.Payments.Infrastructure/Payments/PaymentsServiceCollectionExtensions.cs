@@ -1,4 +1,6 @@
+using Evently.Common.Infrastructure.Scheduling;
 using Evently.Modules.Payments.Application.Abstractions.Payments;
+using Evently.Modules.Payments.Application.Payments.RefundPayment;
 using Evently.Modules.Payments.Domain.Payments;
 using Evently.Modules.Payments.Infrastructure.Payments.FakeGateway;
 using Evently.Modules.Payments.Infrastructure.Payments.Resilience;
@@ -29,6 +31,11 @@ internal static class PaymentsServiceCollectionExtensions
         {
             client.Timeout = TimeSpan.FromSeconds(10);
         });
+
+        services.AddScoped<IPaymentRefundRepository, PaymentRefundRepository>();
+        services.AddScoped<RefundEmails>();
+        services.Configure<RefundsOptions>(configuration.GetSection("Payments:Refunds"));
+        services.AddRecurringJob<ProcessDueRefundsJob>(sp => sp.GetRequiredService<IOptions<RefundsOptions>>().Value.IntervalInSeconds);
 
         services.AddScoped<IPaymentConnectionRepository, PaymentConnectionRepository>();
         services.AddScoped<IPaymentGatewayResolver, PaymentGatewayResolver>();

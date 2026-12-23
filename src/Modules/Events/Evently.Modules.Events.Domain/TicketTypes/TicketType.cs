@@ -1,5 +1,6 @@
 using Evently.Common.Domain;
 using Evently.Common.Domain.Design;
+using Evently.Common.Domain.Money;
 using Evently.Modules.Events.Domain.Events;
 
 #pragma warning disable CA1054 // Background image URLs are stored as validated strings by design (EF-mapped value, validated as absolute http(s) at the application boundary).
@@ -46,20 +47,26 @@ public sealed class TicketType :Entity
 
     public const int MaxPerks = 12;
     
-    public static TicketType Create(
+    /// <summary>A new tier, priced in the currency of its event.</summary>
+    public static Result<TicketType> Create(
         Event @event,
         string name,
         decimal price,
-        string currency,
         decimal quantity)
     {
+        Result validPrice = TicketPrice.Check(price, @event.Currency);
+        if (validPrice.IsFailure)
+        {
+            return Result.Failure<TicketType>(validPrice.Error);
+        }
+
         var ticketType = new TicketType
         {
             Id = Guid.CreateVersion7(),
             EventId = @event.Id,
             Name = name,
             Price = price,
-            Currency = currency,
+            Currency = @event.Currency,
             Quantity = quantity
         };
         
@@ -68,16 +75,24 @@ public sealed class TicketType :Entity
         return ticketType;
     }
 
-    public void UpdatePrice(decimal price)
+    public Result UpdatePrice(decimal price)
     {
         if (Price == price)
         {
-            return;
+            return Result.Success();
         }
-        
+
+        Result validPrice = TicketPrice.Check(price, Currency);
+        if (validPrice.IsFailure)
+        {
+            return validPrice;
+        }
+
         Price = price;
         
         RaiseDomainEvent(new TicketTypePriceChangedDomainEvent(Id, price));
+
+        return Result.Success();
     }
 
     /// <summary>
@@ -137,6 +152,11 @@ public sealed class TicketType :Entity
         if (compareAtPrice is not null && compareAtPrice <= Price)
         {
             return Result.Failure(TicketTypeErrors.InvalidCompareAtPrice);
+        }
+
+        if (compareAtPrice is { } original && !Currencies.IsExact(original, Currency))
+        {
+            return TicketPrice.Check(original, Currency);
         }
 
         if (maxPerOrder is < 1 or > 50)

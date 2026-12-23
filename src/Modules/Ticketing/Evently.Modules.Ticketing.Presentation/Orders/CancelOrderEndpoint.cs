@@ -33,7 +33,7 @@ internal sealed class CancelOrderEndpoint : IEndpoint
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithSummary("Asks to cancel one of the caller's orders")
-            .WithDescription("Unpaid orders are released (the payment session is closed first); paid orders are refunded and their tickets voided. The work happens asynchronously in the order fulfilment saga — poll the order to follow it.");
+            .WithDescription("Unpaid orders are released (the payment session is closed first); paid orders follow the event's refund policy, like POST orders/{id}/refunds: refunded at once, passed to the organizer, or refused. Poll the order to follow it.");
     }
 
     internal sealed record Request(string? Reason);

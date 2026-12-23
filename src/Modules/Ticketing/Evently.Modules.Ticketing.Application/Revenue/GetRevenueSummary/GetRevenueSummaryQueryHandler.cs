@@ -3,11 +3,17 @@ using Dapper;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
+using Evently.Common.Domain.Money;
+using Evently.Modules.Ticketing.Application.Abstractions.Organizations;
+using Evently.Modules.Ticketing.Domain.Revenue;
 using Microsoft.Extensions.Options;
 
 namespace Evently.Modules.Ticketing.Application.Revenue.GetRevenueSummary;
 
-internal sealed class GetRevenueSummaryQueryHandler(IDbConnectionFactory dbConnectionFactory, IOptions<PlatformFeeOptions> feeOptions)
+internal sealed class GetRevenueSummaryQueryHandler(
+    IDbConnectionFactory dbConnectionFactory,
+    ISellerStore sellerStore,
+    IOptions<PlatformFeeOptions> feeOptions)
     : IQueryHandler<GetRevenueSummaryQuery, RevenueSummaryResponse>
 {
     public async Task<Result<RevenueSummaryResponse>> Handle(GetRevenueSummaryQuery request, CancellationToken cancellationToken)
@@ -52,7 +58,7 @@ internal sealed class GetRevenueSummaryQueryHandler(IDbConnectionFactory dbConne
         List<EventRow> events = (await connection.QueryAsync<EventRow>(new CommandDefinition(eventsSql, parameters, cancellationToken: cancellationToken))).AsList();
         List<DayRow> days = (await connection.QueryAsync<DayRow>(new CommandDefinition(daysSql, parameters, cancellationToken: cancellationToken))).AsList();
 
-        PlatformFeeOptions fees = feeOptions.Value;
+        SellerSnapshot? seller = await sellerStore.GetAsync(request.OrganizationId, cancellationToken);
 
         return new RevenueSummaryResponse(
             request.Year,
@@ -63,10 +69,18 @@ internal sealed class GetRevenueSummaryQueryHandler(IDbConnectionFactory dbConne
                 t.Net,
                 t.Refunded,
                 t.TicketsSold,
-                decimal.Max(decimal.Zero, fees.FreeRevenueThresholdPerYear - t.Gross),
+                decimal.Max(decimal.Zero, PlanFor(t.Currency).FreeRevenueThresholdPerYear - t.Gross),
+                PlanFor(t.Currency),
                 [.. events.Where(e => e.Currency == t.Currency).Select(e => new EventRevenueResponse(e.EventId, e.Title, e.Gross, e.Fees, e.Net, e.TicketsSold))],
                 [.. days.Where(d => d.Currency == t.Currency).Select(d => new DailyRevenueResponse(d.Date, d.Gross, d.Net, d.TicketsSold))]))],
-            new FeePlanResponse(fees.FreeRevenueThresholdPerYear, fees.Rate, fees.FixedPerPaidTicket, fees.CapRate));
+            PlanFor(Currencies.ForCountry(seller?.CountryCode)));
+    }
+
+    private FeePlanResponse PlanFor(string currency)
+    {
+        PlatformFeePolicy plan = feeOptions.Value.For(currency);
+
+        return new FeePlanResponse(plan.Currency, plan.FreeRevenueThresholdPerYear, plan.Rate, plan.FixedPerPaidTicket, plan.CapRate);
     }
 
     private sealed record TotalsRow(string Currency, decimal Gross, decimal Fees, decimal Net, decimal Refunded, decimal TicketsSold);

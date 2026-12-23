@@ -17,6 +17,9 @@ public sealed class Ticket : Entity
     public string Code { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
     public bool Archived { get; private set; }
+
+    /// <summary>When it was used at the door (replicated from Attendance).</summary>
+    public DateTime? UsedAtUtc { get; private set; }
     
     public static Ticket Create(Order order, TicketType ticketType)
     {
@@ -37,6 +40,8 @@ public sealed class Ticket : Entity
     }
     
     private static string NewCode() => $"tc_{Ulid.NewUlid()}";
+
+    public void MarkUsed(DateTime usedAtUtc) => UsedAtUtc ??= usedAtUtc;
 
     public void Archive()
     {

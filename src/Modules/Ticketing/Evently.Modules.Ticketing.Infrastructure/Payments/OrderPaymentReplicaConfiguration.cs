@@ -30,6 +30,8 @@ internal sealed class OrderPaymentReplicaConfiguration : IEntityTypeConfiguratio
         builder.Property(p => p.Provider).HasMaxLength(20).HasDefaultValue("fake").IsRequired();
         builder.Property(p => p.FailedAttempts).HasDefaultValue(0);
 
+        builder.Property(p => p.DisputeOpen).HasDefaultValue(false);
+
         builder.HasIndex(p => p.PaymentConnectionId);
 
         builder.HasIndex(p => new { p.PaymentConnectionId, p.TransactionReference })

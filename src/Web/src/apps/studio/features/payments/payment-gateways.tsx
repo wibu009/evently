@@ -6,6 +6,7 @@ import { AlertTriangle, ArrowUpRight, Clock, Copy, CreditCard, KeyRound, Landmar
 
 import { EmptyState, ErrorState, LoadingState, StatusBadge } from "@/shared/components/states"
 import { useI18n } from "@/shared/i18n"
+import { CURRENCIES } from "@/shared/lib/currencies"
 import { formatDateTime } from "@/shared/lib/format"
 import { errorMessage } from "@/shared/lib/http"
 import { Button } from "@/shared/ui/button"
@@ -198,7 +199,7 @@ function ConnectChooser({ orgId, sellerCountry }: { orgId: string; sellerCountry
         provider: PROVIDER_ENUM.fake,
         mode: 0,
         displayLabel: "Local test gateway",
-        supportedCurrencies: ["USD", "EUR", "VND"],
+        supportedCurrencies: CURRENCIES.map((c) => c.code),
         credentials: { apiKey: "fake_local_key", webhookSecret: "whsec_fake_default" }
       }),
     onSuccess: () => {

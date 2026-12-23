@@ -3,6 +3,7 @@ using Dapper;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
+using Evently.Common.Domain.Money;
 using Evently.Common.Domain.Organizations;
 using Evently.Modules.Events.Application.Categories.CreateCategory;
 using Evently.Modules.Events.Application.Categories.GetCategories;
@@ -272,11 +273,14 @@ internal sealed class SampleDataSeeder(
             organization.Name,
             cancellationToken);
 
+        // Sample prices are written in the usual currency of the seller's country.
+        string currency = Currencies.ForCountry(organization.Seller.CountryCode);
+
         foreach (SampleCatalog.Event seedEvent in organization.Events)
         {
             if (categories.TryGetValue(seedEvent.Category, out Guid categoryId))
             {
-                await SeedEventAsync(sender, owner.Value, organizationId, categoryId, seedEvent, cancellationToken);
+                await SeedEventAsync(sender, owner.Value, organizationId, categoryId, seedEvent, currency, cancellationToken);
             }
         }
 
@@ -317,6 +321,7 @@ internal sealed class SampleDataSeeder(
         Guid organizationId,
         Guid categoryId,
         SampleCatalog.Event seedEvent,
+        string currency,
         CancellationToken cancellationToken)
     {
         DateTime startsAtUtc = DateTime.UtcNow.Date.AddDays(seedEvent.StartsInDays).AddHours(seedEvent.StartHourUtc);
@@ -330,7 +335,8 @@ internal sealed class SampleDataSeeder(
                 seedEvent.Description,
                 seedEvent.Location,
                 startsAtUtc,
-                startsAtUtc.AddHours(seedEvent.DurationHours)),
+                startsAtUtc.AddHours(seedEvent.DurationHours),
+                currency),
             cancellationToken);
         if (!Succeeded(created, "create the event", seedEvent.Title))
         {
@@ -392,7 +398,7 @@ internal sealed class SampleDataSeeder(
 
         foreach (SampleCatalog.Tier tier in seedEvent.Tiers)
         {
-            await SeedTierAsync(sender, actorId, eventId, seedEvent.Title, tier, cancellationToken);
+            await SeedTierAsync(sender, actorId, eventId, seedEvent.Title, tier, currency, cancellationToken);
         }
 
         Succeeded(await sender.Send(new PublishEventCommand(
@@ -412,10 +418,11 @@ internal sealed class SampleDataSeeder(
         Guid eventId,
         string eventTitle,
         SampleCatalog.Tier tier,
+        string currency,
         CancellationToken cancellationToken)
     {
         Result<Guid> created = await sender.Send(
-            new CreateTicketTypeCommand(actorId, eventId, tier.Name, tier.Price, "USD", tier.Quantity),
+            new CreateTicketTypeCommand(actorId, eventId, tier.Name, tier.Price, currency, tier.Quantity),
             cancellationToken);
         if (!Succeeded(created, $"create the tier {tier.Name} for", eventTitle))
         {

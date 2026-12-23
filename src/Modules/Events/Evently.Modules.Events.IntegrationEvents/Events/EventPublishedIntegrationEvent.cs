@@ -29,4 +29,7 @@ public sealed class EventPublishedIntegrationEvent(
 
     /// <summary>Flagged by screening: sales stay closed until <see cref="EventReviewClearedIntegrationEvent"/>.</summary>
     public bool SalesHeldForReview { get; init; }
+
+    /// <summary>A value of the shared refund policy enum. Messages from before it existed mean "until 1 day before" (4).</summary>
+    public int RefundPolicy { get; init; } = 4;
 }

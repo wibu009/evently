@@ -57,16 +57,22 @@ internal sealed class FakePaymentsServiceClient : IPaymentsServiceClient
 
     public Task<Result> RefundOrderPaymentAsync(
         Guid orderId,
-        string? reason = null,
+        string? reason,
+        Guid refundId,
+        decimal amount,
         CancellationToken cancellationToken = default)
     {
-        if (!_byOrderId.TryGetValue(orderId, out FakePaymentEntry? entry))
+        if (Unreachable || !_byOrderId.TryGetValue(orderId, out FakePaymentEntry? entry))
         {
             return Task.FromResult(Result.Failure(PaymentErrors.NotFound(orderId)));
         }
 
-        entry.RefundCount++;
-        entry.LastRefundReason = reason;
+        // Like the real service: the same refund id is one refund, however often it arrives.
+        if (entry.Refunds.TryAdd(refundId, amount))
+        {
+            entry.LastRefundReason = reason;
+        }
+
         return Task.FromResult(Result.Success());
     }
 
@@ -89,7 +95,14 @@ internal sealed class FakePaymentsServiceClient : IPaymentsServiceClient
         }
     }
 
-    public void Clear() => _byOrderId.Clear();
+    /// <summary>Plays a Payments service that is down.</summary>
+    public bool Unreachable { get; set; }
+
+    public void Clear()
+    {
+        _byOrderId.Clear();
+        Unreachable = false;
+    }
 
     internal sealed class FakePaymentEntry(
         Guid paymentId,
@@ -112,7 +125,8 @@ internal sealed class FakePaymentsServiceClient : IPaymentsServiceClient
         public Guid? PaymentConnectionId { get; } = paymentConnectionId;
         public decimal? PlatformFeeCollected { get; } = platformFeeCollected;
         public PaymentStatus Status { get; set; } = PaymentStatus.Pending;
-        public int RefundCount { get; set; }
+        public ConcurrentDictionary<Guid, decimal> Refunds { get; } = new();
+        public int RefundCount => Refunds.Count;
         public string? LastRefundReason { get; set; }
     }
 }

@@ -12,7 +12,16 @@ public sealed class TicketingPaymentsOptions
 
     public bool RequireOrganizerConnection { get; init; }
 
-    public string DefaultPlatformProvider { get; init; } = "fake";
+    /// <summary>The gateway of organizers without their own: <c>fake</c> or <c>stripe</c>, in any letter case.</summary>
+    public string DefaultPlatformProvider { get; init; } = FakeProvider;
+
+    public const string FakeProvider = "fake";
+
+    private static readonly string[] PlatformProviders = [FakeProvider, "stripe"];
+
+    /// <summary>The key Payments knows the gateway by, or null when the setting names no platform gateway (refused at startup).</summary>
+    public string? PlatformProviderKey =>
+        Array.Find(PlatformProviders, key => string.Equals(key, DefaultPlatformProvider?.Trim(), StringComparison.OrdinalIgnoreCase));
 }
 
 public enum CancelPaymentOutcome
@@ -41,8 +50,11 @@ public interface IPaymentsServiceClient
         Guid orderId,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Has Payments return <paramref name="amount"/>. Asking again with the same <paramref name="refundId"/> refunds once.</summary>
     Task<Result> RefundOrderPaymentAsync(
         Guid orderId,
-        string? reason = null,
+        string? reason,
+        Guid refundId,
+        decimal amount,
         CancellationToken cancellationToken = default);
 }

@@ -4,6 +4,7 @@ using Evently.Modules.Ticketing.Application.Abstractions.Data;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Tickets;
+using System.Data.Common;
 
 namespace Evently.Modules.Ticketing.Application.Tickets.CreateTicketBatch;
 
@@ -16,7 +17,9 @@ internal sealed class CreateTicketBatchCommandHandler(
 {
     public async Task<Result> Handle(CreateTicketBatchCommand request, CancellationToken cancellationToken)
     {
-        Order? order = await orderRepository.GetAsync(request.OrderId, cancellationToken);
+        // Locked: a refund of the same order either comes first (nothing is issued) or sees the tickets.
+        await using DbTransaction transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        Order? order = await orderRepository.GetWithLockAsync(request.OrderId, cancellationToken);
         if (order is null)
         {
             return Result.Failure(OrderErrors.NotFound(request.OrderId));
@@ -58,6 +61,7 @@ internal sealed class CreateTicketBatchCommandHandler(
         ticketRepository.InsertRange(tickets);
         
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         
         return Result.Success();
     }

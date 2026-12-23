@@ -1,4 +1,5 @@
 using Evently.Common.Application.Messaging;
+using Evently.Common.Domain.Refunds;
 
 namespace Evently.Modules.Ticketing.Application.Events.CreateEvent;
 
@@ -11,4 +12,5 @@ public sealed record CreateEventCommand(
     DateTime StartAtUtc,
     DateTime? EndAtUtc,
     IEnumerable<TicketTypeRequest> TicketTypes,
-    bool SalesHeldForReview = false) : ICommand;
+    bool SalesHeldForReview = false,
+    RefundPolicy RefundPolicy = RefundPolicies.Default) : ICommand;

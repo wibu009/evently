@@ -339,6 +339,7 @@ export const vi: TranslationDictionary = {
     organizersEyebrow: "Dành cho nhà tổ chức",
     organizersTitle: "Vận hành sự kiện mượt mà mà không vướng công cụ rườm rà",
     ticketsDesc: "Vé của bạn nằm ở đây. Mã QR hiện ra trước giờ diễn 24 tiếng. Không đi được? Gửi vé cho bạn bè.",
+    ticketVoid: "Vé này không còn hiệu lực",
     qrFrom: "Mã QR sẽ hiện từ {{at}}",
     qrWhy: "Vé vẫn là của bạn. Mã chỉ hiện gần giờ diễn để không ai sao chép được.",
     lockTitle: "Có người lạ vào tài khoản?",
@@ -353,7 +354,132 @@ export const vi: TranslationDictionary = {
     lockDoneNoEmail: "Chưa gửi được email. Hãy chọn “Quên mật khẩu” ở trang đăng nhập và nhập {{email}}.",
     lockDoneButton: "Đã hiểu"
   },
+  refunds: {
+    title: "Hoàn tiền",
+    working: "Đang xử lý…",
+    cancel: "Hủy",
+    partlyRefunded: "Đơn này đã được hoàn một phần, nên chỉ còn {{amount}} để hoàn lại.",
+    ticketCount: "Số vé: {{count}}",
+    reasonGiven: "Lý do: {{reason}}",
+    noteGiven: "Ban tổ chức: {{note}}",
+    paymentsHint: "Tiền vào, tiền ra. Muốn trả vé, hãy mở đơn hàng.",
+    promise: {
+      until: "Đổi kế hoạch? Hoàn đủ tiền đến {{at}}.",
+      onRequest: "Đổi kế hoạch? Bạn có thể gửi yêu cầu hoàn tiền cho ban tổ chức.",
+      none: "Không hoàn tiền, trừ khi sự kiện bị hủy hoặc dời ngày."
+    },
+    policy: {
+      label: "Hoàn tiền cho người mua",
+      None: "Không hoàn tiền",
+      OnRequest: "Tôi tự duyệt từng yêu cầu",
+      ThirtyDays: "Tự động đến 30 ngày trước giờ bắt đầu",
+      SevenDays: "Tự động đến 7 ngày trước giờ bắt đầu",
+      OneDay: "Tự động đến 1 ngày trước giờ bắt đầu",
+      hint: "Người mua thấy quy định này trước khi trả tiền. Sau hạn họ vẫn có thể gửi yêu cầu và bạn là người quyết định. Nếu bạn hủy sự kiện, mọi người đều được hoàn tiền.",
+      hintPublished: "Sự kiện đang bán nên chỉ có thể đổi sang quy định có lợi hơn cho người mua.",
+      changed: "Đã lưu quy định hoàn tiền"
+    },
+    status: {
+      Requested: "Chờ ban tổ chức",
+      Declined: "Bị từ chối",
+      Processing: "Đang chuyển tiền",
+      SellerMustPay: "Ban tổ chức trả trực tiếp",
+      Completed: "Đã hoàn tiền",
+      Superseded: "Đã xử lý trong lần hoàn khác"
+    },
+    origin: {
+      Buyer: "Người mua trả vé",
+      Organizer: "Ban tổ chức hoàn tiền",
+      EventCanceled: "Sự kiện bị hủy",
+      EventTakenDown: "Sự kiện bị Evently gỡ",
+      LatePayment: "Tiền đến quá muộn",
+      Gateway: "Hoàn tại cổng thanh toán",
+      Dispute: "Ngân hàng thu lại"
+    },
+    why: {
+      used: "Vé đã dùng để vào cửa. Chỉ ban tổ chức mới hoàn được.",
+      transferred: "Bạn đã tặng vé này cho người khác. Chỉ ban tổ chức mới hoàn được.",
+      noRefunds: "Ban tổ chức không hoàn tiền cho sự kiện này.",
+      tooLate: "Đã quá hạn trả vé này."
+    },
+    blocked: {
+      notReady: "Vé của bạn đang được phát hành. Bạn có thể trả vé sau ít phút.",
+      dispute: "Ngân hàng của bạn đang kiểm tra khoản thanh toán này. Việc hoàn tiền tạm dừng đến khi có kết quả.",
+      pending: "Ban tổ chức đã nhận yêu cầu. Vé vẫn dùng được cho đến khi họ trả lời."
+    },
+    buyer: {
+      open: "Trả vé",
+      ask: "Yêu cầu hoàn tiền",
+      title: "Trả vé",
+      automatic: "Bạn nhận lại đủ số tiền đã trả cho các vé được chọn. Những vé này sẽ hết hiệu lực ngay.",
+      needsAnswer: "Ban tổ chức sẽ quyết định lần hoàn tiền này. Vé vẫn dùng được cho đến khi họ trả lời.",
+      organizerDecides: "Ban tổ chức quyết định",
+      automaticUntil: "Tự động hoàn tiền đến {{at}}",
+      reason: "Lý do (không bắt buộc)",
+      keep: "Giữ vé",
+      confirm: "Hoàn {{amount}}",
+      send: "Yêu cầu hoàn {{amount}}",
+      started: "Đang hoàn tiền",
+      startedDesc: "Tiền sẽ về lại phương thức bạn đã thanh toán.",
+      requested: "Đã gửi yêu cầu",
+      requestedDesc: "Chúng tôi sẽ gửi email ngay khi ban tổ chức trả lời.",
+      processingHint: "Chúng tôi đang chuyển tiền về phương thức bạn đã thanh toán.",
+      completedHint: "Ngân hàng thường cần 5 đến 10 ngày để hiển thị khoản tiền.",
+      sellerPays: "Phương thức thanh toán của bạn không nhận lại tiền được, nên {{seller}} sẽ trả trực tiếp cho bạn. Liên hệ: {{contact}}",
+      sellerPaysUnknown: "Phương thức thanh toán của bạn không nhận lại tiền được, nên ban tổ chức sẽ trả trực tiếp cho bạn."
+    },
+    organizer: {
+      open: "Hoàn tiền",
+      title: "Hoàn tiền cho {{name}}",
+      description: "Tiền về lại phương thức người mua đã thanh toán và họ nhận được email. Bạn cần xác nhận bằng lớp bảo mật thứ hai.",
+      modeLabel: "Hoàn gì",
+      byTicket: "Thu lại vé",
+      byAmount: "Chỉ hoàn tiền",
+      byTicketHint: "Vé hết hiệu lực và được bán lại.",
+      byAmountHint: "Dùng khi muốn đền bù, ví dụ chỗ ngồi kém hơn. Vé vẫn dùng được, trừ khi bạn hoàn toàn bộ.",
+      selectAll: "Chọn tất cả",
+      selectNone: "Bỏ chọn tất cả",
+      returned: "Đã trả",
+      used: "Đã vào cửa",
+      transferred: "Đã tặng người khác",
+      reason: "Lý do, người mua sẽ đọc (không bắt buộc)",
+      amount: "Số tiền bằng {{currency}} (tối đa {{max}})",
+      dispute: "Ngân hàng của người mua đang kiểm tra khoản thanh toán này. Hoàn tiền lúc này có thể khiến bạn mất tiền hai lần nên phải chờ.",
+      confirm: "Hoàn {{amount}}",
+      sent: "Đang hoàn tiền",
+      sentDesc: "Người mua sẽ nhận được email."
+    },
+    tasks: {
+      title: "Hoàn tiền cần xử lý",
+      description: "Hãy trả lời sớm: người mua chờ mãi không thấy gì thường sẽ nhờ ngân hàng đòi lại tiền.",
+      requestHint: "Người mua gửi yêu cầu sau hạn hoàn tiền tự động của bạn.",
+      manualHint: "Cổng thanh toán của bạn không chuyển được khoản hoàn này. Hãy tự trả cho người mua rồi xác nhận tại đây.",
+      approve: "Hoàn tiền",
+      decline: "Từ chối",
+      note: "Vì sao? Người mua sẽ đọc nội dung này.",
+      sendDecline: "Gửi câu trả lời",
+      settle: "Tôi đã trả tiền cho người mua",
+      approved: "Đang hoàn tiền",
+      declined: "Đã gửi câu trả lời",
+      settled: "Đã đánh dấu là đã trả. Người mua sẽ nhận được email."
+    }
+  },
   studio: {
+    door: {
+      voided: "Vé đã được hoàn tiền"
+    },
+    currency: {
+      label: "Loại tiền",
+      hint: "Gợi ý theo quốc gia người bán. Người mua thấy và trả đúng loại tiền này, không quy đổi.",
+      hintWithTiers: "Đổi loại tiền sẽ giữ nguyên con số của giá vé, không quy đổi: hãy kiểm tra lại từng hạng vé.",
+      locked: "Đã cố định vì sự kiện đã được đăng.",
+      changed: "Đã đổi loại tiền. Hãy kiểm tra lại giá vé.",
+      feePitch: "Miễn phí đến khi bạn bán được khoảng 10.000 USD mỗi năm (hoặc tương đương). Sau đó là 2% cộng khoảng 0,25 USD mỗi vé có phí, không bao giờ quá 5%.",
+      priceIn: "Giá ({{currency}})",
+      priceTooLow: "Vé có phí phải từ {{price}} trở lên. Nhập 0 nếu là vé miễn phí.",
+      promoPercent: "Mã theo phần trăm dùng được cho mọi sự kiện của bạn, bất kể loại tiền.",
+      promoFixed: "Mã giảm số tiền cố định chỉ dùng được cho sự kiện bán bằng {{currency}}."
+    },
     team: {
       exitScheduled: "Quyền chủ sở hữu kết thúc lúc {{at}}",
       exitScheduledDesc: "Mọi chủ sở hữu đã nhận email và có thể chặn lại trước lúc đó.",

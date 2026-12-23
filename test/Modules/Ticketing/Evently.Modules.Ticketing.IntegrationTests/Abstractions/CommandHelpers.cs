@@ -1,5 +1,6 @@
 using Bogus;
 using Evently.Common.Domain;
+using Evently.Common.Domain.Refunds;
 using Evently.Modules.Ticketing.Application.Customers.CreateCustomer;
 using Evently.Common.Domain.Organizations;
 using Evently.Modules.Ticketing.Application.Events.CreateEvent;
@@ -68,7 +69,9 @@ internal static class CommandHelpers
         decimal quantity,
         Guid? organizationId = null,
         decimal? price = null,
-        DateTime? startsAtUtc = null)
+        DateTime? startsAtUtc = null,
+        string currency = "USD",
+        RefundPolicy refundPolicy = RefundPolicies.Default)
     {
         Guid ownerId = organizationId ?? OrganizationId;
         await sender.JoinOrganizationAsync(ActorId, ownerId);
@@ -80,8 +83,8 @@ internal static class CommandHelpers
             ticketTypeId,
             eventId,
             faker.Music.Genre(),
-            price ?? faker.Random.Decimal(),
-            "USD",
+            price ?? faker.Random.Int(100, 10_000) / 100m, // whole cents, like every price that can be sold
+            currency,
             quantity);
 
         Result result = await sender.Send(new CreateEventCommand(
@@ -92,7 +95,8 @@ internal static class CommandHelpers
             faker.Address.FullAddress(),
             startsAtUtc ?? DateTime.UtcNow,
             null,
-            [ticketType]));
+            [ticketType],
+            RefundPolicy: refundPolicy));
 
         result.IsSuccess.Should().BeTrue();
     }

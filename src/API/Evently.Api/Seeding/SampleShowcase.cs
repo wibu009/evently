@@ -85,6 +85,7 @@ internal static class SampleShowcase
             "lotus-lacquer",
             "A restored merchant house in the Old Quarter for chamber music, water puppetry and lacquer painting.",
             "Hanoi, Vietnam",
+            "VN",
             new OrganizationLook(
                 new Look(Layout.Classical, Font.Imperial, Texture.ArtDeco, "#9A2B1F", "#FBF4E6", "#21130D", "Old Quarter evenings in red lacquer and gold.",
                     Surface.Classic, Corner.Arch, Ornament.Filigree, Headline.TitleCase, "#E8B65A", "#1A0B09", "#F8EBD5"),
@@ -103,8 +104,8 @@ internal static class SampleShowcase
                     new Venue("Lotus and Lacquer House", 21.0340, 105.8500),
                     [OpenAirPlay, LightLines],
                     [
-                        new Tier("Courtyard bench", 18m, 90),
-                        new Tier("Front row cushion", 32m, 24)
+                        new Tier("Courtyard bench", 450_000m, 90),
+                        new Tier("Front row cushion", 800_000m, 24)
                     ],
                     [
                         Section(Kind.About),
@@ -132,9 +133,9 @@ internal static class SampleShowcase
                     new Venue("Opera House Hall", 21.0243, 105.8576),
                     [TedStage, Audience],
                     [
-                        new Tier("Balcony", 45m, 200),
-                        new Tier("Stalls", 95m, 160),
-                        new Tier("Box for four", 420m, 8)
+                        new Tier("Balcony", 1_100_000m, 200),
+                        new Tier("Stalls", 2_400_000m, 160),
+                        new Tier("Box for four", 10_500_000m, 8)
                     ],
                     [
                         Section(Kind.Quotes, BlockStyle.Showcase, Tone.Inverted, items:
@@ -167,7 +168,7 @@ internal static class SampleShowcase
                     new Venue("Lacquer Studio", 21.0360, 105.8330),
                     [OrangeMural, PotteryTools],
                     [
-                        new Tier("Weekend seat", 120m, 14)
+                        new Tier("Weekend seat", 3_000_000m, 14)
                     ],
                     [
                         Section(Kind.About),
@@ -190,6 +191,7 @@ internal static class SampleShowcase
             "saigon-signal",
             "Audio-visual nights on rooftops and in former factories. Local producers first.",
             "Ho Chi Minh City, Vietnam",
+            "VN",
             new OrganizationLook(
                 new Look(Layout.Stage, Font.AvantGarde, Texture.Scanlines, "#6A1FD0", "#F3EEFB", "#140A24", "Frequencies from the south.",
                     Surface.Glass, Corner.Soft, Ornament.Geometric, Headline.Uppercase, "#2DF5D0", "#07060F", "#E9FBF7"),
@@ -208,8 +210,8 @@ internal static class SampleShowcase
                     new Venue("Factory 07", 10.8500, 106.7710),
                     [NeonTunnel, NeonShards, BlueMixer],
                     [
-                        new Tier("First wave", 15m, 150),
-                        new Tier("General", 22m, 350)
+                        new Tier("First wave", 400_000m, 150),
+                        new Tier("General", 550_000m, 350)
                     ],
                     [
                         Section(Kind.Lineup, BlockStyle.Showcase, Tone.Inverted, items:
@@ -239,8 +241,8 @@ internal static class SampleShowcase
                     new Venue("Sky Deck 4", 10.7590, 106.7040),
                     [WarmBar, CocktailPour, DjLights],
                     [
-                        new Tier("Sunset entry", 14m, 180),
-                        new Tier("Table for four", 90m, 20)
+                        new Tier("Sunset entry", 350_000m, 180),
+                        new Tier("Table for four", 2_250_000m, 20)
                     ],
                     [
                         Section(Kind.About),
@@ -269,7 +271,7 @@ internal static class SampleShowcase
                     new Venue("Bridge Yard", 10.8010, 106.7110),
                     [BlueRave, Turntable],
                     [
-                        new Tier("Door price, now", 12m, 400)
+                        new Tier("Door price, now", 300_000m, 400)
                     ],
                     [
                         Section(Kind.Text, BlockStyle.Showcase, Tone.Inverted, heading: "House rules", body: "Look after each other. Phones in pockets. Water is free."),
@@ -288,6 +290,7 @@ internal static class SampleShowcase
             "northline",
             "Practical conferences for people who build things. No sales talks on stage, ever.",
             "Copenhagen, Denmark",
+            "DK",
             new OrganizationLook(
                 new Look(Layout.Editorial, Font.Mono, Texture.Grid, "#1D4ED8", "#F4F6FA", "#0C1322", "Talks by the people who shipped it.",
                     Surface.Gallery, Corner.Rounded, Ornament.Geometric, Headline.TitleCase, "#7FA8FF", "#0A0F1A", "#EDF2FB"),
@@ -306,8 +309,8 @@ internal static class SampleShowcase
                     new Venue("Northline Hall", 55.6300, 12.5770),
                     [TedStage, LectureHall, Notebook],
                     [
-                        new Tier("Conference pass", 290m, 500),
-                        new Tier("Team of five", 1250m, 40)
+                        new Tier("Conference pass", 2030m, 500),
+                        new Tier("Team of five", 8750m, 40)
                     ],
                     [
                         Section(Kind.Numbers, tone: Tone.Inverted, items:
@@ -348,7 +351,7 @@ internal static class SampleShowcase
                     new Venue("The Print Works", 55.6930, 12.5490),
                     [DeskFromAbove, Office],
                     [
-                        new Tier("Day ticket", 160m, 220)
+                        new Tier("Day ticket", 1120m, 220)
                     ],
                     [
                         Section(Kind.About),
@@ -380,7 +383,7 @@ internal static class SampleShowcase
                     new Venue("Hangar B", 55.6920, 12.6160),
                     [NightWork, LightLines],
                     [
-                        new Tier("Maker seat", 35m, 96)
+                        new Tier("Maker seat", 240m, 96)
                     ],
                     [
                         Section(Kind.Countdown, tone: Tone.Inverted),
@@ -404,6 +407,7 @@ internal static class SampleShowcase
             "little-comet",
             "Gentle weekend shows and workshops for children up to ten and the adults they bring.",
             "Leipzig, Germany",
+            "DE",
             new OrganizationLook(
                 new Look(Layout.Split, Font.Grotesk, Texture.Aurora, "#C2410C", "#FFF7E8", "#2B1A10", "Small seats, big stories.",
                     Surface.Poster, Corner.Soft, Ornament.Botanical, Headline.TitleCase, "#FFB86B", "#1F1626", "#FFF3E2"),
@@ -502,6 +506,7 @@ internal static class SampleShowcase
             "open-table",
             "A neighbourhood kitchen that has served free hot meals every day since 2014.",
             "Rotterdam, Netherlands",
+            "NL",
             new OrganizationLook(
                 new Look(Layout.Editorial, Font.Serif, Texture.Paper, "#1F6F5C", "#F7F5EE", "#14211D", "Everyone eats. Nobody asks why.",
                     Surface.Classic, Corner.Soft, Ornament.None, Headline.TitleCase, "#7FD9BF", "#0E1A17", "#EDF6F2"),
@@ -597,6 +602,7 @@ internal static class SampleShowcase
             "red-corner",
             "Club nights, open meets and beginner leagues. If there is a scoreboard, we run it.",
             "Glasgow, United Kingdom",
+            "GB",
             new OrganizationLook(
                 new Look(Layout.Split, Font.Condensed, Texture.Scanlines, "#B91C1C", "#F6F3EF", "#140C0B", "Turn up. Tie up. Go.",
                     Surface.Brutal, Corner.Sharp, Ornament.Geometric, Headline.Uppercase, "#FF4B3E", "#0E0908", "#FBF1EC"),
@@ -702,6 +708,7 @@ internal static class SampleShowcase
             "salt-and-ember",
             "Fire cooking, natural wine and markets run by the people who grow the food.",
             "Porto, Portugal",
+            "PT",
             new OrganizationLook(
                 new Look(Layout.Gallery, Font.Serif, Texture.Grain, "#9F3A12", "#FAF1E6", "#22130B", "Everything touches the fire.",
                     Surface.Poster, Corner.Rounded, Ornament.Stamp, Headline.Italic, "#FF9A5A", "#170D08", "#FBEEDF"),
@@ -801,6 +808,7 @@ internal static class SampleShowcase
             "paper-moon",
             "Repertory cinema, readings and a very small film festival with very long conversations.",
             "Lyon, France",
+            "FR",
             new OrganizationLook(
                 new Look(Layout.Editorial, Font.Editorial, Texture.Grain, "#B23A1E", "#F3EDE2", "#1A1512", "Films worth missing the last train for.",
                     Surface.Gallery, Corner.Sharp, Ornament.None, Headline.Italic, "#FF8D63", "#100F0E", "#F3ECDF"),
@@ -896,6 +904,7 @@ internal static class SampleShowcase
             "fernwood",
             "Glasshouse concerts, seed swaps and slow walks with people who know the Latin names.",
             "Edinburgh, United Kingdom",
+            "GB",
             new OrganizationLook(
                 new Look(Layout.Gallery, Font.Serif, Texture.Paper, "#2F6B3C", "#F5F4EA", "#15211A", "Slow evenings among the ferns.",
                     Surface.Classic, Corner.Arch, Ornament.Botanical, Headline.Italic, "#8FD19E", "#0D1711", "#EDF5EC"),
@@ -985,6 +994,7 @@ internal static class SampleShowcase
             "pixel-arena",
             "Open brackets, retro cabinets and finals on a big screen. Everyone may enter.",
             "Warsaw, Poland",
+            "DE",
             new OrganizationLook(
                 new Look(Layout.Cinematic, Font.AvantGarde, Texture.Grid, "#7C22CE", "#F5F0FC", "#150A22", "Press start in person.",
                     Surface.Glass, Corner.Sharp, Ornament.Geometric, Headline.Uppercase, "#FF3DF2", "#0A0614", "#FBE9FF"),
@@ -1083,6 +1093,7 @@ internal static class SampleShowcase
             "casa-adobe",
             "A courtyard of kilns. Clay courses by day, small exhibitions by night.",
             "Oaxaca, Mexico",
+            "US",
             new OrganizationLook(
                 new Look(Layout.Brutalist, Font.Editorial, Texture.Paper, "#A8431B", "#FBEFE2", "#26140C", "Earth, water, fire, patience.",
                     Surface.Gallery, Corner.Soft, Ornament.Stamp, Headline.TitleCase, "#FF9C66", "#1B0E08", "#FCEBDC"),
@@ -1169,6 +1180,7 @@ internal static class SampleShowcase
             "blue-hour",
             "Three listening rooms, one rule: conversations wait until the applause.",
             "Montreal, Canada",
+            "CA",
             new OrganizationLook(
                 new Look(Layout.Stage, Font.Serif, Texture.Grain, "#1E4E8C", "#F2F4F9", "#0F1728", "Come early. Stay blue.",
                     Surface.Glass, Corner.Soft, Ornament.Filigree, Headline.Italic, "#9CC2FF", "#0A1122", "#EEF3FD"),
@@ -1256,14 +1268,14 @@ internal static class SampleShowcase
             ])
     ];
 
-    private static Organization Studio(string name, string slug, string description, string address, OrganizationLook look, Event[] events) =>
+    private static Organization Studio(string name, string slug, string description, string address, string countryCode, OrganizationLook look, Event[] events) =>
         new(
             "organizer@evently.local",
             name,
             slug,
             description,
             OrganizationSetup.Verified,
-            new Seller(SellerEntityType.Business, $"{name} GmbH", "DE", "DE000000004", address, $"billing@{slug}.example", VatRegistered: true),
+            new Seller(SellerEntityType.Business, $"{name} (sample)", countryCode, $"{countryCode}000000004", address, $"billing@{slug}.example", VatRegistered: true),
             events,
             look);
 

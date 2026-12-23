@@ -12,6 +12,7 @@ import { Button } from "@/shared/ui/button"
 import { Input } from "@/shared/ui/input"
 import { Skeleton } from "@/shared/ui/skeleton"
 import { dateParts, useTicketTypeInfo, venueOf } from "@/apps/storefront/features/catalog"
+import { RefundPromise } from "@/shared/components/refund-promise"
 import { useI18n } from "@/shared/i18n"
 import { formatMoney } from "@/shared/lib/format"
 import { errorMessage } from "@/shared/lib/http"
@@ -76,7 +77,7 @@ export function CartPage() {
   }
 
   const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
-  const currency = items[0]?.currency ?? "USD"
+  const currency = items[0]?.currency ?? ""
   const count = items.reduce((s, i) => s + i.quantity, 0)
 
   return (
@@ -129,6 +130,11 @@ export function CartPage() {
                     <p className="mt-2 font-mono text-xs text-muted-foreground tabular-nums">
                       {item.quantity} × {formatMoney(item.price, item.currency)}
                     </p>
+                    {event && item.price > 0 && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        <RefundPromise event={event} />
+                      </p>
+                    )}
                   </div>
                   <div className="col-span-2 flex items-center justify-between gap-3 border-t-2 border-dashed border-border px-4 py-3 sm:col-span-1 sm:flex-col sm:items-end sm:justify-center sm:border-t-0 sm:border-l-2 sm:px-6">
                     <p className="font-display text-2xl font-extrabold tracking-tight tabular-nums">{formatMoney(item.price * item.quantity, item.currency)}</p>

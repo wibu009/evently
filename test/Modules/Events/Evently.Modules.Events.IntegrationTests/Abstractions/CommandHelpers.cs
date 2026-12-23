@@ -128,7 +128,8 @@ internal static class CommandHelpers
         this ISender sender,
         Guid categoryId,
         DateTime? startsAtUtc = null,
-        Guid? organizationId = null)
+        Guid? organizationId = null,
+        string? currency = "USD")
     {
         var faker = new Faker();
         Result<Guid> result = await sender.Send(
@@ -140,7 +141,8 @@ internal static class CommandHelpers
                 faker.Music.Genre(),
                 faker.Address.StreetAddress(),
                 startsAtUtc ?? DateTime.UtcNow.AddMinutes(10),
-                null));
+                null,
+                currency));
 
         return result.Value;
     }
@@ -153,9 +155,9 @@ internal static class CommandHelpers
                 ActorId,
                 eventId,
                 faker.Commerce.ProductName(),
-                faker.Random.Decimal(),
+                20m,
                 "USD",
-                faker.Random.Decimal()));
+                40m));
 
         return result.Value;
     }

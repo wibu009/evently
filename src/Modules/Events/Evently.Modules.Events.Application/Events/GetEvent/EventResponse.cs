@@ -32,7 +32,9 @@ public sealed record EventResponse(
     string HeadlineStyle,
     string? DarkAccentColor,
     string? DarkBackgroundColor,
-    string? DarkForegroundColor)
+    string? DarkForegroundColor,
+    string Currency,
+    string RefundPolicy)
 {
     public List<TicketTypeResponse> TicketTypes { get; } = [];
 

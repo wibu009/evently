@@ -1,6 +1,7 @@
 using Evently.Common.Application.EventBus;
 using Evently.Common.Application.Exceptions;
 using Evently.Common.Domain;
+using Evently.Common.Domain.Refunds;
 using Evently.Modules.Events.IntegrationEvents.Events;
 using Evently.Modules.Events.IntegrationEvents;
 using Evently.Modules.Ticketing.Application.Events.CreateEvent;
@@ -32,7 +33,8 @@ internal sealed class EventPublishedIntegrationEventHandler(ISender sender) : In
                         t.Currency,
                         t.Quantity,
                         t.MaxPerOrder))],
-                integrationEvent.SalesHeldForReview),
+                integrationEvent.SalesHeldForReview,
+                (RefundPolicy)integrationEvent.RefundPolicy),
             cancellationToken);
 
         if (result.IsFailure)

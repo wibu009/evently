@@ -1,7 +1,10 @@
 using Evently.Common.Domain;
+using Evently.Common.Domain.Money;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.PromoCodes;
+using Evently.Modules.Ticketing.Domain.Refunds;
+using Evently.Modules.Ticketing.Domain.Tickets;
 
 namespace Evently.Modules.Ticketing.Domain.Orders;
 
@@ -63,13 +66,24 @@ public sealed class Order : Entity
         SellerSnapshot ??= snapshotJson;
     }
 
-    public void AddItem(TicketType ticketType, decimal quantity, decimal price, string currency)
+    /// <summary>
+    /// Adds a line. The order is charged as one amount, so every line must be in the same currency: adding up prices of
+    /// different currencies would sell an expensive ticket for the number of a cheap one.
+    /// </summary>
+    public Result AddItem(TicketType ticketType, decimal quantity, decimal price, string currency)
     {
+        if (_orderItems.Count > 0 && !Currencies.AreSame(Currency, currency))
+        {
+            return Result.Failure(OrderErrors.MixedCurrencies);
+        }
+
         var orderItem = OrderItem.Create(Id, ticketType.Id, quantity, price, currency);
         _orderItems.Add(orderItem);
 
         TotalPrice = _orderItems.Sum(o => o.Price);
         Currency = currency;
+
+        return Result.Success();
     }
 
     /// <summary>
@@ -99,6 +113,13 @@ public sealed class Order : Entity
 
         return Result.Success();
     }
+
+    /// <summary>What every ticket of this order is worth (see <see cref="TicketShares"/>).</summary>
+    public IReadOnlyList<TicketShare> SharesOf(IEnumerable<Ticket> tickets) => TicketShares.Of(
+        _orderItems.Select(i => new OrderLine(i.Id, i.TicketTypeId, i.Quantity, i.Price)),
+        NetPrice,
+        Currency,
+        tickets.Select(t => (t.Id, t.TicketTypeId)));
 
     public Result IssueTickets()
     {

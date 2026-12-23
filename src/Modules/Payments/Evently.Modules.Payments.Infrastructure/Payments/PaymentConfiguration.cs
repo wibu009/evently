@@ -25,6 +25,8 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
 
         builder.Property(p => p.Status).IsRequired();
 
+        builder.Property(p => p.Dispute).HasDefaultValue(PaymentDisputeStatus.None);
+
         builder.Property(p => p.FailureReason).HasMaxLength(500);
         builder.Property(p => p.LastFailedAttemptReference).HasMaxLength(200);
 

@@ -30,9 +30,7 @@
       "ExpirationIntervalInSeconds": 60
     },
     "PlatformFees": {
-      "FreeRevenueThresholdPerYear": 10000,
       "Rate": 0.02,
-      "FixedPerPaidTicket": 0.25,
       "CapRate": 0.05
     },
     "PaymentsService": {

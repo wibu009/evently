@@ -12,7 +12,8 @@ namespace Evently.Modules.Payments.Application.Payments.Connections;
 
 internal static class StripeConnectSync
 {
-    internal static readonly string[] Currencies = ["USD", "EUR", "GBP", "CAD", "AUD", "NZD", "SGD", "JPY", "CHF", "SEK", "NOK", "DKK", "HKD"];
+    /// <summary>Everything Evently sells in, except VND: Stripe has no Vietnamese accounts, payOS takes those payments.</summary>
+    internal static readonly string[] Currencies = [.. Common.Domain.Money.Currencies.All.Select(c => c.Code).Where(c => c != "VND")];
 
     internal static async Task ApplyAsync(
         PaymentConnection connection,
@@ -27,6 +28,9 @@ internal static class StripeConnectSync
     {
         bool wasActive = connection.Status == PaymentConnectionStatus.Active;
         connection.RecordPayoutDestination(account.PayoutDestination ?? account.DisplayName, utcNow);
+
+        // Accounts connected before Evently sold in more currencies.
+        connection.UpdateSupportedCurrencies(Currencies, utcNow);
 
         if (account.ChargesEnabled)
         {

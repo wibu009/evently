@@ -16,6 +16,7 @@ internal sealed class CreateEventCommandValidator : AbstractValidator<CreateEven
             .Must((cmd, endAtUtc) => endAtUtc > cmd.StartAtUtc)
             .When(cmd => cmd.EndAtUtc.HasValue);
 
+        RuleFor(x => x.RefundPolicy).IsInEnum();
         RuleForEach(x => x.TicketTypes)
             .ChildRules(i =>
             {
