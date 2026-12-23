@@ -27,8 +27,8 @@ export function PaymentsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Your account"
-        title="Payments"
+        eyebrow={t("payment.historyEyebrow")}
+        title={t("payment.historyTitle")}
         description={t("refunds.paymentsHint")}
       />
 
@@ -37,18 +37,18 @@ export function PaymentsPage() {
       ) : paymentsQuery.isError ? (
         <ErrorState error={paymentsQuery.error} onRetry={() => void paymentsQuery.refetch()} />
       ) : paymentsQuery.data.payments.length === 0 ? (
-        <EmptyState title="No payments yet" description="Payments appear once you pay for an order." icon={<Wallet className="size-5" />} />
+        <EmptyState title={t("payment.none")} description={t("payment.noneDesc")} icon={<Wallet className="size-5" />} />
       ) : (
         <div className={cn("transition-opacity", paymentsQuery.isPlaceholderData && "opacity-60")}>
           <div className="overflow-x-auto rounded-lg border-2 border-border-strong">
             <table className="w-full min-w-[40rem] text-sm">
               <thead className="border-b-2 border-border-strong bg-secondary/60 text-left">
                 <tr className="font-mono text-[10px] tracking-[0.16em] uppercase">
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3">Order</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Amount</th>
-                  <th className="px-4 py-3 text-right">Refunded</th>
+                  <th className="px-4 py-3">{t("payment.date")}</th>
+                  <th className="px-4 py-3">{t("payment.order")}</th>
+                  <th className="px-4 py-3">{t("payment.status")}</th>
+                  <th className="px-4 py-3 text-right">{t("payment.amount")}</th>
+                  <th className="px-4 py-3 text-right">{t("payment.refunded")}</th>
                 </tr>
               </thead>
               <tbody>

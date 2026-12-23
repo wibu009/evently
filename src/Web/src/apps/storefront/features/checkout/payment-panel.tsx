@@ -7,6 +7,7 @@ import { toast } from "sonner"
 
 import { Button } from "@/shared/ui/button"
 import { Skeleton } from "@/shared/ui/skeleton"
+import { useI18n } from "@/shared/i18n"
 import { formatMoney } from "@/shared/lib/format"
 import { errorMessage } from "@/shared/lib/http"
 import { cn } from "@/shared/lib/utils"
@@ -82,6 +83,7 @@ export function resolvePaymentPanelMode(
 }
 
 function StripeForm({ session, onOutcome }: { session: PaymentSession; onOutcome: (status: PaymentStatus) => void }) {
+  const { t } = useI18n()
   const stripe = useStripe()
   const elements = useElements()
   const [submitting, setSubmitting] = useState(false)
@@ -101,9 +103,9 @@ function StripeForm({ session, onOutcome }: { session: PaymentSession; onOutcome
     })
 
     if (error && error.type !== "card_error" && error.type !== "validation_error") {
-      setMessage(error.message ?? "The payment could not be completed.")
+      setMessage(error.message ?? t("payment.notCompleted"))
     } else if (error) {
-      setMessage(error.message ?? "Your card was declined.")
+      setMessage(error.message ?? t("payment.cardDeclined"))
     }
 
     try {
@@ -125,13 +127,14 @@ function StripeForm({ session, onOutcome }: { session: PaymentSession; onOutcome
         </p>
       )}
       <Button variant="volt" size="xl" className="w-full" disabled={!stripe || submitting} onClick={() => void submit()}>
-        <Lock /> {submitting ? "Confirming…" : `Pay ${formatMoney(session.amount, session.currency)}`}
+        <Lock /> {submitting ? t("payment.confirming") : t("payment.payAmount", { amount: formatMoney(session.amount, session.currency) })}
       </Button>
     </div>
   )
 }
 
 function PayOsGateway({ session, onOutcome }: { session: PaymentSession; onOutcome: (status: PaymentStatus) => void }) {
+  const { t } = useI18n()
   const sync = useMutation({
     mutationFn: () => checkoutApi.syncPayment(session.orderId),
     onSuccess: onOutcome,
@@ -142,10 +145,10 @@ function PayOsGateway({ session, onOutcome }: { session: PaymentSession; onOutco
     <div className="space-y-4">
       <div className="rounded-md border-2 border-border-strong bg-muted/40 p-4 text-sm">
         <p className="flex items-center gap-2 font-semibold">
-          <QrCode className="size-4 text-flare" /> PayOS / VietQR checkout
+          <QrCode className="size-4 text-flare" /> {t("payment.payosTitle")}
         </p>
         <p className="mt-1 text-muted-foreground">
-          Complete the bank transfer on the seller&apos;s PayOS checkout page, then verify payment status here.
+          {t("payment.payosDesc")}
         </p>
         {session.qrCodeData && (
           <p className="mt-2 break-all rounded border border-border bg-background p-2 font-mono text-[11px]">{session.qrCodeData}</p>
@@ -155,12 +158,12 @@ function PayOsGateway({ session, onOutcome }: { session: PaymentSession; onOutco
         {session.checkoutUrl && (
           <Button asChild variant="volt" size="lg">
             <a href={session.checkoutUrl} target="_blank" rel="noreferrer noopener">
-              <ExternalLink /> Open PayOS checkout
+              <ExternalLink /> {t("payment.openPayos")}
             </a>
           </Button>
         )}
         <Button variant="outline" size="lg" disabled={sync.isPending} onClick={() => sync.mutate()}>
-          <RefreshCcw /> {sync.isPending ? "Checking…" : "Check payment status"}
+          <RefreshCcw /> {sync.isPending ? t("payment.checking") : t("payment.checkStatus")}
         </Button>
       </div>
     </div>
@@ -168,6 +171,7 @@ function PayOsGateway({ session, onOutcome }: { session: PaymentSession; onOutco
 }
 
 function FakeGateway({ session, onOutcome }: { session: PaymentSession; onOutcome: (status: PaymentStatus) => void }) {
+  const { t } = useI18n()
   const simulate = useMutation({
     mutationFn: (approve: boolean) => checkoutApi.simulatePayment(session.orderId, approve),
     onSuccess: onOutcome,
@@ -178,18 +182,18 @@ function FakeGateway({ session, onOutcome }: { session: PaymentSession; onOutcom
     <div className="space-y-4">
       <div className="rounded-md border-2 border-dashed border-warning/70 bg-warning/10 p-4 text-sm">
         <p className="flex items-center gap-2 font-semibold">
-          <FlaskConical className="size-4 text-warning" /> Local test gateway
+          <FlaskConical className="size-4 text-warning" /> {t("payment.fakeTitle")}
         </p>
         <p className="mt-1 text-muted-foreground">
-          No card is charged. Decide how the bank answers — a decline keeps the order open so you can try again.
+          {t("payment.fakeDesc")}
         </p>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Button variant="outline" size="lg" disabled={simulate.isPending} onClick={() => simulate.mutate(false)}>
-          Decline
+          {t("payment.decline")}
         </Button>
         <Button variant="volt" size="lg" disabled={simulate.isPending} onClick={() => simulate.mutate(true)}>
-          <CreditCard /> Approve {formatMoney(session.amount, session.currency)}
+          <CreditCard /> {t("payment.approve", { amount: formatMoney(session.amount, session.currency) })}
         </Button>
       </div>
     </div>
@@ -201,6 +205,7 @@ function FakeGateway({ session, onOutcome }: { session: PaymentSession; onOutcom
  * card details never touch Evently (Stripe Payment Element runs in Stripe's iframe or PayOS hosted page).
  */
 export function PaymentPanel({ orderId, className }: { orderId: string; className?: string }) {
+  const { t } = useI18n()
   const queryClient = useQueryClient()
   const configurationQuery = useQuery(paymentConfigurationQuery)
   const [lastOutcome, setLastOutcome] = useState<PaymentStatus | null>(null)
@@ -221,9 +226,9 @@ export function PaymentPanel({ orderId, className }: { orderId: string; classNam
   const handleOutcome = (status: PaymentStatus) => {
     setLastOutcome(status)
     if (status.paymentStatus === "Succeeded") {
-      toast.success("Payment confirmed", { description: "Issuing your tickets now." })
+      toast.success(t("payment.confirmed"), { description: t("payment.confirmedDesc") })
     } else if (status.gatewayStatus === "Declined") {
-      toast.error("Payment declined", { description: status.failureReason ?? "Try another card." })
+      toast.error(t("payment.declined"), { description: status.failureReason ?? t("payment.tryAnotherCard") })
     }
     refreshOrder()
   }
@@ -254,11 +259,11 @@ export function PaymentPanel({ orderId, className }: { orderId: string; classNam
     <section className={cn("rounded-lg border-2 border-border-strong bg-card", className)} aria-labelledby="pay-heading">
       <header className="flex items-center justify-between border-b-2 border-border-strong p-5">
         <h2 id="pay-heading" className="font-display text-2xl font-extrabold tracking-tight uppercase">
-          Pay
+          {t("payment.heading")}
         </h2>
         <span className="flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-widest text-muted-foreground uppercase">
           <ShieldCheck className="size-3.5 text-success" />
-          {mode?.kind === "stripe" ? "Secured by Stripe" : mode?.kind === "payos" ? "PayOS VietQR" : "Test mode"}
+          {mode?.kind === "stripe" ? t("payment.securedByStripe") : mode?.kind === "payos" ? "PayOS VietQR" : t("payment.testMode")}
         </span>
       </header>
 
@@ -266,16 +271,13 @@ export function PaymentPanel({ orderId, className }: { orderId: string; classNam
         {session?.directToSeller && (
           <p className="flex items-start gap-2 rounded-md border border-border-strong bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
             <Building2 className="mt-0.5 size-3.5 shrink-0 text-foreground" />
-            <span>
-              Payment is processed directly by <strong className="text-foreground">{session.sellerLegalName ?? "the organizer"}</strong> via{" "}
-              <span className="font-mono uppercase">{session.provider}</span>. Evently provides ticketing technology only.
-            </span>
+            <span>{t("payment.direct", { seller: session.sellerLegalName ?? t("payment.theOrganizer"), provider: session.provider })}</span>
           </p>
         )}
 
         {attempts > 0 && failure && lastOutcome?.paymentStatus !== "Succeeded" && (
           <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm">
-            <span className="font-semibold">Attempt {attempts} declined:</span> {failure} Your seats are still held — try again.
+            <span className="font-semibold">{t("payment.attemptDeclined", { count: attempts })}</span> {failure} {t("payment.stillHeld")}
           </p>
         )}
 
@@ -289,7 +291,7 @@ export function PaymentPanel({ orderId, className }: { orderId: string; classNam
           <div className="space-y-3 text-sm">
             <p className="text-muted-foreground">{errorMessage(sessionQuery.error)}</p>
             <Button variant="outline" size="sm" onClick={() => void sessionQuery.refetch()}>
-              <RefreshCcw /> Try again
+              <RefreshCcw /> {t("common.tryAgain")}
             </Button>
           </div>
         ) : session && mode?.kind === "stripe" && stripePromise ? (
@@ -304,7 +306,7 @@ export function PaymentPanel({ orderId, className }: { orderId: string; classNam
 
         {mode?.kind === "stripe" && mode.testMode && (
           <p className="font-mono text-[11px] leading-relaxed text-muted-foreground">
-            Test mode · 4242 4242 4242 4242 approves · 4000 0000 0000 0002 declines · any future date &amp; CVC
+            {t("payment.testCards")}
           </p>
         )}
       </div>

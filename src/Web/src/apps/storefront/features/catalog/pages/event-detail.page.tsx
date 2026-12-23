@@ -781,7 +781,7 @@ export function EventDetailPage() {
             {safeVenueMap && (
               <figure className={cn("overflow-hidden", surfaces.card)}>
                 <a href={safeVenueMap} target="_blank" rel="noreferrer noopener" aria-label={t("eventDetail.openFloorPlan")}>
-                  <img src={safeVenueMap} alt={`Venue map of ${event.venueName ?? event.title}`} loading="lazy" className="w-full object-contain" />
+                  <img src={safeVenueMap} alt={t("eventDetail.venueMapAlt", { name: event.venueName ?? event.title })} loading="lazy" className="w-full object-contain" />
                 </a>
                 <figcaption className="border-t-2 border-border-strong px-4 py-2 font-mono text-[10px] tracking-widest uppercase">
                   {t("eventDetail.floorPlanCaption")}

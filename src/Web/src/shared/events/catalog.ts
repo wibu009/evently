@@ -85,13 +85,6 @@ export function getWhenFilters(): { value: WhenFilter; label: string }[] {
   ]
 }
 
-export const whenFilters: { value: WhenFilter; label: string }[] = [
-  { value: "upcoming", label: "Upcoming" },
-  { value: "week", label: "Next 7 days" },
-  { value: "month", label: "Next 30 days" },
-  { value: "all", label: "Any time" }
-]
-
 export function parseWhen(value: string | null): WhenFilter {
   return value === "week" || value === "month" || value === "all" ? value : "upcoming"
 }

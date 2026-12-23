@@ -26,7 +26,7 @@ export function OrdersPage() {
       <PageHeader
         eyebrow={t("customer.ordersEyebrow")}
         title={t("customer.ordersTitle")}
-        description="Every checkout, its payment and its tickets. Pending orders hold your seats until the timer runs out."
+        description={t("orders.listDesc")}
         actions={
           <Link to="/payments" className="text-sm font-semibold underline decoration-flare decoration-2 underline-offset-4">
             {t("nav.payments")}

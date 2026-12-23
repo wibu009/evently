@@ -60,7 +60,7 @@ export function VenueSection({ event }: { event: EventDetail }) {
       <div className="relative aspect-[16/10] overflow-hidden rounded-lg border-2 border-border-strong bg-muted">
         {hasPin && mapOn ? (
           <iframe
-            title={`Map of ${event.venueName ?? event.location}`}
+            title={t("eventDetail.mapTitle", { name: event.venueName ?? event.location })}
             sandbox="allow-scripts allow-same-origin"
             src={osmEmbed(event.latitude!, event.longitude!)}
             className="h-full w-full"

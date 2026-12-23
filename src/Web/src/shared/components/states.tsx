@@ -172,7 +172,7 @@ export function PaginationControls({
   }
 
   return (
-    <nav aria-label="Pagination" className="mt-10 flex flex-col items-center justify-between gap-3 border-t-2 border-border-strong pt-5 sm:flex-row">
+    <nav aria-label={t("common.pagination")} className="mt-10 flex flex-col items-center justify-between gap-3 border-t-2 border-border-strong pt-5 sm:flex-row">
       <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase tabular-nums">
         {t("common.page")} <span className="text-foreground">{page}</span> / {totalPages} · {totalCount} {t("common.total")}
       </p>

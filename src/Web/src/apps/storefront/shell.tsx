@@ -178,12 +178,12 @@ function Header() {
 
   return (
     <header className={cn("sticky top-0 z-40 transition-[background,border-color] duration-300 print:hidden", scrolled || open ? "glass border-b-2 border-border-strong" : "border-b-2 border-transparent")}>
-      <div className="mx-auto flex h-16 max-w-[90rem] items-center gap-2 px-4 sm:px-6 lg:px-10">
-        <Link to="/" aria-label="Evently" className="mr-3 shrink-0 sm:mr-6">
+      <div className="mx-auto flex h-16 max-w-[90rem] items-center gap-2 px-4 max-[359px]:gap-0 max-[359px]:px-2 sm:px-6 lg:px-10">
+        <Link to="/" aria-label="Evently" className="shrink-0 sm:mr-6">
           <Logo />
         </Link>
 
-        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
+        <nav aria-label={t("common.mainNav")} className="hidden items-center gap-1 lg:flex">
           {nav.map((item) => (
             <NavLink
               key={item.to}
@@ -201,8 +201,9 @@ function Header() {
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-1.5">
-          <LanguageSwitcher />
+        <div className="ml-auto flex items-center gap-0.5 max-[359px]:gap-0 sm:gap-1.5">
+          {/* A phone has no room for the two icons beside the language code once the cart and account are there. */}
+          <LanguageSwitcher className="max-sm:px-2 max-sm:[&_svg]:hidden" />
           <ThemeToggle />
           <CartButton />
           {isAuthenticated ? (
@@ -240,7 +241,7 @@ function Header() {
         )}
         aria-hidden={!open}
       >
-        <nav aria-label="Mobile" className="flex flex-col px-4 pt-4 pb-10 sm:px-6">
+        <nav aria-label={t("common.mobileNav")} className="flex flex-col px-4 pt-4 pb-10 sm:px-6">
           {[{ to: "/", labelKey: "nav.home" as TranslationKey, end: true }, ...nav].map((item, i) => (
             <NavLink
               key={item.to}

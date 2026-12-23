@@ -3,14 +3,15 @@ import { useNavigate } from "react-router"
 import { XCircle } from "lucide-react"
 
 import { completeSignIn, redirectToSignIn } from "../session"
+import { useI18n, type TranslationKey } from "@/shared/i18n"
 import { Button } from "@/shared/ui/button"
 import { Spinner } from "@/shared/ui/spinner"
 /** The Keycloak authorization-code callback error keys users may actually hit. */
-const friendlyMessages: Record<string, string> = {
-  access_denied: "Sign-in was canceled. You can try again at any time.",
-  login_required: "Your sign-in session ended — start again to continue.",
-  interaction_required: "Multi-factor authentication is required — start again to continue.",
-  temporarily_unavailable: "Evently Identity is busy right now. Try again in a moment."
+const friendlyMessages: Record<string, TranslationKey> = {
+  access_denied: "auth.canceled",
+  login_required: "auth.ended",
+  interaction_required: "auth.mfa",
+  temporarily_unavailable: "auth.busy"
 }
 
 /**
@@ -18,8 +19,9 @@ const friendlyMessages: Record<string, string> = {
  * Keycloak's token endpoint, then we return the user to wherever the flow started.
  */
 export function AuthCallbackPage() {
+  const { t } = useI18n()
   const navigate = useNavigate()
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<TranslationKey | null>(null)
   const started = useRef(false)
 
   useEffect(() => {
@@ -40,7 +42,7 @@ export function AuthCallbackPage() {
       .then(({ from }) => navigate(from, { replace: true }))
       .catch((unknown: unknown) => {
         const code = params.get("error") ?? (unknown as { error?: string } | null)?.error ?? null
-        setError(code && friendlyMessages[code] ? friendlyMessages[code] : "Sign-in could not be completed. Please try again.")
+        setError((code && friendlyMessages[code]) || "auth.notCompleted")
       })
   }, [navigate])
 
@@ -50,19 +52,19 @@ export function AuthCallbackPage() {
         {error === null ? (
           <div className="flex flex-col items-center gap-3">
             <Spinner className="size-8 text-primary" />
-            <p className="font-display text-xl font-extrabold tracking-tight">Signing you in…</p>
-            <p className="text-sm text-muted-foreground">Finishing the secure handshake with Evently Identity.</p>
+            <p className="font-display text-xl font-extrabold tracking-tight">{t("auth.signingIn")}</p>
+            <p className="text-sm text-muted-foreground">{t("auth.finishing")}</p>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-3">
             <XCircle className="size-10 text-destructive" />
-            <p className="font-display text-xl font-extrabold tracking-tight">Sign-in failed</p>
-            <p className="text-sm leading-relaxed text-muted-foreground">{error}</p>
+            <p className="font-display text-xl font-extrabold tracking-tight">{t("auth.failed")}</p>
+            <p className="text-sm leading-relaxed text-muted-foreground">{t(error)}</p>
             <div className="mt-2 flex gap-2">
               <Button variant="outline" onClick={() => void navigate("/", { replace: true })}>
-                Home
+                {t("nav.home")}
               </Button>
-              <Button onClick={() => void redirectToSignIn("/")}>Try again</Button>
+              <Button onClick={() => void redirectToSignIn("/")}>{t("common.tryAgain")}</Button>
             </div>
           </div>
         )}

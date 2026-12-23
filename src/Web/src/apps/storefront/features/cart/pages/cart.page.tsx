@@ -35,27 +35,27 @@ export function CartPage() {
   const removeMutation = useMutation({
     mutationFn: cartApi.removeItem,
     onSuccess: invalidate,
-    onError: (error) => toast.error(errorMessage(error, "Could not remove the item"))
+    onError: (error) => toast.error(errorMessage(error, t("cart.removeFailed")))
   })
 
   const clearMutation = useMutation({
     mutationFn: cartApi.clear,
     onSuccess: () => {
-      toast.info("Cart cleared")
+      toast.info(t("cart.cleared"))
       invalidate()
     },
-    onError: (error) => toast.error(errorMessage(error, "Could not clear the cart"))
+    onError: (error) => toast.error(errorMessage(error, t("cart.clearFailed")))
   })
 
   const checkoutMutation = useMutation({
     mutationFn: () => ordersApi.checkout(promoCode.trim() || undefined),
     onSuccess: (orderId) => {
-      toast.success("Reserved! Your tickets are held for 15 minutes", { description: "Payment is processing — this page updates on its own." })
+      toast.success(t("cart.reserved"), { description: t("cart.reservedDesc") })
       void queryClient.invalidateQueries({ queryKey: ["cart"] })
       void queryClient.invalidateQueries({ queryKey: ["orders"] })
       void navigate(`/orders/${orderId}`)
     },
-    onError: (error) => toast.error(errorMessage(error, "Checkout failed"))
+    onError: (error) => toast.error(errorMessage(error, t("cart.checkoutFailed")))
   })
 
   if (cartQuery.isPending) {
@@ -85,11 +85,11 @@ export function CartPage() {
       <PageHeader
         title={t("customer.cartTitle")}
         eyebrow={`${t("customer.cartEyebrow")} · ${count}`}
-        description="Nothing is reserved yet — your 15-minute hold starts the moment you check out."
+        description={t("cart.desc")}
         actions={
           items.length > 0 ? (
             <Button variant="outline" size="sm" disabled={clearMutation.isPending} onClick={() => clearMutation.mutate()}>
-              <Trash2 /> Empty cart
+              <Trash2 /> {t("cart.empty")}
             </Button>
           ) : undefined
         }
@@ -97,9 +97,9 @@ export function CartPage() {
 
       {items.length === 0 ? (
         <EmptyState
-          title="Nothing in the bag"
-          description="Find a night worth leaving the house for — your tickets will wait here."
-          actionLabel="Browse events"
+          title={t("cart.emptyTitle")}
+          description={t("cart.emptyDesc")}
+          actionLabel={t("customer.cartBrowseBtn")}
           actionTo="/events"
           icon={<ShoppingBag className="size-5" />}
         />
@@ -121,7 +121,7 @@ export function CartPage() {
                     <Skeleton className="h-full min-h-28 rounded-none" />
                   )}
                   <div className="min-w-0 p-4 sm:p-5">
-                    <p className="label-micro">{parts ? `${parts.weekday} ${parts.day} ${parts.month} · ${parts.time}` : "Loading…"}</p>
+                    <p className="label-micro">{parts ? `${parts.weekday} ${parts.day} ${parts.month} · ${parts.time}` : t("common.loading")}</p>
                     <div className="mt-1 truncate font-display text-xl font-extrabold tracking-tight">{event?.title ?? <Skeleton className="h-6 w-48" />}</div>
                     <p className="truncate text-sm text-muted-foreground">
                       {info.name}
@@ -141,12 +141,12 @@ export function CartPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={`Remove ${info.name}`}
+                      aria-label={t("cart.removeItem", { name: info.name })}
                       className="text-muted-foreground hover:text-destructive"
                       disabled={removeMutation.isPending}
                       onClick={() => removeMutation.mutate(item.ticketTypeId)}
                     >
-                      <Trash2 /> Remove
+                      <Trash2 /> {t("cart.remove")}
                     </Button>
                   </div>
                 </li>
@@ -154,22 +154,22 @@ export function CartPage() {
             })}
             <li className="grid gap-3 pt-2 sm:grid-cols-2">
               <p className="flex items-center gap-3 rounded-md border-2 border-border px-4 py-3 text-sm">
-                <Timer className="size-4 shrink-0 text-flare" /> 15-minute hold starts at checkout
+                <Timer className="size-4 shrink-0 text-flare" /> {t("cart.holdHint")}
               </p>
               <p className="flex items-center gap-3 rounded-md border-2 border-border px-4 py-3 text-sm">
-                <ShieldCheck className="size-4 shrink-0 text-flare" /> Automatic refund if the event is canceled
+                <ShieldCheck className="size-4 shrink-0 text-flare" /> {t("cart.refundHint")}
               </p>
             </li>
           </ul>
 
           <aside className="h-fit rounded-lg border-2 border-border-strong bg-card shadow-hard lg:sticky lg:top-24">
             <div className="border-b-2 border-border-strong p-5">
-              <p className="font-display text-2xl font-extrabold tracking-tight uppercase">Summary</p>
+              <p className="font-display text-2xl font-extrabold tracking-tight uppercase">{t("cart.summary")}</p>
             </div>
             <div className="space-y-4 p-5">
               <div>
                 <label htmlFor="promo" className="label-micro mb-2 flex items-center gap-1.5">
-                  <Tag className="size-3" /> Promo code
+                  <Tag className="size-3" /> {t("cart.promo")}
                 </label>
                 <Input
                   id="promo"
@@ -179,16 +179,16 @@ export function CartPage() {
                   maxLength={32}
                   className="font-mono tracking-[0.2em] uppercase"
                 />
-                <p className="mt-1.5 text-xs text-muted-foreground">Discounts are applied when the order is created.</p>
+                <p className="mt-1.5 text-xs text-muted-foreground">{t("cart.promoHint")}</p>
               </div>
               <div className="perforation" />
-              <SummaryRow label={`Tickets (${count})`} value={formatMoney(total, currency)} />
-              <SummaryRow label="Service fee" value={formatMoney(0, currency)} />
-              <SummaryRow label="Total" value={formatMoney(total, currency)} strong />
+              <SummaryRow label={t("cart.tickets", { count })} value={formatMoney(total, currency)} />
+              <SummaryRow label={t("cart.fee")} value={formatMoney(0, currency)} />
+              <SummaryRow label={t("cart.total")} value={formatMoney(total, currency)} strong />
               <Button variant="volt" size="xl" className="w-full" disabled={checkoutMutation.isPending} onClick={() => checkoutMutation.mutate()}>
-                {checkoutMutation.isPending ? "Reserving…" : (
+                {checkoutMutation.isPending ? t("cart.reserving") : (
                   <>
-                    Check out <ArrowRight />
+                    {t("cart.checkout")} <ArrowRight />
                   </>
                 )}
               </Button>

@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { TicketPass } from "./ticket-pass"
+import { DEFAULT_LOCALE, I18nProvider, setActiveLocale } from "@/shared/i18n"
 import { formatDateTime } from "@/shared/lib/format"
 
 const visibleFrom = "2030-05-01T18:00:00Z"
@@ -38,5 +39,21 @@ describe("TicketPass", () => {
     show("tc_123")
 
     expect(screen.getByText("tc_123")).toBeInTheDocument()
+  })
+
+  it("speaks Vietnamese to a Vietnamese ticket holder", () => {
+    // Regression: the card labels were English in every language.
+    setActiveLocale("vi")
+    render(
+      <I18nProvider>
+        <MemoryRouter>
+          <TicketPass code="tc_123" codeVisibleFromUtc={visibleFrom} ticketTypeName="General" event={null} />
+        </MemoryRouter>
+      </I18nProvider>
+    )
+
+    expect(screen.getByText("Mã vé")).toBeInTheDocument()
+    expect(screen.queryByText("Ticket code")).not.toBeInTheDocument()
+    setActiveLocale(DEFAULT_LOCALE)
   })
 })

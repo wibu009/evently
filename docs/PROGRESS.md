@@ -696,8 +696,20 @@ other from Studio.
 Open:
 - Not tried against real Stripe or PayOS accounts.
 - The door learns of new and refunded tickets with a delay of up to about 15 seconds (outbox and inbox intervals).
-- The storefront header is about 20 px too wide on a 390 px phone when signed in; it was so before this change.
 - The cases under "Not covered" in `docs/order-fulfillment-saga.md`.
+
+## Done: buyer pages in Vietnamese, phone header
+
+- Order, payment, cart, receipt, ticket, transfer, waiting list, profile, "for organizers", sign-in and door pages, plus the
+  shared components and network errors, had English text in every language. It now lives in `locales/{en,vi}.ts`.
+- `shared/i18n/hardcoded-text.test.ts` fails when text is hardcoded in those files again.
+- The signed-in storefront header fits phones from 320 px up.
+- "For organizers" links to Studio; it pointed at `/admin`, which no longer exists.
+- An order whose tickets were all voided says "No longer valid", not "0 ready to scan".
+
+Verify: `npm test` in `src/Web`; then sign in to the storefront on a phone-sized window and switch to Tiếng Việt.
+
+Open: the rest of Studio and the Console still have hardcoded English text.
 
 ## Decision: multi-tenancy
 Marketplace with SaaS-style organizer side. **Logical multi-tenancy**: shared DB + shared schema,

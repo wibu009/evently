@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { useQueryClient, type QueryClient } from "@tanstack/react-query"
 import type { User } from "oidc-client-ts"
 
+import { translate } from "@/shared/i18n"
 import { logoutSession, redirectToSignIn, userManager } from "./session"
 export interface AuthUser {
   id: string
@@ -50,7 +51,7 @@ export function userFromOidc(user: User | null): AuthUser | null {
     (typeof user.profile.name === "string" && user.profile.name) ||
     (typeof user.profile.preferred_username === "string" && user.profile.preferred_username) ||
     email ||
-    "You"
+    translate("common.you")
 
   return { id: sub, email, name, emailVerified: user.profile.email_verified === true }
 }

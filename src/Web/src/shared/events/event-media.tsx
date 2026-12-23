@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Play } from "lucide-react"
 
 import type { EventImageResponse } from "./types"
-import { useI18n } from "@/shared/i18n"
+import { translate, useI18n } from "@/shared/i18n"
 import { safeHttpUrl } from "@/shared/lib/safe-url"
 import { cn } from "@/shared/lib/utils"
 
@@ -102,7 +102,7 @@ export function MediaGallery({ media }: { media: EventImageResponse[] }) {
       </div>
       {current.caption && <p className="mt-2 text-sm text-muted-foreground">{current.caption}</p>}
       {items.length > 1 && (
-        <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Gallery">
+        <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label={translate("common.gallery")}>
           {items.map((item, i) => {
             const thumb = thumbnail(item)
             return (
