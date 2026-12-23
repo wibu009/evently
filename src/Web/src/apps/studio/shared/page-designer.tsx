@@ -203,6 +203,7 @@ function Choice<T extends string>({
 }
 
 function ColorField({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (v: string) => void }) {
+  const { t } = useI18n()
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -210,7 +211,7 @@ function ColorField({ id, label, value, onChange }: { id: string; label: string;
         <input
           id={`${id}-picker`}
           type="color"
-          aria-label={`${label} picker`}
+          aria-label={t("studio.designer.pick", { name: label })}
           value={isHex(value) ? value : "#000000"}
           onChange={(e) => onChange(e.target.value.toUpperCase())}
           className="h-10 w-12 shrink-0 cursor-pointer rounded-md border-2 border-input bg-transparent"
@@ -289,7 +290,7 @@ function LivePreview({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="label-micro">{t("studio.designer.livePreview")}</p>
         <div className="flex items-center gap-1.5">
-          <div className="inline-flex rounded-md border-2 border-border bg-background p-0.5" role="group" aria-label="Preview color mode">
+          <div className="inline-flex rounded-md border-2 border-border bg-background p-0.5" role="group" aria-label={t("studio.designer.previewMode")}>
             <button
               type="button"
               onClick={() => setPreviewTheme("light")}
@@ -313,7 +314,7 @@ function LivePreview({
               <Moon className="size-3.5" /> {t("studio.designer.modeDark")}
             </button>
           </div>
-          <div className="inline-flex rounded-md border-2 border-border bg-background p-0.5" role="group" aria-label="Preview width">
+          <div className="inline-flex rounded-md border-2 border-border bg-background p-0.5" role="group" aria-label={t("studio.designer.previewWidth")}>
             <button
               type="button"
               onClick={() => setViewport("desktop")}
@@ -532,7 +533,7 @@ export function PageDesigner({
     <div className="space-y-8">
       <div>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Preset categories">
+          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={t("studio.designer.presetCategories")}>
             {categories.map((cat) => (
               <button
                 key={cat.value}

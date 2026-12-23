@@ -2,19 +2,13 @@ import { useQueries } from "@tanstack/react-query"
 import { ShieldAlert, ShieldCheck, ShieldX } from "lucide-react"
 
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "@/shared/components/states"
+import { useI18n } from "@/shared/i18n"
 import { formatDateTime } from "@/shared/lib/format"
 import { cn } from "@/shared/lib/utils"
 import { organizationsApi } from "../../shared/api"
 import { useCurrentOrg } from "../../shared/org-context"
 import type { AuditEntry } from "../../shared/types"
-
-/** "PublishEvent" → "Publish event"; "Platform.SuspendOrganization" → "Evently: suspend organization". */
-function describe(action: string): string {
-  const platform = action.startsWith("Platform.")
-  const words = action.replace("Platform.", "").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()
-  const sentence = words.charAt(0).toUpperCase() + words.slice(1)
-  return platform ? `Evently staff: ${sentence.toLowerCase()}` : sentence
-}
+import { describeAction, isStaffAction } from "./audit-text"
 
 const tone = {
   Succeeded: { icon: ShieldCheck, className: "text-success" },
@@ -27,6 +21,7 @@ const tone = {
  * someone outside the team shows up here too.
  */
 export function ActivityPage() {
+  const { t } = useI18n()
   const org = useCurrentOrg()
   const [events, orgEvents, sales] = useQueries({
     queries: [
@@ -36,6 +31,8 @@ export function ActivityPage() {
     ]
   })
 
+  // A log that failed to load must not look like a quiet week.
+  const failed = [events, orgEvents, sales].find((log) => log.isError)
   const emailOf = new Map(org.members.filter((m) => m.userId).map((m) => [m.userId!, m.email]))
   const entries: AuditEntry[] = [...(events.data ?? []), ...(orgEvents.data ?? []), ...(sales.data ?? [])].sort((a, b) =>
     b.occurredAtUtc.localeCompare(a.occurredAtUtc)
@@ -43,26 +40,26 @@ export function ActivityPage() {
 
   return (
     <div>
-      <PageHeader eyebrow={org.name} title="Activity log" description="Who changed what, when — and every refused attempt. Kept append-only on the server." />
+      <PageHeader eyebrow={org.name} title={t("studio.nav.activity")} description={t("studio.activity.description")} />
       {events.isPending || orgEvents.isPending || sales.isPending ? (
         <LoadingState />
-      ) : events.isError ? (
-        <ErrorState error={events.error} onRetry={() => void events.refetch()} />
+      ) : failed ? (
+        <ErrorState error={failed.error} onRetry={() => void failed.refetch()} />
       ) : entries.length === 0 ? (
-        <EmptyState title="Nothing yet" description="Changes to events, tiers, promo codes, refunds and the team appear here." />
+        <EmptyState title={t("studio.activity.none")} description={t("studio.activity.noneDesc")} />
       ) : (
         <ol className="divide-y-2 divide-border overflow-hidden rounded-lg border-2 border-border-strong bg-card">
           {entries.map((e) => {
-            const t = tone[e.outcome] ?? tone.Succeeded
-            const who = emailOf.get(e.actorId) ?? (e.action.startsWith("Platform.") ? "Evently staff" : "Someone outside your team")
+            const mark = tone[e.outcome] ?? tone.Succeeded
+            const who = emailOf.get(e.actorId) ?? t(isStaffAction(e.action) ? "studio.activity.staff" : "studio.activity.outsider")
             return (
               <li key={e.id} className="grid grid-cols-[auto_1fr_auto] items-start gap-4 px-5 py-3">
-                <t.icon className={cn("mt-0.5 size-5", t.className)} aria-label={e.outcome} />
+                <mark.icon className={cn("mt-0.5 size-5", mark.className)} aria-label={t(`studio.activity.outcome.${e.outcome}`)} />
                 <div className="min-w-0">
-                  <p className="font-semibold">{describe(e.action)}</p>
+                  <p className="font-semibold">{describeAction(e.action, t)}</p>
                   <p className="truncate text-xs text-muted-foreground">
                     {who}
-                    {e.outcome !== "Succeeded" && <> · {e.outcome.toLowerCase()}</>}
+                    {e.outcome !== "Succeeded" && <> · {t(`studio.activity.outcome.${e.outcome}`)}</>}
                     {e.detail && <> · {e.detail}</>}
                   </p>
                 </div>

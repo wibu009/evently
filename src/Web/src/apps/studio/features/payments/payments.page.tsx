@@ -2,12 +2,27 @@ import { useQuery } from "@tanstack/react-query"
 import { CheckCircle2 } from "lucide-react"
 
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "@/shared/components/states"
+import { useI18n, type TranslationKey } from "@/shared/i18n"
 import { formatDateTime, formatMoney } from "@/shared/lib/format"
 import { feeAccountApi, organizationsApi } from "../../shared/api"
 import { useCurrentOrg, useOrg } from "../../shared/org-context"
 import { PaymentGateways } from "./payment-gateways"
 
+/** Values a newer server may add are shown as they are. */
+const BILLING_MODES: Record<string, TranslationKey> = {
+  MonthlyInvoice: "studio.payments.mode.MonthlyInvoice",
+  PrepaidCredits: "studio.payments.mode.PrepaidCredits"
+}
+
+const SETTLEMENT_SOURCES: Record<string, TranslationKey> = {
+  AutoSplit: "studio.payments.source.AutoSplit",
+  InvoicePayment: "studio.payments.source.InvoicePayment",
+  CreditTopUp: "studio.payments.source.CreditTopUp"
+}
+
 export function PaymentsPage() {
+  const { t } = useI18n()
+  const nameOf = (names: Record<string, TranslationKey>, value: string) => (names[value] ? t(names[value]) : value)
   const org = useCurrentOrg()
   const { can } = useOrg()
   const canManageConnections = can("ManageMembers")
@@ -22,22 +37,22 @@ export function PaymentsPage() {
   return (
     <div className="space-y-12">
       <PageHeader
-        eyebrow="Get paid"
-        title="Payments"
-        description="Ticket money goes straight to your own account — Evently never holds it."
+        eyebrow={t("studio.payments.eyebrow")}
+        title={t("studio.payments.title")}
+        description={t("studio.payments.description")}
       />
 
-      <section aria-label="Payment gateways">
+      <section aria-label={t("studio.payments.gateways")}>
         <PaymentGateways orgId={org.id} sellerCountry={sellerQuery.data?.seller?.countryCode} canManage={canManageConnections} />
       </section>
 
       <section aria-labelledby="fee-account-heading" className="border-t-2 border-border-strong pt-8">
         <div className="mb-4">
           <h2 id="fee-account-heading" className="text-display text-2xl uppercase">
-            Platform fee account
+            {t("studio.payments.feeAccount")}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            With Stripe, Evently’s fee is taken automatically at each payment. With PayOS, fees above the yearly free allowance are tracked here and invoiced.
+            {t("studio.payments.feeAccountDesc")}
           </p>
         </div>
 
@@ -49,28 +64,28 @@ export function PaymentsPage() {
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
             <div className="space-y-4">
               {feeAccountQuery.data.accounts.length === 0 ? (
-                <EmptyState title="No platform fees accrued yet" description="Sales within the annual free allowance carry zero fees." />
+                <EmptyState title={t("studio.payments.noFees")} description={t("studio.payments.noFeesDesc")} />
               ) : (
                 <div className="grid gap-4 sm:grid-cols-2">
                   {feeAccountQuery.data.accounts.map((acc) => (
                     <div key={acc.id} className="rounded-lg border-2 border-border-strong bg-card p-5">
                       <div className="flex items-center justify-between">
-                        <span className="font-mono text-xs font-bold uppercase">{acc.currency} · {acc.billingMode}</span>
+                        <span className="font-mono text-xs font-bold uppercase">{acc.currency} · {nameOf(BILLING_MODES, acc.billingMode)}</span>
                         {acc.billingBlocked ? (
-                          <span className="rounded-full bg-destructive px-2 py-0.5 font-mono text-[10px] font-bold text-destructive-foreground uppercase">Blocked</span>
+                          <span className="rounded-full bg-destructive px-2 py-0.5 font-mono text-[10px] font-bold text-destructive-foreground uppercase">{t("studio.payments.blocked")}</span>
                         ) : (
                           <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold text-success uppercase">
-                            <CheckCircle2 className="size-3" /> Good standing
+                            <CheckCircle2 className="size-3" /> {t("studio.payments.good")}
                           </span>
                         )}
                       </div>
-                      <p className="mt-3 text-xs text-muted-foreground">Unpaid fees</p>
+                      <p className="mt-3 text-xs text-muted-foreground">{t("studio.payments.unpaid")}</p>
                       <p className="font-display text-3xl font-extrabold tabular-nums">{formatMoney(acc.unpaidFeeBalance, acc.currency)}</p>
                       <p className="mt-2 text-xs text-muted-foreground">
-                        Prepaid credits: <strong className="font-mono text-foreground">{formatMoney(acc.creditBalance, acc.currency)}</strong>
+                        {t("studio.payments.credits")}: <strong className="font-mono text-foreground">{formatMoney(acc.creditBalance, acc.currency)}</strong>
                       </p>
                       {acc.gracePeriodEndsAtUtc && acc.unpaidFeeBalance > 0 && (
-                        <p className="mt-1 text-xs text-warning">Grace period ends {formatDateTime(acc.gracePeriodEndsAtUtc)}</p>
+                        <p className="mt-1 text-xs text-warning">{t("studio.payments.grace", { at: formatDateTime(acc.gracePeriodEndsAtUtc) })}</p>
                       )}
                     </div>
                   ))}
@@ -82,17 +97,17 @@ export function PaymentsPage() {
                   <table className="w-full text-sm">
                     <thead className="bg-muted text-left font-mono text-[11px] tracking-wider uppercase">
                       <tr>
-                        <th className="px-4 py-2.5">Date</th>
-                        <th className="px-4 py-2.5">Type</th>
-                        <th className="px-4 py-2.5">Reference</th>
-                        <th className="px-4 py-2.5 text-right">Amount</th>
+                        <th className="px-4 py-2.5">{t("studio.payments.date")}</th>
+                        <th className="px-4 py-2.5">{t("studio.payments.type")}</th>
+                        <th className="px-4 py-2.5">{t("studio.payments.reference")}</th>
+                        <th className="px-4 py-2.5 text-right">{t("studio.payments.amount")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border bg-card">
                       {feeAccountQuery.data.settlements.map((s) => (
                         <tr key={s.id}>
                           <td className="px-4 py-2.5 text-xs text-muted-foreground">{formatDateTime(s.occurredAtUtc)}</td>
-                          <td className="px-4 py-2.5 font-mono text-xs">{s.source}</td>
+                          <td className="px-4 py-2.5 text-xs">{nameOf(SETTLEMENT_SOURCES, s.source)}</td>
                           <td className="px-4 py-2.5 font-mono text-xs">{s.reference}</td>
                           <td className="px-4 py-2.5 text-right font-mono font-bold tabular-nums">{formatMoney(s.amount, s.currency)}</td>
                         </tr>
@@ -105,12 +120,11 @@ export function PaymentsPage() {
 
             {canManageFinance && (
               <div className="h-fit rounded-lg border-2 border-border-strong bg-card p-5">
-                <h3 className="font-display text-lg font-extrabold uppercase">Pay Evently's fees</h3>
+                <h3 className="font-display text-lg font-extrabold uppercase">{t("studio.payments.payFees")}</h3>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  Fees on sales through your own gateway are invoiced by Evently. To prepay credits or settle a balance, pay the invoice
-                  from your billing email; Evently records the payment and the balance updates here.
+                  {t("studio.payments.payFeesDesc")}
                 </p>
-                <p className="mt-3 font-mono text-xs break-all text-muted-foreground">Reference: EVF-{org.id.slice(0, 8).toUpperCase()}</p>
+                <p className="mt-3 font-mono text-xs break-all text-muted-foreground">{t("studio.payments.reference")}: EVF-{org.id.slice(0, 8).toUpperCase()}</p>
               </div>
             )}
           </div>

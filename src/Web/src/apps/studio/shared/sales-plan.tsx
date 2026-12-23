@@ -3,21 +3,22 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { BadgeCheck, Sprout, TrendingUp } from "lucide-react"
 
+import { useI18n, type TranslationKey } from "@/shared/i18n"
 import { Button } from "@/shared/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog"
 import { Label } from "@/shared/ui/label"
 import { Textarea } from "@/shared/ui/textarea"
 import { errorMessage } from "@/shared/lib/http"
-import { formatMoney } from "@/shared/lib/format"
+import { formatDay, formatMoney } from "@/shared/lib/format"
 import { salesPlanApi } from "./api"
 import { useOrg } from "./org-context"
 import type { SalesAllowance } from "./types"
 
-const LEVEL_NAMES: Record<SalesAllowance["level"], string> = {
-  Starter: "Starter plan",
-  Established: "Established plan",
-  Verified: "Verified organizer"
-}
+const LEVEL_NAMES = {
+  Starter: "studio.plan.Starter",
+  Established: "studio.plan.Established",
+  Verified: "studio.plan.Verified"
+} as const satisfies Record<SalesAllowance["level"], TranslationKey>
 
 export function useSalesAllowance(organizationId: string, eventId?: string, currency?: string) {
   return useQuery({
@@ -32,6 +33,7 @@ export function useSalesAllowance(organizationId: string, eventId?: string, curr
  * and (for owners) a one-click verification request.
  */
 export function PlanCard({ organizationId, currency }: { organizationId: string; currency?: string }) {
+  const { t } = useI18n()
   const allowance = useSalesAllowance(organizationId, undefined, currency)
   const { can } = useOrg()
 
@@ -43,8 +45,8 @@ export function PlanCard({ organizationId, currency }: { organizationId: string;
       <div className="flex items-start gap-3 rounded-lg border-2 border-border-strong bg-card p-5">
         <BadgeCheck className="mt-0.5 size-5 shrink-0 text-sky" />
         <div>
-          <p className="font-display text-lg font-extrabold">{LEVEL_NAMES.Verified}</p>
-          <p className="text-sm text-muted-foreground">No sales limits: put on sale as many events and tickets as you like.</p>
+          <p className="font-display text-lg font-extrabold">{t(LEVEL_NAMES.Verified)}</p>
+          <p className="text-sm text-muted-foreground">{t("studio.plan.unlimited")}</p>
         </div>
       </div>
     )
@@ -56,13 +58,13 @@ export function PlanCard({ organizationId, currency }: { organizationId: string;
         <div className="flex items-start gap-3">
           {plan.level === "Starter" ? <Sprout className="mt-0.5 size-5 shrink-0 text-volt" /> : <TrendingUp className="mt-0.5 size-5 shrink-0 text-volt" />}
           <div>
-            <p className="font-display text-lg font-extrabold">{LEVEL_NAMES[plan.level]}</p>
+            <p className="font-display text-lg font-extrabold">{t(LEVEL_NAMES[plan.level])}</p>
             <ul className="mt-1 space-y-0.5 text-sm text-muted-foreground">
               <li>
-                Up to {plan.maxLiveEvents} events on sale at once ({plan.liveEvents} now)
+                {t("studio.plan.maxEvents", { max: plan.maxLiveEvents ?? 0, now: plan.liveEvents })}
               </li>
               <li>
-                Up to {formatMoney(plan.maxPaidValuePerEvent ?? 0, plan.currency)} of paid tickets per event · free tickets don’t count
+                {t("studio.plan.maxValue", { amount: formatMoney(plan.maxPaidValuePerEvent ?? 0, plan.currency) })}
               </li>
             </ul>
           </div>
@@ -71,8 +73,10 @@ export function PlanCard({ organizationId, currency }: { organizationId: string;
       </div>
       {plan.level === "Starter" && plan.nextLevelMaxPaidValuePerEvent != null && (
         <p className="mt-4 rounded-md bg-muted/60 px-3 py-2 text-sm">
-          Run {plan.completedPaidEventsToNextLevel === 1 ? "your first paid event" : `${plan.completedPaidEventsToNextLevel} more paid events`} to the end and this
-          grows to {formatMoney(plan.nextLevelMaxPaidValuePerEvent, plan.currency)} per event automatically.
+          {t(plan.completedPaidEventsToNextLevel === 1 ? "studio.plan.growsFirst" : "studio.plan.growsMore", {
+            count: plan.completedPaidEventsToNextLevel ?? 0,
+            amount: formatMoney(plan.nextLevelMaxPaidValuePerEvent, plan.currency)
+          })}
         </p>
       )}
     </div>
@@ -80,13 +84,14 @@ export function PlanCard({ organizationId, currency }: { organizationId: string;
 }
 
 function VerificationRequest({ organizationId, requestedAtUtc }: { organizationId: string; requestedAtUtc: string | null }) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState("")
   const queryClient = useQueryClient()
   const request = useMutation({
     mutationFn: () => salesPlanApi.requestVerification(organizationId, note.trim() || null),
     onSuccess: () => {
-      toast.success("Request sent — Evently will reply by email")
+      toast.success(t("studio.plan.requestSent"))
       setOpen(false)
       setNote("")
       void queryClient.invalidateQueries({ queryKey: ["sales-allowance", organizationId] })
@@ -97,7 +102,7 @@ function VerificationRequest({ organizationId, requestedAtUtc }: { organizationI
   if (requestedAtUtc) {
     return (
       <p className="max-w-56 text-right text-xs text-muted-foreground">
-        Verification requested on {new Date(requestedAtUtc).toLocaleDateString()}. We’ll email you.
+        {t("studio.plan.requestedOn", { date: formatDay(requestedAtUtc) })}
       </p>
     )
   }
@@ -106,30 +111,30 @@ function VerificationRequest({ organizationId, requestedAtUtc }: { organizationI
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
-          <BadgeCheck /> Get verified
+          <BadgeCheck /> {t("studio.plan.getVerified")}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl font-extrabold uppercase">Get verified</DialogTitle>
+          <DialogTitle className="font-display text-2xl font-extrabold uppercase">{t("studio.plan.getVerified")}</DialogTitle>
           <DialogDescription>
-            Verified organizers sell without limits. Tell us a little about you; Evently usually replies within two working days.
+            {t("studio.plan.getVerifiedDesc")}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">
-          <Label htmlFor="verify-note">About your events (optional)</Label>
+          <Label htmlFor="verify-note">{t("studio.plan.about")}</Label>
           <Textarea
             id="verify-note"
             rows={4}
             maxLength={1000}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Venue, past events, links to your page, expected ticket sales…"
+            placeholder={t("studio.plan.aboutExample")}
           />
         </div>
         <DialogFooter>
           <Button variant="volt" disabled={request.isPending} onClick={() => request.mutate()}>
-            {request.isPending ? "Sending…" : "Send request"}
+            {request.isPending ? t("studio.plan.sending") : t("studio.plan.send")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -154,6 +159,7 @@ export function TierPlanHint({
   currency: string
   onUseQuantity: (quantity: number) => void
 }) {
+  const { t } = useI18n()
   if (!plan || plan.unlimited || plan.remainingPaidValue == null) return null
 
   const sameCurrency = plan.currency === currency.toUpperCase()
@@ -163,21 +169,20 @@ export function TierPlanHint({
 
   return (
     <p className="mt-2 text-xs text-muted-foreground" aria-live="polite">
-      {LEVEL_NAMES[plan.level]}: {formatMoney(plan.remainingPaidValue, plan.currency)} of paid tickets left for this event. Free tiers don’t count.
+      {t("studio.plan.left", { plan: t(LEVEL_NAMES[plan.level]), amount: formatMoney(plan.remainingPaidValue, plan.currency) })}
       {!fits && (
         <>
           {" "}
-          This tier is worth {formatMoney(value, plan.currency)}
+          {t("studio.plan.worth", { amount: formatMoney(value, plan.currency) })}{" "}
           {fittingQuantity > 0 ? (
             <>
-              {" — "}
               <button type="button" className="font-semibold text-foreground underline underline-offset-2" onClick={() => onUseQuantity(fittingQuantity)}>
-                use {fittingQuantity} tickets
+                {t("studio.plan.useQuantity", { count: fittingQuantity })}
               </button>{" "}
-              or get verified to sell more.
+              {t("studio.plan.orVerify")}
             </>
           ) : (
-            ", more than what’s left. Get verified to sell more."
+            t("studio.plan.tooMuch")
           )}
         </>
       )}

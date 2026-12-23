@@ -26,7 +26,7 @@ export function CategoriesPage() {
 
   return (
     <div className="max-w-3xl">
-      <PageHeader eyebrow="Catalog" title={t("console.categoriesTitle")} description="Archiving hides a category from new events; existing events keep it." />
+      <PageHeader eyebrow={t("console.categories.eyebrow")} title={t("console.categoriesTitle")} description={t("console.categories.description")} />
       <form
         className="mb-6 flex gap-2"
         onSubmit={(e) => {
@@ -34,9 +34,9 @@ export function CategoriesPage() {
           if (name.trim()) create.mutate()
         }}
       >
-        <Input aria-label="New category" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} placeholder="Comedy" />
+        <Input aria-label={t("console.categories.new")} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} placeholder={t("console.categories.example")} />
         <Button type="submit" disabled={!name.trim() || create.isPending}>
-          <Plus /> Add
+          <Plus /> {t("common.add")}
         </Button>
       </form>
       {categories.isPending ? (
@@ -49,8 +49,8 @@ export function CategoriesPage() {
             <li key={c.id} className="flex items-center gap-3 px-4 py-3">
               {editing?.id === c.id ? (
                 <>
-                  <Input aria-label="Category name" value={editing.name} onChange={(e) => setEditing({ id: c.id, name: e.target.value })} />
-                  <Button size="icon-sm" aria-label="Save" onClick={() => rename.mutate(editing)}>
+                  <Input aria-label={t("console.categories.name")} value={editing.name} onChange={(e) => setEditing({ id: c.id, name: e.target.value })} />
+                  <Button size="icon-sm" aria-label={t("common.save")} onClick={() => rename.mutate(editing)}>
                     <Check />
                   </Button>
                 </>
@@ -59,10 +59,10 @@ export function CategoriesPage() {
                   <span className={c.isArchived ? "flex-1 text-muted-foreground line-through" : "flex-1 font-semibold"}>{c.name}</span>
                   {!c.isArchived && (
                     <>
-                      <Button variant="ghost" size="icon-sm" aria-label={`Rename ${c.name}`} onClick={() => setEditing({ id: c.id, name: c.name })}>
+                      <Button variant="ghost" size="icon-sm" aria-label={t("console.categories.rename", { name: c.name })} onClick={() => setEditing({ id: c.id, name: c.name })}>
                         <Pencil />
                       </Button>
-                      <Button variant="ghost" size="icon-sm" aria-label={`Archive ${c.name}`} onClick={() => archive.mutate(c.id)}>
+                      <Button variant="ghost" size="icon-sm" aria-label={t("console.categories.archive", { name: c.name })} onClick={() => archive.mutate(c.id)}>
                         <Archive />
                       </Button>
                     </>

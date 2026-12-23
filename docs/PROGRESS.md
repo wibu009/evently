@@ -709,7 +709,20 @@ Open:
 
 Verify: `npm test` in `src/Web`; then sign in to the storefront on a phone-sized window and switch to Tiếng Việt.
 
-Open: the rest of Studio and the Console still have hardcoded English text.
+## Done: Studio and Console in Vietnamese
+
+- Every page of both staff-facing apps reads its text from `locales/{en,vi}.ts`; the hardcoded-text test now covers all
+  three apps.
+- Country names, months and percentages follow the language chosen in the app, not the browser's.
+- The activity log credits Evently staff for Console actions (it said "someone outside your team") and shows an error when
+  any of its logs fails to load.
+- Evidence links in moderation go through `safe-url`; fee credits accept the step of the account's currency.
+- Layout: the Console organizations table no longer hides its actions, "Open your organization" fits 320 px.
+
+Verify: `npm test` in `src/Web`; then open Studio and Console, switch the language and walk through the pages.
+
+Open: legal clauses (seller agreement, publishing policy) and server error messages are English only. The clauses are the
+recorded text a seller accepts, so a translation needs its own version and legal review.
 
 ## Decision: multi-tenancy
 Marketplace with SaaS-style organizer side. **Logical multi-tenancy**: shared DB + shared schema,

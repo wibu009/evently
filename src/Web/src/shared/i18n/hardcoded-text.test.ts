@@ -1,17 +1,37 @@
 import { describe, expect, it } from "vitest"
 
 /**
- * UI text lives in the locale files only. This scans the sources of the buyer app, the shared components and the door
- * page for text a Vietnamese visitor would see in English. The rest of Studio and the Console is not covered yet.
+ * UI text lives in the locale files only. This scans the sources of all three apps and the shared components for text
+ * a Vietnamese user would see in English.
  */
 const sources = {
-  ...import.meta.glob<string>("../../apps/storefront/**/*.tsx", { query: "?raw", import: "default", eager: true }),
-  ...import.meta.glob<string>("../**/*.tsx", { query: "?raw", import: "default", eager: true }),
-  ...import.meta.glob<string>("../../apps/studio/features/door/*.tsx", { query: "?raw", import: "default", eager: true })
+  ...import.meta.glob<string>("../../apps/**/*.tsx", { query: "?raw", import: "default", eager: true }),
+  ...import.meta.glob<string>("../**/*.tsx", { query: "?raw", import: "default", eager: true })
 }
 
-/** Names and formats that read the same in every language. */
-const SAME_EVERYWHERE = new Set(["Evently", "evently", "Email", "SUMMER10", "https://...", "friend@example.com", "you@example.com"])
+/** Names, formats and examples that read the same in every language. */
+const SAME_EVERYWHERE = new Set([
+  "Evently",
+  "evently",
+  "evently/o/",
+  "Email",
+  "SUMMER10",
+  "EARLYBIRD",
+  "Midnight Sound Collective",
+  "https://...",
+  "friend@example.com",
+  "you@example.com",
+  "crew@yourvenue.com",
+  "#ff5a36",
+  "Aa",
+  "· SHA-256",
+  // Payment providers, and the names of the keys exactly as their own pages show them.
+  "Stripe",
+  "PayOS · VietQR",
+  "my.payos.vn",
+  "Client ID",
+  "API key"
+])
 
 const TEXT_ATTRIBUTE = /\s(?:title|label|description|placeholder|aria-label|alt|eyebrow|actionLabel)=(?:"([^"]*)"|\{`([^`]*)`\})/g
 const JSX_TEXT = /(?<!=)>([^<>{}();=]*)(?=<\/?[a-zA-Z]|\{)/g
@@ -23,6 +43,7 @@ const CODE = /^(?:[&,:?]|return\b|export\b)|\]/
 const isText = (text: string) =>
   !CODE.test(text) &&
   /[A-Za-z]{2,}/.test(text.replace(/\$\{[^}]*\}/g, "").replace(/&\w+;/g, "")) &&
+  !/^https:\/\/\S+$/.test(text) &&
   !SAME_EVERYWHERE.has(text)
 
 function hardcoded(source: string): string[] {
@@ -40,8 +61,8 @@ describe("hardcoded UI text", () => {
     expect(hardcoded('<p aria-label={t("a.b")}>{t("c.d")} · 1</p>')).toEqual([])
   })
 
-  it("does not appear where buyers and door staff can see it", () => {
-    expect(Object.keys(sources).length).toBeGreaterThan(50)
+  it("does not appear in any app", () => {
+    expect(Object.keys(sources).length).toBeGreaterThan(80)
 
     const found = Object.entries(sources)
       .filter(([path]) => !path.includes(".test.") && path !== "./index.tsx")

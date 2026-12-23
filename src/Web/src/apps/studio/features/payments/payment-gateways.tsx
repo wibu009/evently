@@ -18,11 +18,15 @@ import type { GatewayCredentialsBody, PaymentConnection } from "../../shared/typ
 
 const PROVIDER_ENUM = { fake: 0, payos: 2 } as const
 
-const PROVIDER_NAMES: Record<string, string> = {
-  "stripe-connect": "Stripe",
-  stripe: "Stripe (keys)",
-  payos: "PayOS · VietQR",
-  fake: "Local test gateway"
+function useProviderName() {
+  const { t } = useI18n()
+  const names: Record<string, string> = {
+    "stripe-connect": "Stripe",
+    stripe: t("studio.gateways.names.stripeKeys"),
+    payos: "PayOS · VietQR",
+    fake: t("studio.gateways.names.fake")
+  }
+  return (connection: PaymentConnection) => names[connection.provider] ?? connection.displayLabel
 }
 
 /** When a new gateway takes over the money, or null when it already does. */
@@ -61,9 +65,9 @@ function useStripeReturn(orgId: string) {
       if (at) {
         toast.info(t("studio.gateways.waiting", { at }), { description: t("studio.gateways.waitingWhy") })
       } else if (connection.status === "Active") {
-        toast.success("Stripe connected", { description: "Ticket money now goes straight to your Stripe account." })
+        toast.success(t("studio.gateways.connected"), { description: t("studio.gateways.connectedDesc") })
       } else {
-        toast.info("Almost there", { description: connection.lastError ?? "Stripe still needs a few details from you." })
+        toast.info(t("studio.gateways.almost"), { description: connection.lastError ?? t("studio.gateways.almostDesc") })
       }
       invalidate()
     },
@@ -103,10 +107,10 @@ function PayOsSetupDialog({ orgId }: { orgId: string }) {
       }),
     onSuccess: (created) => {
       const at = takesOverAt(created)
-      toast.success("PayOS connected", {
+      toast.success(t("studio.gateways.payosConnected"), {
         description: at
           ? t("studio.gateways.waiting", { at })
-          : created.payoutDestination ? `Ticket money goes to ${created.payoutDestination}.` : "Ticket money goes straight to your bank account."
+          : created.payoutDestination ? t("studio.gateways.goesTo", { account: created.payoutDestination }) : t("studio.gateways.goesToBank")
       })
       setClientId("")
       setApiKey("")
@@ -114,7 +118,7 @@ function PayOsSetupDialog({ orgId }: { orgId: string }) {
       setOpen(false)
       invalidate()
     },
-    onError: (error) => toast.error(errorMessage(error, "PayOS did not accept these keys"))
+    onError: (error) => toast.error(errorMessage(error, t("studio.gateways.payosRefused")))
   })
 
   const ready = clientId.trim() && apiKey.trim() && checksumKey.trim()
@@ -123,39 +127,38 @@ function PayOsSetupDialog({ orgId }: { orgId: string }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline">
-          <QrCode /> Set up PayOS
+          <QrCode /> {t("studio.gateways.setUp")}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl font-extrabold tracking-tight uppercase">Set up PayOS</DialogTitle>
-          <DialogDescription>Three steps, about five minutes. Fans pay by scanning a VietQR code with any Vietnamese banking app.</DialogDescription>
+          <DialogTitle className="font-display text-2xl font-extrabold tracking-tight uppercase">{t("studio.gateways.setUp")}</DialogTitle>
+          <DialogDescription>{t("studio.gateways.setUpDesc")}</DialogDescription>
         </DialogHeader>
         <ol className="space-y-4 text-sm">
           <li className="flex gap-3">
             <StepNumber n={1} />
             <div>
-              <p className="font-semibold">Create a payment channel</p>
+              <p className="font-semibold">{t("studio.gateways.step1")}</p>
               <p className="text-muted-foreground">
-                Sign in at{" "}
+                {t("studio.gateways.step1Desc")}{" "}
                 <a href="https://my.payos.vn" target="_blank" rel="noreferrer" className="font-semibold text-foreground underline underline-offset-2">
                   my.payos.vn
                 </a>
-                , create a payment channel and link the bank account that should receive ticket money.
               </p>
             </div>
           </li>
           <li className="flex gap-3">
             <StepNumber n={2} />
             <div>
-              <p className="font-semibold">Copy the channel’s three keys</p>
-              <p className="text-muted-foreground">Open the channel’s integration keys and paste them below. They are encrypted and never shown again.</p>
+              <p className="font-semibold">{t("studio.gateways.step2")}</p>
+              <p className="text-muted-foreground">{t("studio.gateways.step2Desc")}</p>
             </div>
           </li>
           <li className="flex gap-3">
             <StepNumber n={3} />
             <div className="w-full space-y-3">
-              <p className="font-semibold">Connect</p>
+              <p className="font-semibold">{t("studio.gateways.step3")}</p>
               <div>
                 <Label htmlFor="po-cid">Client ID</Label>
                 <Input id="po-cid" autoComplete="off" value={clientId} onChange={(e) => setClientId(e.target.value)} className="mt-1 font-mono" />
@@ -165,16 +168,16 @@ function PayOsSetupDialog({ orgId }: { orgId: string }) {
                 <Input id="po-api" type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} className="mt-1 font-mono" />
               </div>
               <div>
-                <Label htmlFor="po-chk">Checksum key</Label>
+                <Label htmlFor="po-chk">{t("studio.gateways.checksum")}</Label>
                 <Input id="po-chk" type="password" autoComplete="off" value={checksumKey} onChange={(e) => setChecksumKey(e.target.value)} className="mt-1 font-mono" />
               </div>
-              <p className="text-xs text-muted-foreground">Evently checks the keys and sets up payment notifications with PayOS for you — nothing else to configure.</p>
+              <p className="text-xs text-muted-foreground">{t("studio.gateways.autoSetup")}</p>
             </div>
           </li>
         </ol>
         <DialogFooter>
           <Button variant="volt" disabled={connect.isPending || !ready} onClick={() => connect.mutate()}>
-            <ShieldCheck /> {connect.isPending ? "Checking with PayOS…" : "Connect PayOS"}
+            <ShieldCheck /> {connect.isPending ? t("studio.gateways.checkingPayos") : t("studio.gateways.connectPayos")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -189,6 +192,7 @@ function StepNumber({ n }: { n: number }) {
 /* ------------------------------------------------------------------ chooser */
 
 function ConnectChooser({ orgId, sellerCountry }: { orgId: string; sellerCountry?: string }) {
+  const { t } = useI18n()
   const options = useQuery({ queryKey: ["payment-provider-options", orgId], queryFn: ({ signal }) => paymentConnectionsApi.options(orgId, signal) })
   const start = useStartStripe(orgId)
   const invalidate = useConnectionsInvalidation(orgId)
@@ -203,7 +207,7 @@ function ConnectChooser({ orgId, sellerCountry }: { orgId: string; sellerCountry
         credentials: { apiKey: "fake_local_key", webhookSecret: "whsec_fake_default" }
       }),
     onSuccess: () => {
-      toast.success("Local test gateway connected")
+      toast.success(t("studio.gateways.fakeConnected"))
       invalidate()
     },
     onError: (error) => toast.error(errorMessage(error))
@@ -217,7 +221,7 @@ function ConnectChooser({ orgId, sellerCountry }: { orgId: string; sellerCountry
         <div className={`rounded-lg border-2 bg-card p-5 ${isVn ? "border-volt" : "border-border-strong"}`}>
           <QrCode className="size-6" />
           <h3 className="mt-3 font-display text-xl font-extrabold">PayOS · VietQR</h3>
-          <p className="mt-1 text-sm text-muted-foreground">For sellers in Vietnam. Fans scan a QR code with any banking app; the money lands in your bank account within seconds.</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("studio.gateways.payosPitch")}</p>
           <div className="mt-4">
             <PayOsSetupDialog orgId={orgId} />
           </div>
@@ -228,20 +232,19 @@ function ConnectChooser({ orgId, sellerCountry }: { orgId: string; sellerCountry
           <CreditCard className="size-6" />
           <h3 className="mt-3 font-display text-xl font-extrabold">Stripe</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Cards and wallets worldwide. You enter your details and bank account on Stripe — Evently never sees or stores your keys, and its fee is taken
-            automatically.
+            {t("studio.gateways.stripePitch")}
           </p>
-          {isVn && <p className="mt-2 text-xs text-muted-foreground">Stripe does not open accounts for businesses registered in Vietnam.</p>}
+          {isVn && <p className="mt-2 text-xs text-muted-foreground">{t("studio.gateways.stripeNoVn")}</p>}
           <Button variant="volt" className="mt-4" disabled={start.isPending} onClick={() => start.mutate()}>
-            {start.isPending ? "Opening Stripe…" : "Connect with Stripe"} <ArrowUpRight />
+            {start.isPending ? t("studio.gateways.openingStripe") : t("studio.gateways.connectStripe")} <ArrowUpRight />
           </Button>
         </div>
       )}
       {options.data.fake && import.meta.env.DEV && (
         <div className="rounded-lg border-2 border-dashed border-border p-5 md:col-span-2">
-          <p className="text-sm text-muted-foreground">Development only: simulate payments without any account.</p>
+          <p className="text-sm text-muted-foreground">{t("studio.gateways.fakePitch")}</p>
           <Button variant="ghost" size="sm" className="mt-2" disabled={fake.isPending} onClick={() => fake.mutate()}>
-            Connect local test gateway
+            {t("studio.gateways.connectFake")}
           </Button>
         </div>
       )}
@@ -252,6 +255,7 @@ function ConnectChooser({ orgId, sellerCountry }: { orgId: string; sellerCountry
 /* ------------------------------------------------------------------ connection cards */
 
 function RotateDialog({ orgId, connection }: { orgId: string; connection: PaymentConnection }) {
+  const { t } = useI18n()
   const invalidate = useConnectionsInvalidation(orgId)
   const [open, setOpen] = useState(false)
   const [clientId, setClientId] = useState("")
@@ -267,7 +271,7 @@ function RotateDialog({ orgId, connection }: { orgId: string; connection: Paymen
       return paymentConnectionsApi.rotate(orgId, connection.id, credentials)
     },
     onSuccess: () => {
-      toast.success("Keys replaced", { description: "Payments notified with the old keys are still accepted for 24 hours." })
+      toast.success(t("studio.gateways.keysReplaced"), { description: t("studio.gateways.keysReplacedDesc") })
       setOpen(false)
       invalidate()
     },
@@ -278,13 +282,13 @@ function RotateDialog({ orgId, connection }: { orgId: string; connection: Paymen
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
-          <KeyRound /> Replace keys
+          <KeyRound /> {t("studio.gateways.replaceKeys")}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl font-extrabold uppercase">Replace keys</DialogTitle>
-          <DialogDescription>Use new keys of the same payment channel. To receive money in another account, connect it as a new gateway.</DialogDescription>
+          <DialogTitle className="font-display text-2xl font-extrabold uppercase">{t("studio.gateways.replaceKeys")}</DialogTitle>
+          <DialogDescription>{t("studio.gateways.replaceKeysDesc")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           {connection.provider === "payos" && (
@@ -299,14 +303,14 @@ function RotateDialog({ orgId, connection }: { orgId: string; connection: Paymen
           </div>
           {connection.provider === "payos" && (
             <div>
-              <Label htmlFor="rot-chk">Checksum key</Label>
+              <Label htmlFor="rot-chk">{t("studio.gateways.checksum")}</Label>
               <Input id="rot-chk" type="password" value={checksumKey} onChange={(e) => setChecksumKey(e.target.value)} className="mt-1 font-mono" />
             </div>
           )}
         </div>
         <DialogFooter>
           <Button variant="volt" disabled={rotate.isPending} onClick={() => rotate.mutate()}>
-            {rotate.isPending ? "Checking…" : "Replace keys"}
+            {rotate.isPending ? t("studio.gateways.checking") : t("studio.gateways.replaceKeys")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -316,13 +320,14 @@ function RotateDialog({ orgId, connection }: { orgId: string; connection: Paymen
 
 function ConnectionCard({ orgId, conn, canManage }: { orgId: string; conn: PaymentConnection; canManage: boolean }) {
   const { t } = useI18n()
+  const providerName = useProviderName()
   const invalidate = useConnectionsInvalidation(orgId)
   const start = useStartStripe(orgId)
   const isConnect = conn.provider === "stripe-connect"
   const verify = useMutation({
     mutationFn: () => paymentConnectionsApi.verify(orgId, conn.id),
     onSuccess: (updated) => {
-      toast.success(updated.status === "Active" ? "Connection works" : "Checked", { description: updated.lastError ?? undefined })
+      toast.success(updated.status === "Active" ? t("studio.gateways.works") : t("studio.gateways.checked"), { description: updated.lastError ?? undefined })
       invalidate()
     },
     onError: (error) => {
@@ -333,7 +338,7 @@ function ConnectionCard({ orgId, conn, canManage }: { orgId: string; conn: Payme
   const disable = useMutation({
     mutationFn: () => paymentConnectionsApi.disable(orgId, conn.id),
     onSuccess: () => {
-      toast.success("Connection disabled")
+      toast.success(t("studio.gateways.disabled"))
       invalidate()
     },
     onError: (error) => toast.error(errorMessage(error))
@@ -342,9 +347,9 @@ function ConnectionCard({ orgId, conn, canManage }: { orgId: string; conn: Payme
   const copyWebhook = async () => {
     try {
       await navigator.clipboard.writeText(conn.webhookUrl)
-      toast.success("Webhook URL copied")
+      toast.success(t("studio.gateways.urlCopied"))
     } catch {
-      toast.error("Could not copy URL")
+      toast.error(t("studio.gateways.copyFailed"))
     }
   }
 
@@ -357,24 +362,24 @@ function ConnectionCard({ orgId, conn, canManage }: { orgId: string; conn: Payme
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             {isConnect ? <CreditCard className="size-4 text-flare" /> : <QrCode className="size-4 text-flare" />}
-            <h3 className="font-display text-xl font-extrabold">{PROVIDER_NAMES[conn.provider] ?? conn.displayLabel}</h3>
+            <h3 className="font-display text-xl font-extrabold">{providerName(conn)}</h3>
             <StatusBadge status={conn.status} />
-            {conn.mode === "Test" && <span className="rounded-full border border-border-strong px-2 py-0.5 font-mono text-[10px] font-bold uppercase">Test mode</span>}
+            {conn.mode === "Test" && <span className="rounded-full border border-border-strong px-2 py-0.5 font-mono text-[10px] font-bold uppercase">{t("studio.gateways.testMode")}</span>}
           </div>
           {conn.payoutDestination && (
             <p className="flex items-center gap-1.5 text-sm">
-              <Landmark className="size-4 text-muted-foreground" /> Money goes to <strong>{conn.payoutDestination}</strong>
+              <Landmark className="size-4 text-muted-foreground" /> {t("studio.gateways.moneyTo")} <strong>{conn.payoutDestination}</strong>
             </p>
           )}
         </div>
         {canManage && live && (
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" disabled={verify.isPending} onClick={() => verify.mutate()}>
-              <RefreshCw /> Check
+              <RefreshCw /> {t("studio.gateways.check")}
             </Button>
             {!isConnect && <RotateDialog orgId={orgId} connection={conn} />}
             <Button variant="ghost" size="sm" className="text-destructive" disabled={disable.isPending} onClick={() => disable.mutate()}>
-              <Trash2 /> {startsAt ? t("studio.gateways.cancelChange") : "Disable"}
+              <Trash2 /> {startsAt ? t("studio.gateways.cancelChange") : t("studio.gateways.disable")}
             </Button>
           </div>
         )}
@@ -391,10 +396,10 @@ function ConnectionCard({ orgId, conn, canManage }: { orgId: string; conn: Payme
 
       {isConnect && conn.status === "PendingVerification" && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md bg-muted/60 px-3 py-2 text-sm">
-          <span>{conn.lastError ?? "Finish setting up your account on Stripe."}</span>
+          <span>{conn.lastError ?? t("studio.gateways.finishOnStripe")}</span>
           {canManage && (
             <Button size="sm" variant="volt" disabled={start.isPending} onClick={() => start.mutate()}>
-              Continue on Stripe <ArrowUpRight />
+              {t("studio.gateways.continueOnStripe")} <ArrowUpRight />
             </Button>
           )}
         </div>
@@ -409,28 +414,28 @@ function ConnectionCard({ orgId, conn, canManage }: { orgId: string; conn: Payme
 
       {!isConnect && live && !conn.webhookAutoRegistered && (
         <div className="mt-4 rounded-md border border-warning/60 bg-warning/10 px-3 py-2 text-xs">
-          <p className="font-semibold">One manual step: paste this URL as the webhook of your payment channel.</p>
+          <p className="font-semibold">{t("studio.gateways.manualWebhook")}</p>
           <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
             <code className="min-w-0 flex-1 font-mono break-all">{conn.webhookUrl}</code>
             <Button variant="ghost" size="sm" onClick={() => void copyWebhook()}>
-              <Copy /> Copy
+              <Copy /> {t("studio.gateways.copy")}
             </Button>
           </div>
         </div>
       )}
 
       <details className="mt-4 text-xs text-muted-foreground">
-        <summary className="cursor-pointer select-none">Technical details</summary>
+        <summary className="cursor-pointer select-none">{t("studio.gateways.details")}</summary>
         <p className="mt-2">
-          Currencies <span className="font-mono text-foreground">{conn.supportedCurrencies.join(", ")}</span>
+          {t("studio.gateways.currencies")} <span className="font-mono text-foreground">{conn.supportedCurrencies.join(", ")}</span>
           {conn.keyHint && (
             <>
               {" "}
-              · {isConnect ? "Account" : "Key"} <span className="font-mono">{conn.keyHint}</span>
+              · {t(isConnect ? "studio.gateways.account" : "studio.gateways.key")} <span className="font-mono">{conn.keyHint}</span>
             </>
           )}
-          {!isConnect && <> · Key version {conn.keyVersion}</>}
-          {conn.lastVerifiedAtUtc && <> · Checked {formatDateTime(conn.lastVerifiedAtUtc)}</>}
+          {!isConnect && <> · {t("studio.gateways.keyVersion", { n: conn.keyVersion })}</>}
+          {conn.lastVerifiedAtUtc && <> · {t("studio.gateways.checkedAt", { at: formatDateTime(conn.lastVerifiedAtUtc) })}</>}
         </p>
       </details>
     </article>
@@ -439,6 +444,7 @@ function ConnectionCard({ orgId, conn, canManage }: { orgId: string; conn: Payme
 
 /** "Get paid": choose a gateway (Stripe in one click, PayOS in three steps) and see where the money goes. */
 export function PaymentGateways({ orgId, sellerCountry, canManage }: { orgId: string; sellerCountry?: string; canManage: boolean }) {
+  const { t } = useI18n()
   useStripeReturn(orgId)
   const connections = useQuery({ queryKey: ["payment-connections", orgId], queryFn: ({ signal }) => paymentConnectionsApi.list(orgId, signal) })
 
@@ -459,11 +465,11 @@ export function PaymentGateways({ orgId, sellerCountry, canManage }: { orgId: st
       )}
       {canManage ? (
         <div>
-          {hasActive && <h3 className="mb-3 font-display text-lg font-extrabold uppercase">Add another way to get paid</h3>}
+          {hasActive && <h3 className="mb-3 font-display text-lg font-extrabold uppercase">{t("studio.gateways.addAnother")}</h3>}
           <ConnectChooser orgId={orgId} sellerCountry={sellerCountry} />
         </div>
       ) : (
-        visible.length === 0 && <EmptyState title="No payment gateway yet" description="An owner of this organization connects Stripe or PayOS." />
+        visible.length === 0 && <EmptyState title={t("studio.gateways.none")} description={t("studio.gateways.noneDesc")} />
       )}
     </div>
   )

@@ -67,7 +67,7 @@ function OrgSwitcher() {
               <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{current?.name ?? t("studio.organizationFallback")}</span>
               {current?.status === "Verified" && <BadgeCheck className="mt-0.5 size-3.5 shrink-0 text-sky" aria-label={t("status.Verified")} />}
             </span>
-            <span className="block truncate font-mono text-[10px] text-paper/50 uppercase">{current?.myRole}</span>
+            <span className="block truncate font-mono text-[10px] text-paper/50 uppercase">{current && t(`studio.team.role.${current.myRole}`)}</span>
           </span>
           <ChevronsUpDown className="size-4 shrink-0 text-paper/50" />
         </button>
@@ -77,7 +77,7 @@ function OrgSwitcher() {
         {organizations.map((org) => (
           <DropdownMenuItem key={org.id} onSelect={() => select(org.id)} className={cn(org.id === current?.id && "font-bold")}>
             {org.name}
-            <span className="ml-auto font-mono text-[10px] text-muted-foreground uppercase">{org.role}</span>
+            <span className="ml-auto font-mono text-[10px] text-muted-foreground uppercase">{t(`studio.team.role.${org.role}`)}</span>
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
@@ -96,7 +96,7 @@ function SideNav({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useI18n()
 
   return (
-    <nav aria-label="Studio" className="flex flex-col gap-1">
+    <nav aria-label={t("studio.subtitle")} className="flex flex-col gap-1">
       {sections
         .filter((s) => can(s.capability))
         .map((section) => (

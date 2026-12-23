@@ -8,6 +8,7 @@ import { Button } from "@/shared/ui/button"
 import { Input } from "@/shared/ui/input"
 import { Label } from "@/shared/ui/label"
 import { Textarea } from "@/shared/ui/textarea"
+import { useI18n, type TranslationKey } from "@/shared/i18n"
 import { countries } from "@/shared/lib/countries"
 import { formatDateTime } from "@/shared/lib/format"
 import { errorMessage } from "@/shared/lib/http"
@@ -28,20 +29,20 @@ function timeZones(): string[] {
 const EU = new Set("AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK".split(" "))
 
 /** What the tax number is called where the seller is established. */
-function taxIdHint(country: string, type: SellerEntityType): { label: string; hint: string; required: boolean } {
+function taxIdHint(country: string, type: SellerEntityType): { label: TranslationKey; hint: TranslationKey; required: boolean } {
   if (country === "VN") {
     return {
-      label: "Tax code (MST)",
-      hint: type === "Business" ? "Your company's tax code." : "Your personal tax code (or citizen ID number used as tax code). Evently withholds tax on your sales and files it for you.",
+      label: "studio.legal.taxVn",
+      hint: type === "Business" ? "studio.legal.taxVnBusiness" : "studio.legal.taxVnPerson",
       required: true
     }
   }
 
   if (EU.has(country)) {
-    return { label: "Tax / VAT number", hint: "Your VAT ID if you're VAT-registered, otherwise your national tax number.", required: type === "Business" }
+    return { label: "studio.legal.taxEu", hint: "studio.legal.taxEuHint", required: type === "Business" }
   }
 
-  return { label: "Tax identification number", hint: "Required for businesses. Individuals may leave it empty where their country doesn't issue one.", required: type === "Business" }
+  return { label: "studio.legal.taxOther", hint: "studio.legal.taxOtherHint", required: type === "Business" }
 }
 
 /**
@@ -50,6 +51,7 @@ function taxIdHint(country: string, type: SellerEntityType): { label: string; hi
  * accepted the seller agreement.
  */
 export function LegalPage() {
+  const { t, locale } = useI18n()
   const org = useCurrentOrg()
   const { can } = useOrg()
   const queryClient = useQueryClient()
@@ -101,7 +103,7 @@ export function LegalPage() {
         timeZone: timeZone || null
       }),
     onSuccess: () => {
-      toast.success("Seller details saved")
+      toast.success(t("studio.legal.saved"))
       refresh()
     },
     onError: (error) => toast.error(errorMessage(error))
@@ -110,7 +112,7 @@ export function LegalPage() {
   const accept = useMutation({
     mutationFn: () => organizationsApi.acceptSellerAgreement(org.id, agreement.data!.version, agreement.data!.textSha256),
     onSuccess: () => {
-      toast.success("Seller agreement accepted", { description: "Paid tickets can go on sale." })
+      toast.success(t("studio.legal.accepted"), { description: t("studio.legal.acceptedDesc") })
       setAgreed(false)
       refresh()
     },
@@ -118,7 +120,7 @@ export function LegalPage() {
   })
 
   const tax = taxIdHint(countryCode, entityType)
-  const countryList = useMemo(() => countries(), [])
+  const countryList = useMemo(() => countries(locale), [locale])
   const zoneList = useMemo(() => timeZones(), [])
 
   if (profile.isPending) return <LoadingState rows={4} />
@@ -143,8 +145,8 @@ export function LegalPage() {
     <div className="max-w-3xl">
       <PageHeader
         eyebrow={org.name}
-        title="Legal & tax"
-        description="You are the seller of your tickets; Evently is the marketplace. These details go on every fan receipt and on your statements."
+        title={t("studio.legal.title")}
+        description={t("studio.legal.description")}
       />
 
       <div
@@ -156,20 +158,22 @@ export function LegalPage() {
       >
         {data.canSellPaidTickets ? <ShieldCheck className="mt-0.5 size-5 shrink-0 text-sky" /> : <AlertTriangle className="mt-0.5 size-5 shrink-0 text-flare" />}
         <div>
-          <p className="font-bold">{data.canSellPaidTickets ? "Ready to sell paid tickets" : "Paid tickets are on hold"}</p>
+          <p className="font-bold">{data.canSellPaidTickets ? t("studio.legal.ready") : t("studio.legal.onHold")}</p>
           <p className="text-sm text-muted-foreground">
             {data.canSellPaidTickets
-              ? `Seller agreement ${data.acceptedAgreementVersion} accepted${data.agreementAcceptedAtUtc ? ` on ${formatDateTime(data.agreementAcceptedAtUtc)}` : ""}.`
+              ? data.agreementAcceptedAtUtc
+                ? t("studio.legal.acceptedVersionOn", { version: data.acceptedAgreementVersion ?? "", at: formatDateTime(data.agreementAcceptedAtUtc) })
+                : t("studio.legal.acceptedVersion", { version: data.acceptedAgreementVersion ?? "" })
               : !data.seller
-                ? "Add the seller's legal details, then an owner accepts the seller agreement."
-                : "An owner needs to accept the current seller agreement."}
+                ? t("studio.legal.needDetails")
+                : t("studio.legal.needAccept")}
           </p>
         </div>
       </div>
 
       <section aria-labelledby="seller-heading">
         <h2 id="seller-heading" className="text-display mb-4 text-3xl uppercase">
-          Seller of record
+          {t("studio.legal.seller")}
         </h2>
         <form
           className="space-y-5 rounded-lg border-2 border-border-strong bg-card p-6"
@@ -181,13 +185,12 @@ export function LegalPage() {
           <fieldset disabled={!canEditIdentity} className="space-y-5">
             {canEdit && !isOwner && (
               <p className="rounded-md border-2 border-border bg-muted p-3 text-xs text-muted-foreground">
-                Only an owner can change who the seller is (type, name, country, tax number, VAT). You can correct the address, billing email and
-                time zone.
+                {t("studio.legal.ownerOnly")}
               </p>
             )}
             <div className="space-y-1.5">
-              <span className="text-sm font-medium">Who sells the tickets</span>
-              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Seller type">
+              <span className="text-sm font-medium">{t("studio.legal.who")}</span>
+              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t("studio.legal.type")}>
                 {(["Business", "Individual"] as const).map((type) => (
                   <label
                     key={type}
@@ -198,9 +201,9 @@ export function LegalPage() {
                   >
                     <input type="radio" name="entity" className="mt-1" checked={entityType === type} onChange={() => setEntityType(type)} />
                     <span>
-                      <span className="block font-semibold">{type === "Business" ? "A registered business" : "A private individual"}</span>
+                      <span className="block font-semibold">{type === "Business" ? t("studio.legal.business") : t("studio.legal.individual")}</span>
                       <span className="text-xs text-muted-foreground">
-                        {type === "Business" ? "Company, association, sole trader with a registration." : "A person organizing events in their own name."}
+                        {type === "Business" ? t("studio.legal.businessHint") : t("studio.legal.individualHint")}
                       </span>
                     </span>
                   </label>
@@ -209,13 +212,13 @@ export function LegalPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="legal-name">{entityType === "Business" ? "Registered company name" : "Full legal name (as on ID)"}</Label>
+              <Label htmlFor="legal-name">{entityType === "Business" ? t("studio.legal.companyName") : t("studio.legal.fullName")}</Label>
               <Input id="legal-name" required maxLength={200} value={legalName} onChange={(e) => setLegalName(e.target.value)} />
             </div>
 
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="country">Country of establishment</Label>
+                <Label htmlFor="country">{t("studio.legal.country")}</Label>
                 <select
                   id="country"
                   className="h-10 w-full rounded-md border-2 border-input bg-background px-3 text-sm"
@@ -231,77 +234,76 @@ export function LegalPage() {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="tax-id">
-                  {tax.label}
-                  {tax.required ? "" : " (optional)"}
+                  {tax.required ? t(tax.label) : t("studio.legal.optional", { label: t(tax.label) })}
                 </Label>
                 <Input id="tax-id" required={tax.required} maxLength={40} value={taxId} onChange={(e) => setTaxId(e.target.value)} className="font-mono" />
-                <p className="text-xs text-muted-foreground">{tax.hint}</p>
+                <p className="text-xs text-muted-foreground">{t(tax.hint)}</p>
               </div>
             </div>
 
             <label className="flex items-start gap-3 text-sm">
               <input type="checkbox" className="mt-1" checked={vatRegistered} onChange={(e) => setVatRegistered(e.target.checked)} />
               <span>
-                <span className="font-semibold">The seller charges VAT on its sales.</span>
-                <span className="block text-xs text-muted-foreground">Ticket prices are then treated as including your VAT, which you declare yourself.</span>
+                <span className="font-semibold">{t("studio.legal.vat")}</span>
+                <span className="block text-xs text-muted-foreground">{t("studio.legal.vatHint")}</span>
               </span>
             </label>
           </fieldset>
 
           <fieldset disabled={!canEdit} className="space-y-5">
             <div className="space-y-1.5">
-              <Label htmlFor="address">Registered address</Label>
+              <Label htmlFor="address">{t("studio.legal.address")}</Label>
               <Textarea id="address" required rows={3} maxLength={300} value={address} onChange={(e) => setAddress(e.target.value)} />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="billing-email">Billing email</Label>
+              <Label htmlFor="billing-email">{t("studio.legal.billingEmail")}</Label>
               <Input id="billing-email" type="email" required maxLength={254} value={billingEmail} onChange={(e) => setBillingEmail(e.target.value)} />
-              <p className="text-xs text-muted-foreground">Statements and Evently's fee invoices go here.</p>
+              <p className="text-xs text-muted-foreground">{t("studio.legal.billingEmailHint")}</p>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="time-zone">Accounting time zone</Label>
+              <Label htmlFor="time-zone">{t("studio.legal.timeZone")}</Label>
               <select
                 id="time-zone"
                 className="h-10 w-full rounded-md border-2 border-input bg-background px-3 text-sm"
                 value={timeZone}
                 onChange={(e) => setTimeZone(e.target.value)}
               >
-                <option value="">Default for the country</option>
+                <option value="">{t("studio.legal.timeZoneDefault")}</option>
                 {zoneList.map((zone) => (
                   <option key={zone} value={zone}>
                     {zone.replaceAll("_", " ")}
                   </option>
                 ))}
               </select>
-              <p className="text-xs text-muted-foreground">Your statement months start at midnight in this zone, so they match your tax periods.</p>
+              <p className="text-xs text-muted-foreground">{t("studio.legal.timeZoneHint")}</p>
             </div>
           </fieldset>
 
           {identityChanged && acceptedCurrent && (
             <p className="flex items-start gap-2 rounded-md border-2 border-flare/60 bg-flare/10 p-3 text-sm" role="alert">
               <AlertTriangle className="mt-0.5 size-4 shrink-0 text-flare" />
-              Changing who the seller is withdraws the accepted agreement. Paid sales pause until an owner accepts it again for the new seller.
+              {t("studio.legal.voids")}
             </p>
           )}
 
           {canEdit ? (
             <Button type="submit" variant="volt" disabled={save.isPending || (!isOwner && !saved)}>
-              <Save /> {save.isPending ? "Saving…" : "Save seller details"}
+              <Save /> {save.isPending ? t("common.saving") : t("studio.legal.save")}
             </Button>
           ) : (
-            <p className="text-sm text-muted-foreground">Owners and finance members can change these details.</p>
+            <p className="text-sm text-muted-foreground">{t("studio.legal.readOnly")}</p>
           )}
         </form>
       </section>
 
       <section aria-labelledby="agreement-heading" className="mt-12">
         <h2 id="agreement-heading" className="text-display mb-1 text-3xl uppercase">
-          Seller agreement
+          {t("studio.legal.agreement")}
         </h2>
         <p className="mb-4 font-mono text-xs break-all text-muted-foreground">
-          Version {agreement.data?.version ?? data.currentAgreementVersion} · draft pending legal review
+          {t("studio.legal.agreementVersion", { version: agreement.data?.version ?? data.currentAgreementVersion })}
           {agreement.data && <> · SHA-256 {agreement.data.textSha256.slice(0, 16)}…</>}
         </p>
 
@@ -322,27 +324,28 @@ export function LegalPage() {
           {acceptedCurrent ? (
             <p className="flex items-start gap-2 text-sm">
               <BadgeCheck className="mt-0.5 size-4 shrink-0 text-sky" />
-              Accepted for {data.seller?.legalName ?? org.name}
-              {data.agreementAcceptedAtUtc ? ` on ${formatDateTime(data.agreementAcceptedAtUtc)}` : ""}.
+              {data.agreementAcceptedAtUtc
+                ? t("studio.legal.acceptedForOn", { name: data.seller?.legalName ?? org.name, at: formatDateTime(data.agreementAcceptedAtUtc) })
+                : t("studio.legal.acceptedFor", { name: data.seller?.legalName ?? org.name })}
             </p>
           ) : versionMismatch ? (
-            <p className="text-sm text-destructive">This page is out of date. Reload to see the current agreement.</p>
+            <p className="text-sm text-destructive">{t("studio.legal.outdated")}</p>
           ) : !isOwner ? (
-            <p className="text-sm text-muted-foreground">An owner of {org.name} accepts the agreement.</p>
+            <p className="text-sm text-muted-foreground">{t("studio.legal.ownerAccepts", { name: org.name })}</p>
           ) : !data.seller ? (
-            <p className="text-sm text-muted-foreground">Save the seller's legal details first.</p>
+            <p className="text-sm text-muted-foreground">{t("studio.legal.saveFirst")}</p>
           ) : (
             <div className="space-y-4">
               <label className="flex items-start gap-3 text-sm">
                 <input type="checkbox" className="mt-1" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
                 <span>
-                  I accept the seller agreement on behalf of <strong>{data.seller.legalName}</strong> and confirm I'm authorised to do so.
+                  {t("studio.legal.agree", { name: data.seller.legalName })}
                 </span>
               </label>
               <Button variant="volt" disabled={!agreed || accept.isPending || !agreement.data} onClick={() => accept.mutate()}>
-                <FileSignature /> {accept.isPending ? "Recording…" : "Accept seller agreement"}
+                <FileSignature /> {accept.isPending ? t("studio.legal.recording") : t("studio.legal.accept")}
               </Button>
-              <p className="text-xs text-muted-foreground">We keep a permanent record of the exact text (version and fingerprint), your account, the time, your network address and browser as evidence of acceptance.</p>
+              <p className="text-xs text-muted-foreground">{t("studio.legal.evidence")}</p>
             </div>
           )}
         </div>

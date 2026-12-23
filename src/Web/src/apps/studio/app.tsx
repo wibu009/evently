@@ -3,6 +3,7 @@ import { Navigate, Outlet, Route, Routes } from "react-router"
 
 import { RouteErrorBoundary } from "@/shared/components/error-boundary"
 import { RequireAuth } from "@/shared/auth"
+import { useI18n } from "@/shared/i18n"
 import { LoadingState } from "@/shared/components/states"
 import { OrgProvider, useOrg } from "./shared/org-context"
 import { StudioShell } from "./shell"
@@ -28,14 +29,15 @@ const LegalPage = page(() => import("./features/legal/legal.page"), "LegalPage")
 const StatementPage = page(() => import("./features/sales/statement.page"), "StatementPage")
 
 function Page({ capability, children }: { capability?: OrgCapability; children: React.ReactNode }) {
+  const { t } = useI18n()
   const { can } = useOrg()
   const content = <Suspense fallback={<LoadingState className="min-h-[50svh]" />}>{children}</Suspense>
 
   if (capability && !can(capability)) {
     return (
       <div className="flex min-h-[50svh] flex-col items-center justify-center gap-3 text-center">
-        <p className="text-display text-4xl uppercase">Not your role</p>
-        <p className="max-w-sm text-muted-foreground">Your role in this organization doesn’t include this. An owner can change it on the Team page.</p>
+        <p className="text-display text-4xl uppercase">{t("studio.notYourRole")}</p>
+        <p className="max-w-sm text-muted-foreground">{t("studio.notYourRoleDesc")}</p>
       </div>
     )
   }

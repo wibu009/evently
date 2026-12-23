@@ -30,8 +30,8 @@ interface Draft {
 
 const emptyDraft: Draft = { code: "", kind: "Percentage", value: "10", currency: null, maxRedemptions: "", validUntil: "" }
 
-function describe(promo: PromoCodeResponse) {
-  return promo.discountType === "Percentage" ? `${promo.discountValue}% off` : `${formatMoney(promo.discountValue, promo.currency)} off`
+function discountOf(promo: PromoCodeResponse) {
+  return promo.discountType === "Percentage" ? `${promo.discountValue}%` : formatMoney(promo.discountValue, promo.currency)
 }
 
 function statusOf(promo: PromoCodeResponse) {
@@ -77,7 +77,7 @@ export function PromoCodesPage() {
         validUntilUtc: draft.validUntil ? new Date(draft.validUntil).toISOString() : null
       }),
     onSuccess: () => {
-      toast.success(`Promo code ${draft.code} created`)
+      toast.success(t("studio.promo.created", { code: draft.code }))
       setDraft(emptyDraft)
       refresh()
     },
@@ -87,7 +87,7 @@ export function PromoCodesPage() {
   const deactivate = useMutation({
     mutationFn: promoCodesApi.deactivate,
     onSuccess: () => {
-      toast.info("Promo code deactivated")
+      toast.info(t("studio.promo.deactivated"))
       refresh()
     },
     onError: (error) => toast.error(errorMessage(error))
@@ -95,7 +95,7 @@ export function PromoCodesPage() {
 
   return (
     <div>
-      <PageHeader eyebrow={org.name} title="Promo codes" description="Codes only discount your own events, and are applied server-side when the order is created." />
+      <PageHeader eyebrow={org.name} title={t("studio.promo.title")} description={t("studio.promo.description")} />
 
       {(
         <form
@@ -106,7 +106,7 @@ export function PromoCodesPage() {
           }}
         >
           <div className="space-y-2 md:col-span-2">
-            <Label htmlFor="code">Code</Label>
+            <Label htmlFor="code">{t("studio.promo.code")}</Label>
             <Input
               id="code"
               value={draft.code}
@@ -116,19 +116,19 @@ export function PromoCodesPage() {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="kind">Type</Label>
+            <Label htmlFor="kind">{t("studio.promo.type")}</Label>
             <select
               id="kind"
               value={draft.kind}
               onChange={(e) => setDraft({ ...draft, kind: e.target.value as Draft["kind"] })}
               className="h-10 w-full rounded-md border-2 border-input bg-card px-2 text-sm"
             >
-              <option value="Percentage">Percent</option>
-              <option value="FixedAmount">Fixed</option>
+              <option value="Percentage">{t("studio.promo.percent")}</option>
+              <option value="FixedAmount">{t("studio.promo.fixed")}</option>
             </select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="value">{draft.kind === "Percentage" ? "Percent" : `Amount (${currency})`}</Label>
+            <Label htmlFor="value">{draft.kind === "Percentage" ? t("studio.promo.percent") : t("studio.promo.amount", { currency })}</Label>
             <Input id="value" type="number" min={draft.kind === "Percentage" ? "0.01" : currencyStep(currency)} step={draft.kind === "Percentage" ? "0.01" : currencyStep(currency)} value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} />
             {draft.kind === "FixedAmount" && (
               <select
@@ -146,11 +146,11 @@ export function PromoCodesPage() {
             )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="max">Max uses</Label>
+            <Label htmlFor="max">{t("studio.promo.maxUses")}</Label>
             <Input id="max" type="number" min="1" placeholder="∞" value={draft.maxRedemptions} onChange={(e) => setDraft({ ...draft, maxRedemptions: e.target.value })} />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="until">Valid until</Label>
+            <Label htmlFor="until">{t("studio.promo.validUntil")}</Label>
             <Input id="until" type="datetime-local" value={draft.validUntil} onChange={(e) => setDraft({ ...draft, validUntil: e.target.value })} />
           </div>
           <p className="text-xs text-muted-foreground md:col-span-6">
@@ -158,7 +158,7 @@ export function PromoCodesPage() {
           </p>
           <div className="md:col-span-6">
             <Button type="submit" disabled={!valid || create.isPending}>
-              <Plus /> Create code
+              <Plus /> {t("studio.promo.create")}
             </Button>
           </div>
         </form>
@@ -169,18 +169,18 @@ export function PromoCodesPage() {
       ) : promoQuery.isError ? (
         <ErrorState error={promoQuery.error} onRetry={() => void promoQuery.refetch()} />
       ) : promoQuery.data.promoCodes.length === 0 ? (
-        <EmptyState title="No promo codes" description="Create one above to reward early birds or partners." />
+        <EmptyState title={t("studio.promo.none")} description={t("studio.promo.noneDesc")} />
       ) : (
         <>
           <div className="overflow-x-auto rounded-lg border-2 border-border-strong">
             <table className="w-full min-w-[44rem] text-sm">
               <thead className="border-b-2 border-border-strong bg-secondary/60 text-left">
                 <tr className="font-mono text-[10px] tracking-[0.16em] uppercase">
-                  <th className="px-4 py-3">Code</th>
-                  <th className="px-4 py-3">Discount</th>
-                  <th className="px-4 py-3">Used</th>
-                  <th className="px-4 py-3">Valid until</th>
-                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">{t("studio.promo.code")}</th>
+                  <th className="px-4 py-3">{t("studio.promo.discount")}</th>
+                  <th className="px-4 py-3">{t("studio.promo.used")}</th>
+                  <th className="px-4 py-3">{t("studio.promo.validUntil")}</th>
+                  <th className="px-4 py-3">{t("studio.sales.status")}</th>
                   <th className="sticky right-0 bg-secondary px-4 py-3 md:static md:bg-transparent" />
                 </tr>
               </thead>
@@ -190,14 +190,14 @@ export function PromoCodesPage() {
                   return (
                     <tr key={promo.id} className="border-b border-border last:border-b-0">
                       <td className="px-4 py-3 font-mono font-bold tracking-wider">{promo.code}</td>
-                      <td className="px-4 py-3">{describe(promo)}</td>
+                      <td className="px-4 py-3">{t("studio.promo.off", { amount: discountOf(promo) })}</td>
                       <td className="px-4 py-3 font-mono tabular-nums">
                         {promo.timesRedeemed}
                         {promo.maxRedemptions !== null && ` / ${promo.maxRedemptions}`}
                       </td>
-                      <td className="px-4 py-3 text-muted-foreground">{promo.validUntilUtc ? formatDateTime(promo.validUntilUtc) : "No end"}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{promo.validUntilUtc ? formatDateTime(promo.validUntilUtc) : t("studio.promo.noEnd")}</td>
                       <td className="px-4 py-3">
-                        <StatusBadge status={status === "Active" ? "Published" : "Expired"} />
+                        <StatusBadge status={status} />
                       </td>
                       <td className="sticky right-0 bg-card shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.5)] md:static md:shadow-none px-4 py-3 text-right">
                         {status === "Active" && (
@@ -206,10 +206,10 @@ export function PromoCodesPage() {
                             size="sm"
                             disabled={deactivate.isPending}
                             onClick={() => {
-                              if (window.confirm(`Deactivate ${promo.code}? Orders already placed keep their discount.`)) deactivate.mutate(promo.id)
+                              if (window.confirm(t("studio.promo.confirm", { code: promo.code }))) deactivate.mutate(promo.id)
                             }}
                           >
-                            <Ban /> Deactivate
+                            <Ban /> {t("studio.promo.deactivate")}
                           </Button>
                         )}
                       </td>

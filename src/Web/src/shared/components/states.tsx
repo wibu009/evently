@@ -132,7 +132,17 @@ const statusConfig: Record<string, { tone: string; pulse?: boolean; labelKey: Tr
   Succeeded: { tone: "border-success/50 bg-success/10 text-success", labelKey: "status.Succeeded" },
   Failed: { tone: "border-destructive/50 bg-destructive/10 text-destructive", labelKey: "status.Failed" },
   Waiting: { tone: "border-warning/50 bg-warning/10 text-warning", pulse: true, labelKey: "status.Waiting" },
-  Notified: { tone: "border-success/50 bg-success/10 text-success", labelKey: "status.Notified" }
+  Notified: { tone: "border-success/50 bg-success/10 text-success", labelKey: "status.Notified" },
+  TakenDown: { tone: "border-destructive/50 bg-destructive/10 text-destructive", labelKey: "status.TakenDown" },
+  Active: { tone: "border-success/50 bg-success/10 text-success", labelKey: "status.Active" },
+  Exhausted: { tone: "border-border bg-muted text-muted-foreground", labelKey: "status.Exhausted" },
+  PendingVerification: { tone: "border-warning/50 bg-warning/10 text-warning", labelKey: "status.PendingVerification" },
+  NeedsAction: { tone: "border-destructive/50 bg-destructive/10 text-destructive", labelKey: "status.NeedsAction" },
+  Disabled: { tone: "border-border bg-muted text-muted-foreground", labelKey: "status.Disabled" },
+  Open: { tone: "border-warning/50 bg-warning/10 text-warning", labelKey: "status.Open" },
+  Reviewing: { tone: "border-warning/50 bg-warning/10 text-warning", labelKey: "status.Reviewing" },
+  ResolvedTakedown: { tone: "border-border bg-muted text-muted-foreground", labelKey: "status.ResolvedTakedown" },
+  Dismissed: { tone: "border-border bg-muted text-muted-foreground", labelKey: "status.Dismissed" }
 }
 
 export function StatusBadge({ status, className }: { status: string; className?: string }) {

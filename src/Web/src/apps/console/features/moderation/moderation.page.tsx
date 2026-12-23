@@ -4,9 +4,10 @@ import { toast } from "sonner"
 import { Ban, CheckCircle2, Plus, ShieldAlert, Trash2 } from "lucide-react"
 
 import { EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from "@/shared/components/states"
-import { useI18n } from "@/shared/i18n"
+import { useI18n, type TranslationKey } from "@/shared/i18n"
 import { formatDateTime } from "@/shared/lib/format"
 import { errorMessage } from "@/shared/lib/http"
+import { safeHttpUrl } from "@/shared/lib/safe-url"
 import { Button } from "@/shared/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog"
 import { Input } from "@/shared/ui/input"
@@ -14,6 +15,34 @@ import { Label } from "@/shared/ui/label"
 import { Textarea } from "@/shared/ui/textarea"
 import { consoleApi } from "../../api"
 import { ExportButton, RevealButton } from "../../shared/personal-data"
+
+/** Values a newer server may add are shown as they are. */
+const CATEGORIES: Record<string, TranslationKey> = {
+  Fraud: "console.moderation.category.Fraud",
+  IllegalContent: "console.moderation.category.IllegalContent",
+  Copyright: "console.moderation.category.Copyright",
+  NoPermit: "console.moderation.category.NoPermit",
+  RegulatoryOrder: "console.moderation.category.RegulatoryOrder",
+  Other: "console.moderation.category.Other"
+}
+
+const EVENT_STATUSES: Record<string, TranslationKey> = {
+  Draft: "status.Draft",
+  Published: "status.Published",
+  Completed: "status.Completed",
+  Canceled: "status.Canceled",
+  TakenDown: "status.TakenDown"
+}
+
+/** In the order of the server's enum: the position is the value that is sent. */
+const IDENTITY_KINDS = ["TaxId", "BillingEmail", "OwnerUserId", "MerchantFingerprint"] as const
+
+const IDENTITIES: Record<string, TranslationKey> = {
+  TaxId: "console.moderation.identity.TaxId",
+  BillingEmail: "console.moderation.identity.BillingEmail",
+  OwnerUserId: "console.moderation.identity.OwnerUserId",
+  MerchantFingerprint: "console.moderation.identity.MerchantFingerprint"
+}
 
 /** Two files, two approvals: the event's own history, and what its buyers paid. */
 function EvidenceExports({ eventId }: { eventId: string }) {
@@ -44,10 +73,11 @@ function TakedownDialog({
   eventTitle: string
   reportId?: string
 }) {
+  const { t } = useI18n()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [reasonCode, setReasonCode] = useState("POLICY_VIOLATION")
-  const [publicNotice, setPublicNotice] = useState("This event was removed for violating Evently policy or applicable law.")
+  const [publicNotice, setPublicNotice] = useState(t("console.moderation.defaultNotice"))
   const [legalBasisRef, setLegalBasisRef] = useState("")
   const [suspendOrg, setSuspendOrg] = useState(false)
   const [blacklist, setBlacklist] = useState(false)
@@ -63,7 +93,7 @@ function TakedownDialog({
         blacklistIdentities: blacklist
       }),
     onSuccess: () => {
-      toast.success("Event taken down & placed under legal hold")
+      toast.success(t("console.moderation.takenDown"))
       setOpen(false)
       void queryClient.invalidateQueries({ queryKey: ["moderation-queue"] })
       void queryClient.invalidateQueries({ queryKey: ["blocked-identities"] })
@@ -75,44 +105,44 @@ function TakedownDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="destructive" size="sm">
-          <Ban /> Takedown
+          <Ban /> {t("console.moderation.takedown")}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl font-extrabold uppercase">Takedown · {eventTitle}</DialogTitle>
+          <DialogTitle className="font-display text-2xl font-extrabold uppercase">{t("console.moderation.takedownTitle", { title: eventTitle })}</DialogTitle>
           <DialogDescription>
-            Immediately removes the listing, enables Legal Hold on revisions, and halts ticket sales &amp; transfers.
+            {t("console.moderation.takedownDesc")}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label htmlFor={`td-code-${eventId}`}>Reason code</Label>
+            <Label htmlFor={`td-code-${eventId}`}>{t("console.moderation.reasonCode")}</Label>
             <Input id={`td-code-${eventId}`} value={reasonCode} onChange={(e) => setReasonCode(e.target.value)} className="mt-1 font-mono" />
           </div>
           <div>
-            <Label htmlFor={`td-notice-${eventId}`}>Public notice (shown on 410 page &amp; buyer email)</Label>
+            <Label htmlFor={`td-notice-${eventId}`}>{t("console.moderation.notice")}</Label>
             <Textarea id={`td-notice-${eventId}`} rows={3} value={publicNotice} onChange={(e) => setPublicNotice(e.target.value)} className="mt-1" />
           </div>
           <div>
-            <Label htmlFor={`td-ref-${eventId}`}>Legal basis / order reference (optional)</Label>
-            <Input id={`td-ref-${eventId}`} value={legalBasisRef} onChange={(e) => setLegalBasisRef(e.target.value)} placeholder="Notice # or DMCA ref" className="mt-1" />
+            <Label htmlFor={`td-ref-${eventId}`}>{t("console.moderation.legalRef")}</Label>
+            <Input id={`td-ref-${eventId}`} value={legalBasisRef} onChange={(e) => setLegalBasisRef(e.target.value)} placeholder={t("console.moderation.legalRefExample")} className="mt-1" />
           </div>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={suspendOrg} onChange={(e) => setSuspendOrg(e.target.checked)} className="size-4" />
-            Also suspend the organization
+            {t("console.moderation.alsoSuspend")}
           </label>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={blacklist} onChange={(e) => setBlacklist(e.target.checked)} className="size-4" />
-            Blacklist tax ID, billing email &amp; owner account
+            {t("console.moderation.alsoBlock")}
           </label>
         </div>
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={() => setOpen(false)}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button variant="destructive" disabled={takedown.isPending || !reasonCode.trim() || !publicNotice.trim()} onClick={() => takedown.mutate()}>
-            {takedown.isPending ? "Executing…" : "Confirm takedown"}
+            {takedown.isPending ? t("console.moderation.executing") : t("console.moderation.confirm")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -121,6 +151,8 @@ function TakedownDialog({
 }
 
 export function ModerationPage() {
+  const { t } = useI18n()
+  const nameOf = (names: Record<string, TranslationKey>, value: string) => (names[value] ? t(names[value]) : value)
   const queryClient = useQueryClient()
   const [statusFilter, setStatusFilter] = useState("Open")
   const [blockKind, setBlockKind] = useState(0)
@@ -139,7 +171,7 @@ export function ModerationPage() {
   const dismiss = useMutation({
     mutationFn: ({ id, note }: { id: string; note: string }) => consoleApi.dismissReport(id, note),
     onSuccess: () => {
-      toast.success("Report dismissed")
+      toast.success(t("console.moderation.dismissed"))
       void queryClient.invalidateQueries({ queryKey: ["moderation-queue"] })
     },
     onError: (error) => toast.error(errorMessage(error))
@@ -148,7 +180,7 @@ export function ModerationPage() {
   const clearFlag = useMutation({
     mutationFn: (eventId: string) => consoleApi.clearEventFlag(eventId),
     onSuccess: () => {
-      toast.success("Flag cleared")
+      toast.success(t("console.moderation.flagCleared"))
       void queryClient.invalidateQueries({ queryKey: ["moderation-queue"] })
     },
     onError: (error) => toast.error(errorMessage(error))
@@ -157,7 +189,7 @@ export function ModerationPage() {
   const addBlock = useMutation({
     mutationFn: () => consoleApi.addBlockedIdentity({ kind: blockKind, rawValue: blockValue.trim(), reason: blockReason.trim() }),
     onSuccess: () => {
-      toast.success("Identity added to blocklist")
+      toast.success(t("console.moderation.blockAdded"))
       setBlockValue("")
       setBlockReason("")
       void queryClient.invalidateQueries({ queryKey: ["blocked-identities"] })
@@ -168,7 +200,7 @@ export function ModerationPage() {
   const removeBlock = useMutation({
     mutationFn: (id: string) => consoleApi.removeBlockedIdentity(id),
     onSuccess: () => {
-      toast.success("Identity unblocked")
+      toast.success(t("console.moderation.unblocked"))
       void queryClient.invalidateQueries({ queryKey: ["blocked-identities"] })
     },
     onError: (error) => toast.error(errorMessage(error))
@@ -177,27 +209,27 @@ export function ModerationPage() {
   return (
     <div className="space-y-12">
       <PageHeader
-        eyebrow="Safe harbor · Trust & safety"
-        title={useI18n().t("console.moderationTitle")}
-        description="Handle notice-and-takedown reports promptly, lock violating events under legal hold, export immutable evidence bundles, and block repeat offenders."
+        eyebrow={t("console.moderation.eyebrow")}
+        title={t("console.moderationTitle")}
+        description={t("console.moderation.description")}
         actions={
           <select
-            aria-label="Filter report status"
+            aria-label={t("console.moderation.filter")}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="h-10 rounded-md border-2 border-input bg-background px-3 text-sm"
           >
-            <option value="Open">Open reports</option>
-            <option value="">All statuses</option>
-            <option value="ResolvedTakedown">Resolved (Takedown)</option>
-            <option value="Dismissed">Dismissed</option>
+            <option value="Open">{t("console.moderation.openReports")}</option>
+            <option value="">{t("console.moderation.allStatuses")}</option>
+            <option value="ResolvedTakedown">{t("status.ResolvedTakedown")}</option>
+            <option value="Dismissed">{t("status.Dismissed")}</option>
           </select>
         }
       />
 
       <section aria-labelledby="reports-heading">
         <h2 id="reports-heading" className="text-display mb-4 text-2xl uppercase">
-          Notice &amp; takedown queue
+          {t("console.moderation.queue")}
         </h2>
         {queueQuery.isPending ? (
           <LoadingState rows={2} />
@@ -206,7 +238,7 @@ export function ModerationPage() {
         ) : (
           <div className="space-y-8">
             {queueQuery.data.reports.length === 0 ? (
-              <EmptyState title="No reports in this view" />
+              <EmptyState title={t("console.moderation.noReports")} />
             ) : (
               <div className="space-y-4">
                 {queueQuery.data.reports.map((r) => (
@@ -217,25 +249,32 @@ export function ModerationPage() {
                           <span className="font-mono text-xs font-bold">{r.referenceNumber}</span>
                           <StatusBadge status={r.status} />
                           <span className="rounded-full border border-border-strong px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
-                            {r.category}
+                            {nameOf(CATEGORIES, r.category)}
                           </span>
-                          <span className="font-mono text-xs text-muted-foreground">SLA: {r.slaElapsedMinutes} min</span>
+                          <span className="font-mono text-xs text-muted-foreground">{t("console.moderation.sla", { minutes: r.slaElapsedMinutes })}</span>
                         </div>
                         <h3 className="font-display text-xl font-extrabold">
-                          {r.eventTitle} <span className="text-sm font-normal text-muted-foreground">({r.organizationName} · {r.eventStatus})</span>
+                          {r.eventTitle} <span className="text-sm font-normal text-muted-foreground">({r.organizationName} · {nameOf(EVENT_STATUSES, r.eventStatus)})</span>
                         </h3>
                         <p className="text-sm text-muted-foreground">{r.details}</p>
                         <div className="text-xs text-muted-foreground">
-                          Reported {formatDateTime(r.reportedAtUtc)}
+                          {t("console.moderation.reported", { at: formatDateTime(r.reportedAtUtc) })}
                           {r.reporterEmail && (
                             <>
-                              {` by ${r.reporterEmail} `}
+                              {` ${t("console.moderation.reportedBy", { email: r.reporterEmail })} `}
                               <RevealButton reveal={(reason) => consoleApi.revealReporter(r.id, reason)}>
                                 {(reporter) => <strong className="text-foreground">{reporter.reporterEmail}</strong>}
                               </RevealButton>
                             </>
                           )}
-                          {r.evidenceUrl ? <> · <a href={r.evidenceUrl} target="_blank" rel="noreferrer" className="underline">Evidence link</a></> : ""}
+                          {safeHttpUrl(r.evidenceUrl) && (
+                            <>
+                              {" · "}
+                              <a href={safeHttpUrl(r.evidenceUrl)!} target="_blank" rel="noopener noreferrer" className="underline">
+                                {t("console.moderation.evidence")}
+                              </a>
+                            </>
+                          )}
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
@@ -250,7 +289,7 @@ export function ModerationPage() {
                             disabled={dismiss.isPending}
                             onClick={() => dismiss.mutate({ id: r.id, note: "Reviewed — no policy violation established." })}
                           >
-                            <CheckCircle2 /> Dismiss
+                            <CheckCircle2 /> {t("console.moderation.dismiss")}
                           </Button>
                         )}
                       </div>
@@ -262,7 +301,7 @@ export function ModerationPage() {
 
             {queueQuery.data.flaggedEvents.length > 0 && (
               <div>
-                <h3 className="text-display mb-3 text-xl uppercase">Automated screening flags</h3>
+                <h3 className="text-display mb-3 text-xl uppercase">{t("console.moderation.flags")}</h3>
                 <div className="space-y-3">
                   {queueQuery.data.flaggedEvents.map((f) => (
                     <div key={f.eventId} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border-2 border-warning/70 bg-warning/10 p-4">
@@ -276,7 +315,7 @@ export function ModerationPage() {
                         <EvidenceExports eventId={f.eventId} />
                         <TakedownDialog eventId={f.eventId} eventTitle={f.title} />
                         <Button variant="outline" size="sm" disabled={clearFlag.isPending} onClick={() => clearFlag.mutate(f.eventId)}>
-                          Clear flag
+                          {t("console.moderation.clearFlag")}
                         </Button>
                       </div>
                     </div>
@@ -290,7 +329,7 @@ export function ModerationPage() {
 
       <section aria-labelledby="blacklist-heading" className="border-t-2 border-border-strong pt-8">
         <h2 id="blacklist-heading" className="text-display mb-4 text-2xl uppercase">
-          Blocked legal identities (hashed)
+          {t("console.moderation.blocked")}
         </h2>
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <div>
@@ -299,29 +338,29 @@ export function ModerationPage() {
             ) : blockedQuery.isError ? (
               <ErrorState error={blockedQuery.error} onRetry={() => void blockedQuery.refetch()} />
             ) : blockedQuery.data.length === 0 ? (
-              <EmptyState title="No blocked identities" />
+              <EmptyState title={t("console.moderation.noBlocked")} />
             ) : (
               <div className="overflow-x-auto rounded-lg border-2 border-border-strong">
                 <table className="w-full text-sm">
                   <thead className="bg-muted text-left font-mono text-[11px] tracking-wider uppercase">
                     <tr>
-                      <th className="px-4 py-2.5">Kind</th>
-                      <th className="px-4 py-2.5">Hint</th>
-                      <th className="px-4 py-2.5">Reason</th>
-                      <th className="px-4 py-2.5">Blocked</th>
-                      <th className="px-4 py-2.5 text-right">Action</th>
+                      <th className="px-4 py-2.5">{t("console.moderation.kind")}</th>
+                      <th className="px-4 py-2.5">{t("console.moderation.hint")}</th>
+                      <th className="px-4 py-2.5">{t("console.moderation.reason")}</th>
+                      <th className="px-4 py-2.5">{t("console.moderation.blockedAt")}</th>
+                      <th className="px-4 py-2.5 text-right">{t("console.moderation.action")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border bg-card">
                     {blockedQuery.data.map((b) => (
                       <tr key={b.id}>
-                        <td className="px-4 py-2.5 font-mono text-xs">{b.kind}</td>
+                        <td className="px-4 py-2.5 text-xs">{nameOf(IDENTITIES, b.kind)}</td>
                         <td className="px-4 py-2.5 font-mono text-xs">{b.maskedHint}</td>
                         <td className="px-4 py-2.5 text-xs">{b.reason}</td>
                         <td className="px-4 py-2.5 text-xs text-muted-foreground">{formatDateTime(b.blockedAtUtc)}</td>
                         <td className="px-4 py-2.5 text-right">
                           <Button variant="ghost" size="sm" onClick={() => removeBlock.mutate(b.id)}>
-                            <Trash2 className="size-3.5" /> Unblock
+                            <Trash2 className="size-3.5" /> {t("console.moderation.unblock")}
                           </Button>
                         </td>
                       </tr>
@@ -333,28 +372,29 @@ export function ModerationPage() {
           </div>
 
           <div className="h-fit rounded-lg border-2 border-border-strong bg-card p-5">
-            <h3 className="font-display text-lg font-extrabold uppercase">Add block entry</h3>
+            <h3 className="font-display text-lg font-extrabold uppercase">{t("console.moderation.addTitle")}</h3>
             <div className="mt-3 space-y-3">
               <div>
-                <Label htmlFor="blk-kind">Identity type</Label>
+                <Label htmlFor="blk-kind">{t("console.moderation.identityType")}</Label>
                 <select
                   id="blk-kind"
                   value={blockKind}
                   onChange={(e) => setBlockKind(Number(e.target.value))}
                   className="mt-1 h-10 w-full rounded-md border-2 border-input bg-background px-3 text-sm"
                 >
-                  <option value={0}>Tax ID</option>
-                  <option value={1}>Billing email</option>
-                  <option value={2}>Owner user ID</option>
-                  <option value={3}>Merchant fingerprint</option>
+                  {IDENTITY_KINDS.map((kind, value) => (
+                    <option key={kind} value={value}>
+                      {t(IDENTITIES[kind])}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>
-                <Label htmlFor="blk-val">Exact value (hashed immediately)</Label>
+                <Label htmlFor="blk-val">{t("console.moderation.exactValue")}</Label>
                 <Input id="blk-val" value={blockValue} onChange={(e) => setBlockValue(e.target.value)} className="mt-1 font-mono" />
               </div>
               <div>
-                <Label htmlFor="blk-rsn">Reason</Label>
+                <Label htmlFor="blk-rsn">{t("console.moderation.reason")}</Label>
                 <Input id="blk-rsn" value={blockReason} onChange={(e) => setBlockReason(e.target.value)} className="mt-1" />
               </div>
               <Button
@@ -363,7 +403,7 @@ export function ModerationPage() {
                 disabled={addBlock.isPending || !blockValue.trim() || !blockReason.trim()}
                 onClick={() => addBlock.mutate()}
               >
-                <Plus /> Block identity
+                <Plus /> {t("console.moderation.block")}
               </Button>
             </div>
           </div>

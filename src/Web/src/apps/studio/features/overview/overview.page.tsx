@@ -4,6 +4,7 @@ import { ArrowUpRight, CalendarPlus, CircleDollarSign, Gauge, ScanLine, Ticket }
 
 import { EventPoster } from "@/shared/brand/poster"
 import { ErrorState, LoadingState, PageHeader, StatusBadge } from "@/shared/components/states"
+import { useI18n } from "@/shared/i18n"
 import { Button } from "@/shared/ui/button"
 import { formatEventDate, formatMoney } from "@/shared/lib/format"
 import { organizationsApi, salesApi } from "../../shared/api"
@@ -22,6 +23,7 @@ function Stat({ label, value, hint }: { label: string; value: React.ReactNode; h
 
 /** The organization at a glance: money this year, what's live, what's next. */
 export function OverviewPage() {
+  const { t } = useI18n()
   const org = useCurrentOrg()
   const { can } = useOrg()
   const year = new Date().getFullYear()
@@ -46,13 +48,13 @@ export function OverviewPage() {
     <div>
       <PageHeader
         eyebrow={org.name}
-        title="Overview"
-        description="Your numbers update as fans buy — revenue is net of Evently’s fee."
+        title={t("studio.overviewTitle")}
+        description={t("studio.overview.description")}
         actions={
           can("ManageEvents") ? (
             <Button asChild variant="volt">
               <Link to="/events/new">
-                <CalendarPlus /> New event
+                <CalendarPlus /> {t("studio.newEvent")}
               </Link>
             </Button>
           ) : undefined
@@ -60,15 +62,15 @@ export function OverviewPage() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
-        <Stat label="On sale now" value={live.length} hint={`${drafts.length} draft${drafts.length === 1 ? "" : "s"}`} />
+        <Stat label={t("studio.overview.onSale")} value={live.length} hint={t("studio.overview.drafts", { count: drafts.length })} />
         {can("ViewSales") && (
           <>
-            <Stat label={`Gross ${year}`} value={main ? formatMoney(main.gross, main.currency) : "—"} hint={main ? `${main.ticketsSold} tickets` : "No sales yet"} />
-            <Stat label="You keep" value={main ? formatMoney(main.net, main.currency) : "—"} hint={main ? `Fees ${formatMoney(main.fees, main.currency)}` : undefined} />
+            <Stat label={t("studio.overview.gross", { year })} value={main ? formatMoney(main.gross, main.currency) : "—"} hint={main ? t("studio.overview.tickets", { count: main.ticketsSold }) : t("studio.overview.noSales")} />
+            <Stat label={t("studio.sales.youKeep")} value={main ? formatMoney(main.net, main.currency) : "—"} hint={main ? t("studio.overview.fees", { amount: formatMoney(main.fees, main.currency) }) : undefined} />
             <Stat
-              label="Free allowance left"
+              label={t("studio.overview.allowance")}
               value={main ? formatMoney(main.freeAllowanceRemaining, main.currency) : revenue.data ? formatMoney(revenue.data.feePlan.freeRevenueThresholdPerYear, revenue.data.feePlan.currency) : "—"}
-              hint="Sales below it pay no platform fee"
+              hint={t("studio.overview.allowanceHint")}
             />
           </>
         )}
@@ -82,13 +84,13 @@ export function OverviewPage() {
 
       <section className="mt-12">
         <div className="mb-4 flex items-end justify-between">
-          <h2 className="text-display text-3xl uppercase">Next up</h2>
-          <Link to="/events" className="font-mono text-xs font-semibold tracking-wider uppercase hover:underline">All events</Link>
+          <h2 className="text-display text-3xl uppercase">{t("studio.overview.next")}</h2>
+          <Link to="/events" className="font-mono text-xs font-semibold tracking-wider uppercase hover:underline">{t("studio.sales.allEvents")}</Link>
         </div>
         {upcoming.length === 0 ? (
           <div className="rounded-lg border-2 border-dashed p-10 text-center">
-            <p className="font-display text-2xl font-extrabold">Nothing on sale yet</p>
-            <p className="mt-2 text-sm text-muted-foreground">Create an event, add tiers, design its page, publish.</p>
+            <p className="font-display text-2xl font-extrabold">{t("studio.overview.nothing")}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{t("studio.overview.nothingDesc")}</p>
           </div>
         ) : (
           <ul className="divide-y-2 divide-border overflow-hidden rounded-lg border-2 border-border-strong bg-card">
@@ -105,12 +107,12 @@ export function OverviewPage() {
                   {can("CheckIn") && (
                     <Button asChild variant="outline" size="sm">
                       <Link to={`/door?event=${event.id}`}>
-                        <ScanLine /> Door
+                        <ScanLine /> {t("studio.nav.door")}
                       </Link>
                     </Button>
                   )}
                   {can("ManageEvents") && (
-                    <Button asChild variant="ghost" size="icon-sm" aria-label={`Edit ${event.title}`}>
+                    <Button asChild variant="ghost" size="icon-sm" aria-label={t("studio.overview.edit", { title: event.title })}>
                       <Link to={`/events/${event.id}`}>
                         <ArrowUpRight />
                       </Link>
@@ -126,7 +128,7 @@ export function OverviewPage() {
       {can("ViewSales") && main && main.events.length > 0 && (
         <section className="mt-12">
           <h2 className="text-display mb-4 flex items-center gap-2 text-3xl uppercase">
-            <CircleDollarSign className="size-6" /> Best sellers
+            <CircleDollarSign className="size-6" /> {t("studio.overview.best")}
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {main.events.slice(0, 3).map((e) => (
@@ -134,7 +136,7 @@ export function OverviewPage() {
                 <p className="truncate font-bold">{e.title}</p>
                 <p className="mt-2 font-mono text-2xl font-bold tabular-nums">{formatMoney(e.net, main.currency)}</p>
                 <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Ticket className="size-3" /> {e.ticketsSold} tickets · <Gauge className="size-3" /> fee {formatMoney(e.fees, main.currency)}
+                  <Ticket className="size-3" /> {t("studio.overview.tickets", { count: e.ticketsSold })} · <Gauge className="size-3" /> {t("studio.overview.fee", { amount: formatMoney(e.fees, main.currency) })}
                 </p>
               </div>
             ))}

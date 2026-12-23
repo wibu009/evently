@@ -42,10 +42,10 @@ export function OnboardingPage() {
     onSuccess: async ({ id }) => {
       await queryClient.invalidateQueries({ queryKey: ["organizations"] })
       select(id)
-      toast.success(`${name.trim()} is open`, { description: "Create your first event — it stays a draft until you publish." })
+      toast.success(t("studio.onboarding.opened", { name: name.trim() }), { description: t("studio.onboarding.openedDesc") })
       void navigate("/events/new")
     },
-    onError: (error) => toast.error(errorMessage(error, "Could not open the organization"))
+    onError: (error) => toast.error(errorMessage(error, t("studio.onboarding.failed")))
   })
 
   return (
@@ -54,27 +54,27 @@ export function OnboardingPage() {
         <div className="dot-grid absolute inset-0 opacity-20" aria-hidden />
         <div className="relative flex items-center gap-3">
           <LogoMark className="h-8" />
-          <span className="font-mono text-xs tracking-[0.3em] text-volt uppercase">Studio</span>
+          <span className="font-mono text-xs tracking-[0.3em] text-volt uppercase">{t("studio.subtitle")}</span>
         </div>
         <div className="relative">
-          <h1 className="text-mega uppercase">Run your own show.</h1>
+          <h1 className="text-mega uppercase">{t("studio.onboarding.headline")}</h1>
           <ul className="mt-10 space-y-5 text-lg">
             <li className="flex gap-4"><BadgePercent className="mt-1 size-6 shrink-0 text-volt" /> {t("studio.currency.feePitch")}</li>
-            <li className="flex gap-4"><Users className="mt-1 size-6 shrink-0 text-volt" /> Invite managers, finance and door staff — each sees only what their role needs.</li>
-            <li className="flex gap-4"><ScanLine className="mt-1 size-6 shrink-0 text-volt" /> Scan tickets at the door from any phone.</li>
+            <li className="flex gap-4"><Users className="mt-1 size-6 shrink-0 text-volt" /> {t("studio.onboarding.roles")}</li>
+            <li className="flex gap-4"><ScanLine className="mt-1 size-6 shrink-0 text-volt" /> {t("studio.onboarding.scan")}</li>
           </ul>
         </div>
-        <p className="relative font-mono text-xs text-paper/50">Signed in as {user?.email}</p>
+        <p className="relative font-mono text-xs text-paper/50">{t("studio.onboarding.signedInAs", { email: user?.email ?? "" })}</p>
       </section>
 
       <section className="flex flex-col justify-center px-6 py-16 sm:px-16">
-        <p className="label-micro">Step 1 of 1</p>
-        <h2 className="text-display mt-3 text-5xl uppercase">Open your organization</h2>
-        <p className="mt-3 max-w-md text-muted-foreground">The name fans see on your events. You can change it later; the handle is your public page.</p>
+        <p className="label-micro">{t("studio.onboarding.step")}</p>
+        <h2 className="text-display mt-3 text-4xl uppercase sm:text-5xl">{t("studio.onboarding.title")}</h2>
+        <p className="mt-3 max-w-md text-muted-foreground">{t("studio.onboarding.description")}</p>
 
         {user && !user.emailVerified && (
           <p className="mt-6 flex max-w-md items-start gap-2 rounded-md border-2 border-warning/60 bg-warning/10 px-4 py-3 text-sm font-medium">
-            <MailWarning className="mt-0.5 size-4 shrink-0 text-warning" /> Verify your email first — we sent you a link. Then sign in again.
+            <MailWarning className="mt-0.5 size-4 shrink-0 text-warning" /> {t("studio.onboarding.verifyEmail")}
           </p>
         )}
 
@@ -86,11 +86,11 @@ export function OnboardingPage() {
           }}
         >
           <div className="space-y-1.5">
-            <Label htmlFor="org-name">Organization name</Label>
+            <Label htmlFor="org-name">{t("studio.onboarding.name")}</Label>
             <Input id="org-name" autoFocus maxLength={120} placeholder="Midnight Sound Collective" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="org-slug">Public handle</Label>
+            <Label htmlFor="org-slug">{t("studio.onboarding.handle")}</Label>
             <div className="flex items-center rounded-md border-2 border-input focus-within:border-border-strong">
               <span className="pl-3 font-mono text-sm text-muted-foreground">evently/o/</span>
               <input
@@ -103,23 +103,23 @@ export function OnboardingPage() {
                 className="h-10 min-w-0 flex-1 bg-transparent px-1 font-mono text-sm outline-none"
               />
             </div>
-            {!validHandle && handle.length > 0 && <p className="text-xs text-destructive">3–40 characters: lowercase letters, digits and dashes.</p>}
+            {!validHandle && handle.length > 0 && <p className="text-xs text-destructive">{t("studio.onboarding.handleRule")}</p>}
           </div>
           <div className="flex flex-wrap gap-3 pt-2">
             <Button type="submit" variant="volt" disabled={create.isPending || !name.trim() || !validHandle}>
-              {create.isPending ? "Opening…" : "Open organization"} <ArrowRight />
+              {create.isPending ? t("studio.onboarding.opening") : t("studio.onboarding.submit")} <ArrowRight />
             </Button>
             {organizations.length > 0 ? (
               <Button type="button" variant="outline" onClick={() => void navigate("/")}>
-                Back to Studio
+                {t("studio.onboarding.back")}
               </Button>
             ) : (
               <Button type="button" variant="ghost" onClick={() => void logout()}>
-                Sign out
+                {t("common.signOut")}
               </Button>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">Invited by a team? Sign in with the email they invited — you’ll land in their organization automatically.</p>
+          <p className="text-xs text-muted-foreground">{t("studio.onboarding.invited")}</p>
         </form>
       </section>
     </div>

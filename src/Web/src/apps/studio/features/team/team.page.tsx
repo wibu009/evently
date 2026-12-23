@@ -15,12 +15,7 @@ import { organizationsApi } from "../../shared/api"
 import { useCurrentOrg } from "../../shared/org-context"
 import type { OrgRole } from "../../shared/types"
 
-const roles: { value: OrgRole; label: string; can: string }[] = [
-  { value: "Owner", label: "Owner", can: "Everything, including team and payouts" },
-  { value: "Manager", label: "Manager", can: "Events, pages, promo codes, door, sales view" },
-  { value: "Finance", label: "Finance", can: "Sales, revenue and refunds" },
-  { value: "DoorStaff", label: "Door staff", can: "Scanning tickets at the door only" }
-]
+const roles = ["Owner", "Manager", "Finance", "DoorStaff"] as const satisfies readonly OrgRole[]
 
 /** Who works on this organization, and with which role. Invitations are bound to an email address. */
 export function TeamPage() {
@@ -38,7 +33,7 @@ export function TeamPage() {
   const invite = useMutation({
     mutationFn: () => organizationsApi.invite(org.id, { email: email.trim(), role }),
     onSuccess: () => {
-      toast.success(`Invitation for ${email.trim()}`, { description: "They join the moment they sign in to Studio with that (verified) email." })
+      toast.success(t("studio.team.invited", { email: email.trim() }), { description: t("studio.team.invitedDesc") })
       setEmail("")
       refresh()
     },
@@ -48,7 +43,7 @@ export function TeamPage() {
     mutationFn: ({ memberId, next }: { memberId: string; next: OrgRole }) => organizationsApi.changeRole(org.id, memberId, next),
     onSuccess: (result) => {
       if (result.effectiveAtUtc) announceExit(result.effectiveAtUtc)
-      else toast.success("Role updated")
+      else toast.success(t("studio.team.roleUpdated"))
       refresh()
     },
     onError: (error) => toast.error(errorMessage(error))
@@ -57,7 +52,7 @@ export function TeamPage() {
     mutationFn: (memberId: string) => organizationsApi.removeMember(org.id, memberId),
     onSuccess: (result) => {
       if (result.effectiveAtUtc) announceExit(result.effectiveAtUtc)
-      else toast.success("Removed from the organization")
+      else toast.success(t("studio.team.removed"))
       refresh()
     },
     onError: (error) => toast.error(errorMessage(error))
@@ -74,7 +69,7 @@ export function TeamPage() {
 
   return (
     <div>
-      <PageHeader eyebrow={org.name} title="Team" description="Give each person only the role they need. Changes apply on their next request — access is checked on the server every time." />
+      <PageHeader eyebrow={org.name} title={t("studio.team.title")} description={t("studio.team.description")} />
 
       <form
         className="mb-10 grid gap-4 rounded-lg border-2 border-border-strong bg-card p-5 md:grid-cols-[2fr_1fr_auto] md:items-end"
@@ -88,19 +83,19 @@ export function TeamPage() {
           <Input id="invite-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="crew@yourvenue.com" />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="invite-role">Role</Label>
+          <Label htmlFor="invite-role">{t("studio.team.roleLabel")}</Label>
           <select id="invite-role" value={role} onChange={(e) => setRole(e.target.value as OrgRole)} className="h-10 w-full rounded-md border-2 border-input bg-background px-3 text-sm">
             {roles.map((r) => (
-              <option key={r.value} value={r.value}>
-                {r.label}
+              <option key={r} value={r}>
+                {t(`studio.team.role.${r}`)}
               </option>
             ))}
           </select>
         </div>
         <Button type="submit" variant="volt" disabled={invite.isPending || !email.trim()}>
-          <UserPlus /> Invite
+          <UserPlus /> {t("studio.team.invite")}
         </Button>
-        <p className="text-xs text-muted-foreground md:col-span-3">{roles.find((r) => r.value === role)?.can}</p>
+        <p className="text-xs text-muted-foreground md:col-span-3">{t(`studio.team.can.${role}`)}</p>
       </form>
 
       <ul className="divide-y-2 divide-border overflow-hidden rounded-lg border-2 border-border-strong bg-card">
@@ -111,11 +106,11 @@ export function TeamPage() {
               <span className="flex size-10 items-center justify-center rounded-full border-2 border-border-strong bg-muted font-bold uppercase">{m.email[0]}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">
-                  {m.email} {isMe && <span className="font-mono text-[10px] text-muted-foreground uppercase">(you)</span>}
+                  {m.email} {isMe && <span className="font-mono text-[10px] text-muted-foreground uppercase">({t("common.you")})</span>}
                 </p>
                 {m.pending && (
                   <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <Mail className="size-3" /> Invited — joins on first sign-in
+                    <Mail className="size-3" /> {t("studio.team.pending")}
                   </p>
                 )}
                 {m.ownerExit && (
@@ -133,26 +128,26 @@ export function TeamPage() {
                 )}
               </div>
               <select
-                aria-label={`Role of ${m.email}`}
+                aria-label={t("studio.team.roleOf", { email: m.email })}
                 value={m.role}
                 disabled={change.isPending || m.ownerExit !== null}
                 onChange={(e) => change.mutate({ memberId: m.memberId, next: e.target.value as OrgRole })}
                 className="h-9 rounded-md border-2 border-input bg-background px-2 text-sm"
               >
                 {roles.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label}
+                  <option key={r} value={r}>
+                    {t(`studio.team.role.${r}`)}
                   </option>
                 ))}
               </select>
-              <Button variant="ghost" size="icon-sm" aria-label={`Remove ${m.email}`} disabled={remove.isPending || m.ownerExit !== null} onClick={() => remove.mutate(m.memberId)}>
+              <Button variant="ghost" size="icon-sm" aria-label={t("studio.team.remove", { email: m.email })} disabled={remove.isPending || m.ownerExit !== null} onClick={() => remove.mutate(m.memberId)}>
                 <Trash2 />
               </Button>
             </li>
           )
         })}
       </ul>
-      <p className="mt-3 text-xs text-muted-foreground">An organization always keeps at least one owner. {t("studio.team.exitRule")}</p>
+      <p className="mt-3 text-xs text-muted-foreground">{t("studio.team.keepsOwner")} {t("studio.team.exitRule")}</p>
     </div>
   )
 }
