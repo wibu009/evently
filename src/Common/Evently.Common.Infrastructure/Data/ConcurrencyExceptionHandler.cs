@@ -20,7 +20,9 @@ public sealed class ConcurrencyExceptionHandler(ILogger<ConcurrencyExceptionHand
             return false;
         }
 
-        logger.LogWarning("A change to {Path} lost against a simultaneous one", httpContext.Request.Path);
+        // The endpoint's own name, never the path: a caller could put line breaks in it and forge log entries.
+        string? endpoint = httpContext.Features.Get<IExceptionHandlerFeature>()?.Endpoint?.DisplayName;
+        logger.LogWarning("A change through {Endpoint} lost against a simultaneous one", endpoint);
 
         httpContext.Response.StatusCode = StatusCodes.Status409Conflict;
         await httpContext.Response.WriteAsJsonAsync(
