@@ -7,6 +7,7 @@ using Evently.Common.Application.Messaging;
 using Evently.Common.Infrastructure.Auditing;
 using Evently.Common.Infrastructure.Configuration;
 using Evently.Common.Infrastructure.Outbox;
+using Evently.Common.Infrastructure.Scheduling;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Modules.Payments.Application.Abstractions.Customers;
 using Evently.Modules.Payments.Application.Abstractions.Data;
@@ -29,6 +30,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace Evently.Modules.Payments.Infrastructure;
 
@@ -69,10 +71,10 @@ public static class PaymentsModule
         services.AddScoped(typeof(IPipelineBehavior<,>), typeof(OrganizationAccessBehavior<,>));
 
         services.Configure<OutboxOptions>(configuration.GetSection("Payments:Outbox"));
-        services.ConfigureOptions<ConfigureProcessOutboxJob>();
+        services.AddRecurringJob<ProcessOutboxJob>(sp => sp.GetRequiredService<IOptions<OutboxOptions>>().Value.IntervalInSeconds);
 
         services.Configure<InboxOptions>(configuration.GetSection("Payments:Inbox"));
-        services.ConfigureOptions<ConfigureProcessInboxJob>();
+        services.AddRecurringJob<ProcessInboxJob>(sp => sp.GetRequiredService<IOptions<InboxOptions>>().Value.IntervalInSeconds);
 
         services.AddScoped<IPermissionService, PermissionService>();
     }

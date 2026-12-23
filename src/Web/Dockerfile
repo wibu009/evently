@@ -2,7 +2,7 @@
 # Vite bakes env vars in at build time; the values must be resolvable from the browser.
 # The Console also needs --build-arg VITE_API_BASE_URL and VITE_OIDC_AUTHORITY of the staff host and realm (docker-compose.yml).
 # .env files are not copied (.dockerignore), so the per-app OIDC client and LoA are set here.
-FROM node:22-alpine AS source
+FROM node:26-alpine AS source
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -40,7 +40,7 @@ RUN case "$APP" in \
     && find "dist/$APP" -type f \( -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.json' \) -size +1k -exec gzip -9 -k {} +
 
 # Serve stage: static SPA behind nginx with an index.html fallback.
-FROM nginx:1.27-alpine
+FROM nginx:1.30-alpine
 
 ARG APP=storefront
 # The origins the app was built to call (the same build args as above) become the Content-Security-Policy connect-src,

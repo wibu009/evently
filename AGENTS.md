@@ -1,6 +1,6 @@
 # Evently — instructions for AI agents and contributors
 
-Evently is a ticketing marketplace: .NET 9 modular monolith plus two microservices, a YARP gateway, three React apps
+Evently is a ticketing marketplace: .NET 11 modular monolith plus two microservices, a YARP gateway, three React apps
 (Storefront, Studio, Console), Keycloak for identity. **This repository is public.** Everything below follows from that.
 
 ## The one assumption behind every rule

@@ -4,6 +4,7 @@ using Evently.Common.Application.EventBus;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Infrastructure.Configuration;
 using Evently.Common.Infrastructure.Outbox;
+using Evently.Common.Infrastructure.Scheduling;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Modules.Attendance.Application.Abstractions.Data;
 using Evently.Modules.Attendance.Application.Abstractions.Organizations;
@@ -32,6 +33,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using MongoDB.Driver;
 
 namespace Evently.Modules.Attendance.Infrastructure;
@@ -95,14 +97,14 @@ public static class AttendanceModule
         #region Outbox
 
         services.Configure<OutboxOptions>(configuration.GetSection("Attendance:Outbox"));
-        services.ConfigureOptions<ConfigureProcessOutboxJob>();
+        services.AddRecurringJob<ProcessOutboxJob>(sp => sp.GetRequiredService<IOptions<OutboxOptions>>().Value.IntervalInSeconds);
 
         #endregion
         
         #region Inbox
 
         services.Configure<InboxOptions>(configuration.GetSection("Attendance:Inbox"));
-        services.ConfigureOptions<ConfigureProcessInboxJob>();
+        services.AddRecurringJob<ProcessInboxJob>(sp => sp.GetRequiredService<IOptions<InboxOptions>>().Value.IntervalInSeconds);
 
         #endregion
     }

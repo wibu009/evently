@@ -28,7 +28,9 @@ internal sealed class SmtpEmailSender(IOptions<SmtpOptions> options, ILogger<Smt
     {
         SmtpOptions smtp = options.Value;
 
+#pragma warning disable S5332 // Only Development (Mailpit) may turn TLS off: SmtpOptionsValidator stops every other host.
         using var client = new SmtpClient(smtp.Host, smtp.Port) { EnableSsl = smtp.EnableSsl };
+#pragma warning restore S5332
         if (!string.IsNullOrEmpty(smtp.UserName))
         {
             client.Credentials = new NetworkCredential(smtp.UserName, smtp.Password);

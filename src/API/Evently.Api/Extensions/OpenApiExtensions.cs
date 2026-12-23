@@ -1,5 +1,5 @@
 ﻿using Microsoft.AspNetCore.OpenApi;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 
 namespace Evently.Api.Extensions;
 
@@ -27,6 +27,7 @@ internal static class OpenApiExtensions
                 
                 document.Components ??= new OpenApiComponents();
                 
+                document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
                 document.Components.SecuritySchemes.Add("Bearer", new OpenApiSecurityScheme
                 {
                     Type = SecuritySchemeType.Http,
@@ -35,59 +36,19 @@ internal static class OpenApiExtensions
                     Description = "JWT Authorization header using the Bearer scheme. Example: 'Bearer {token}'"
                 });
                 
-                document.SecurityRequirements.Add(new OpenApiSecurityRequirement
+                document.Security ??= [];
+                document.Security.Add(new OpenApiSecurityRequirement
                 {
-                    {
-                        new OpenApiSecurityScheme
-                        {
-                            Reference = new OpenApiReference
-                            {
-                                Type = ReferenceType.SecurityScheme,
-                                Id = "Bearer"
-                            }
-                        },
-                        []
-                    }
+                    [new OpenApiSecuritySchemeReference("Bearer", document)] = []
                 });
 
                 return Task.CompletedTask;
             });
 
-            options.CustomSchemaIds(type => 
-            {
-                if (type is not { Name: "Request", DeclaringType: not null })
-                {
-                    return type.Name;
-                }
-                
-                string cleanedName = type.DeclaringType.Name.Replace("Endpoint", "", StringComparison.OrdinalIgnoreCase);
-                return $"{cleanedName}Request";
-            });
-        });
-    }
-
-    private static void CustomSchemaIds(this OpenApiOptions config,
-        Func<Type, string?> typeSchemaTransformer,
-        bool includeValueTypes = false)
-    {
-        config.AddSchemaTransformer((schema, context, _) =>
-        {
-            if (!includeValueTypes && 
-                (context.JsonTypeInfo.Type.IsValueType || 
-                 context.JsonTypeInfo.Type == typeof(string)) ||
-                schema.Annotations == null ||
-                !schema.Annotations.TryGetValue("x-schema-id", out object? _))
-            {
-                return Task.CompletedTask;
-            }
-            
-            string? transformedTypeName = typeSchemaTransformer(context.JsonTypeInfo.Type);
-            
-            schema.Annotations["x-schema-id"] = transformedTypeName;
-            
-            schema.Title = transformedTypeName;
-
-            return Task.CompletedTask;
+            // Every endpoint has a nested type called "Request": name its schema after the endpoint, so that they stay apart.
+            options.CreateSchemaReferenceId = typeInfo => typeInfo.Type is { Name: "Request", DeclaringType: { } endpoint }
+                ? $"{endpoint.Name.Replace("Endpoint", "", StringComparison.OrdinalIgnoreCase)}Request"
+                : OpenApiOptions.CreateDefaultSchemaReferenceId(typeInfo);
         });
     }
 }

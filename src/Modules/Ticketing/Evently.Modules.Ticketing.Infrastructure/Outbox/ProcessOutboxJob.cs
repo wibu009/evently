@@ -27,12 +27,12 @@ internal sealed class ProcessOutboxJob(
 {
     private const string ModuleName = "Ticketing";
 
-    public async Task Execute(IJobExecutionContext context)
+    public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         logger.LogInformation("{Module} - Beginning to process outbox messages", ModuleName);
 
-        await using DbConnection connection = await dbConnectionFactory.OpenConnectionAsync();
-        await using DbTransaction transaction = await connection.BeginTransactionAsync();
+        await using DbConnection connection = await dbConnectionFactory.OpenConnectionAsync(cancellationToken);
+        await using DbTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
 
         IReadOnlyList<OutboxMessageResponse> outboxMessages = await GetOutboxMessagesAsync(connection, transaction);
 
@@ -54,7 +54,7 @@ internal sealed class ProcessOutboxJob(
 
                 foreach (IDomainEventHandler domainEventHandler in domainEventHandlers)
                 {
-                    await domainEventHandler.Handle(domainEvent);
+                    await domainEventHandler.Handle(domainEvent, cancellationToken);
                 }
             }
             catch (Exception caughtException)
@@ -71,7 +71,7 @@ internal sealed class ProcessOutboxJob(
             await UpdateOutboxMessageAsync(connection, transaction, outboxMessage, exception);
         }
 
-        await transaction.CommitAsync();
+        await transaction.CommitAsync(cancellationToken);
 
         logger.LogInformation("{Module} - Completed processing outbox messages", ModuleName);
     }
@@ -80,7 +80,7 @@ internal sealed class ProcessOutboxJob(
         IDbConnection connection,
         IDbTransaction transaction)
     {
-        string sql =
+        const string sql =
             $"""
              SELECT
                 id AS {nameof(OutboxMessageResponse.Id)},
@@ -88,12 +88,13 @@ internal sealed class ProcessOutboxJob(
              FROM ticketing.outbox_messages
              WHERE {MessageRetryPolicy.DueFilter}
              ORDER BY occurred_on_utc
-             LIMIT {outboxOptions.Value.BatchSize}
+             LIMIT @BatchSize
              FOR UPDATE
              """;
 
         IEnumerable<OutboxMessageResponse> outboxMessages = await connection.QueryAsync<OutboxMessageResponse>(
             sql,
+            new { outboxOptions.Value.BatchSize },
             transaction: transaction);
 
         return outboxMessages.ToList();

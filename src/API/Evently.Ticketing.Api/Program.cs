@@ -64,18 +64,15 @@ app.UseForwardedHeaders();
 
 app.UseApiSecurityHeaders();
 
-// Production: only the three front ends (Storefront, Studio, Console) may call the API from a browser.
+// Only the three front ends (Storefront, Studio, Console) may call the API from a browser.
 string[] allowedOrigins = app.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
-if (!app.Environment.IsDevelopment() && allowedOrigins.Length > 0)
+if (allowedOrigins.Length > 0)
 {
     app.UseCors(cors => cors.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().WithExposedHeaders(BrowserHeaders.Exposed));
 }
 
 if (app.Environment.IsDevelopment())
 {
-    app.UseCors(corsPolicyBuilder =>
-        corsPolicyBuilder.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod().WithExposedHeaders(BrowserHeaders.Exposed));
-
     app.MapOpenApi();
     app.MapScalarApiReference();
     

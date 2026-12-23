@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { renderToStaticMarkup } from "react-dom/server"
 import { MemoryRouter, Route, Routes } from "react-router"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -19,7 +20,7 @@ const { EventDetailPage } = await import("./pages/event-detail.page")
 
 afterEach(cleanup)
 
-function renderHero(layout: string, title: string) {
+function hero(layout: string, title: string) {
   const event = {
     id, organizationId: id, organizerName: "Deck", organizerSlug: "deck", categoryId: id,
     title, description: "Slow house.", location: "District 4, Saigon",
@@ -33,7 +34,7 @@ function renderHero(layout: string, title: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(["event", id], event)
 
-  render(
+  return (
     <QueryClientProvider client={client}>
       <ThemeProvider defaultTheme="light">
         <MemoryRouter initialEntries={[`/events/${id}`]}>
@@ -48,14 +49,17 @@ function renderHero(layout: string, title: string) {
 
 describe("EventDetailPage hero", () => {
   it.each(layouts)("prints the title once, never again on top of the photo (%s)", (layout) => {
-    renderHero(layout, "Rooftop Gradient")
+    render(hero(layout, "Rooftop Gradient"))
 
     expect(screen.getAllByText("Rooftop Gradient")).toHaveLength(1)
   })
 
   it.each(layouts)("shrinks a long word to its column instead of breaking it (%s)", (layout) => {
-    renderHero(layout, "Street Photography Lab")
+    // Read the style from the markup React writes: jsdom's CSS parser drops min() from font-size, browsers keep it.
+    const markup = renderToStaticMarkup(hero(layout, "Street Photography Lab"))
+    const page = new DOMParser().parseFromString(markup, "text/html")
+    const title = [...page.querySelectorAll("h1 [style]")].find((node) => node.textContent === "Street Photography Lab")
 
-    expect(screen.getByText("Street Photography Lab").getAttribute("style")).toContain("cqi")
+    expect(title?.getAttribute("style")).toMatch(/font-size:\s*min\(1em, calc\(100cqi \/ [\d.]+\)\)/)
   })
 })

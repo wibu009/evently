@@ -21,6 +21,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Bson.Serialization.Serializers;
@@ -178,7 +179,8 @@ public static class InfrastructureConfiguration
 
         #region Email
 
-        services.Configure<SmtpOptions>(configuration.GetSection("Email:Smtp"));
+        services.AddSingleton<IValidateOptions<SmtpOptions>, SmtpOptionsValidator>();
+        services.AddOptions<SmtpOptions>().Bind(configuration.GetSection("Email:Smtp")).ValidateOnStart();
         if (!string.IsNullOrWhiteSpace(configuration["Email:Smtp:Host"]))
         {
             services.AddSingleton<IEmailSender, SmtpEmailSender>();

@@ -61,7 +61,7 @@ public class WaitingListTests(IntegrationTestWebAppFactory factory) : BaseIntegr
             .SingleOrDefaultAsync(e => e.TicketTypeId == ticketTypeId, CancellationToken.None);
 
         entry.Should().NotBeNull();
-        entry!.Status.Should().Be(WaitingListEntryStatus.Waiting);
+        entry.Status.Should().Be(WaitingListEntryStatus.Waiting);
     }
 
     [Fact]

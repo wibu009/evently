@@ -7,6 +7,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Evently.Console.Api.IntegrationTests;
@@ -43,6 +44,11 @@ public sealed class HostBoundaryTests(ConsoleApiFactory factory) : BaseConsoleTe
             r.StartsWith("health", StringComparison.Ordinal) || r.StartsWith("alive", StringComparison.Ordinal) ||
             r.StartsWith("openapi", StringComparison.Ordinal) || r.StartsWith("scalar", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void BackgroundJobs_AreLeftToTheHostsThatOwnTheModules() =>
+        Factory.Services.GetServices<IHostedService>()
+            .Should().NotContain(s => s.GetType().FullName!.StartsWith("Quartz", StringComparison.Ordinal));
 
     [Fact]
     public void PersonalDataEndpoints_NeedARecentSecondFactor_AndNameTheirResource()

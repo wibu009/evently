@@ -8,7 +8,7 @@ internal sealed class RevenueLedgerRepository(TicketingDbContext context) : IRev
 {
     public async Task LockOrganizationAsync(Guid organizationId, CancellationToken cancellationToken = default) =>
         // Transaction-scoped advisory lock keyed by the organization: released on commit/rollback.
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended({organizationId.ToString()}, 0))",
             cancellationToken);
 

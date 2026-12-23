@@ -5,6 +5,7 @@ using Evently.Common.Application.EventBus;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Infrastructure.Configuration;
 using Evently.Common.Infrastructure.Outbox;
+using Evently.Common.Infrastructure.Scheduling;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Modules.Users.Application.Abstractions.Data;
 using Evently.Modules.Users.Application.Abstractions.Identity;
@@ -111,14 +112,14 @@ public static class UsersModule
         #region Outbox
 
         services.Configure<OutboxOptions>(configuration.GetSection("Users:Outbox"));
-        services.ConfigureOptions<ConfigureProcessOutboxJob>();
+        services.AddRecurringJob<ProcessOutboxJob>(sp => sp.GetRequiredService<IOptions<OutboxOptions>>().Value.IntervalInSeconds);
 
         #endregion
 
         #region Inbox
         
         services.Configure<InboxOptions>(configuration.GetSection("Users:Inbox"));
-        services.ConfigureOptions<ConfigureProcessInboxJob>();
+        services.AddRecurringJob<ProcessInboxJob>(sp => sp.GetRequiredService<IOptions<InboxOptions>>().Value.IntervalInSeconds);
 
         #endregion
     }

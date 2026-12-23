@@ -1,37 +1,26 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <Sdk Name="Aspire.AppHost.Sdk" Version="13.6.5" />
-
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <!-- ASPIRE010: the AppHost is used for local orchestration only; the Aspire CLI
-         bundle (aspire publish/deploy) is intentionally not used. -->
-    <NoWarn>$(NoWarn);ASPIRE010</NoWarn>
+    <!-- For the Stripe test keys, see Program.cs. -->
+    <UserSecretsId>evently-apphost</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Aspire.Hosting.AppHost" Version="13.6.5" />
-    <PackageReference Include="Aspire.Hosting.MongoDB" Version="13.6.5" />
-    <PackageReference Include="Aspire.Hosting.PostgreSQL" Version="13.6.5" />
-    <PackageReference Include="Aspire.Hosting.RabbitMQ" Version="13.6.5" />
-    <PackageReference Include="Aspire.Hosting.Redis" Version="13.6.5" />
+    <PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.2" />
+    <PackageReference Include="Aspire.Hosting.Dotnet" Version="17.0.2" />
+    <PackageReference Include="Aspire.Hosting.MongoDB" Version="17.0.2" />
+    <PackageReference Include="Aspire.Hosting.PostgreSQL" Version="17.0.2" />
+    <PackageReference Include="Aspire.Hosting.RabbitMQ" Version="17.0.2" />
+    <PackageReference Include="Aspire.Hosting.Redis" Version="17.0.2" />
   </ItemGroup>
 
-  <!-- Patched versions of packages Aspire 13.6.5 brings along (GHSA-jhxf-6qff-p2jg, GHSA-mr7c-36pq-2g89, GHSA-r5w3-c3gf-w53h).
-       Remove them once an Aspire update asks for these versions itself. -->
+  <!-- Patched version of a package Aspire 17.0.2 brings along (GHSA-r5w3-c3gf-w53h).
+       Remove it once an Aspire update asks for this version itself. -->
   <ItemGroup>
-    <PackageReference Include="System.Text.Json" Version="10.0.16" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\..\API\Evently.Api\Evently.Api.csproj" />
-    <ProjectReference Include="..\..\API\Evently.Console.Api\Evently.Console.Api.csproj" />
-    <ProjectReference Include="..\..\API\Evently.Gateway\Evently.Gateway.csproj" />
-    <ProjectReference Include="..\..\API\Evently.Payments.Api\Evently.Payments.Api.csproj" />
-    <ProjectReference Include="..\..\API\Evently.Ticketing.Api\Evently.Ticketing.Api.csproj" />
   </ItemGroup>
 
 </Project>

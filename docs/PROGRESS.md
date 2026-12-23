@@ -191,7 +191,7 @@ Gotchas:
   `--mode console` (:5175, root `src/console`); `.env.studio` / `.env.console` set client id + `VITE_OIDC_ACR_VALUES=2`.
   Scripts: `dev`, `dev:studio`, `dev:console`, `build` (all three → `dist/<app>`), `typecheck`, `test`, `e2e`.
   Docker: one Dockerfile, `--build-arg APP=storefront|studio|console`; compose services evently.web (3000),
-  evently.studio (3001), evently.console (3002). Aspire runs all three. API CORS: `Cors:AllowedOrigins` outside dev.
+  evently.studio (3001), evently.console (3002). Aspire runs all three. API CORS: `Cors:AllowedOrigins` in every environment.
 - Storefront: Discover page = rails (`GET /discover`) + infinite-scroll browse (cursor, IntersectionObserver);
   new `EventCard` (from-price, discount, going fast, sold out, organizer + verified badge), `EventRail`.
   Event page rewritten: organizer theme (layout Poster/Cinematic/Editorial/Split, typeface, texture, palette as scoped
@@ -613,6 +613,21 @@ Convenience first: fans get no extra code to type, and organizers sign in again 
   To get one again, delete that organization.
 - The hero of an event page no longer prints the title a second time on top of the photo, and a long word in a title shrinks
   to its column instead of breaking (`event-detail.test.tsx`).
+
+## Done: .NET 11 and current packages (2026-12-23)
+- .NET 11 (SDK 11.0.101) with ASP.NET Core and EF Core 11, Aspire 17, Quartz 4; React 19.3, React Router 8, Vite 8, Vitest 5,
+  TypeScript 7; Node 26 and nginx 1.30 in the images and in CI. `dotnet ef` needs tool version 11.
+- Held back on purpose: MassTransit 8, MediatR 12 and FluentAssertions 7 are the last versions under a free license; newer
+  majors need a commercial one. Postgres, MongoDB, Redis, RabbitMQ and Keycloak keep their versions (a new major needs a
+  data migration). xunit stays on 2.
+- Recurring jobs are registered with `AddRecurringJob<TJob>(...)` (`Common.Infrastructure/Scheduling`); the `Configure*Job`
+  classes are gone. Jobs pass the shutdown token on (`PublicHostTests` checks jobs and intervals).
+- Behavior changes: CORS uses the `Cors:AllowedOrigins` list in Development too (it allowed any origin). Outside Development
+  a host with `Email:Smtp:Host` starts only with `Email:Smtp:EnableSsl=true` (`SmtpOptionsValidatorTests`).
+- Aspire 17 never starts a resource that uses a parameter without a value, so the AppHost declares the Stripe parameters only
+  when `payments-provider` is `Stripe`. The project now has a `UserSecretsId`, which `dotnet user-secrets` needs.
+- Pinned until their parents ask for them: `Microsoft.Bcl.Cryptography` 11.0.1, `YamlDotNet` 18.1.2 (security fixes).
+- No schema change: every `DbContext` matches its last migration.
 
 ## Decision: multi-tenancy
 Marketplace with SaaS-style organizer side. **Logical multi-tenancy**: shared DB + shared schema,

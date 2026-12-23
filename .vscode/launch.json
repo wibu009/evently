@@ -20,7 +20,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-apphost",
-      "program": "${workspaceFolder}/src/Aspire/Evently.AppHost/bin/Debug/net9.0/Evently.AppHost.dll",
+      "program": "${workspaceFolder}/src/Aspire/Evently.AppHost/bin/Debug/net11.0/Evently.AppHost.dll",
       "args": [],
       "cwd": "${workspaceFolder}/src/Aspire/Evently.AppHost",
       "stopAtEntry": false,

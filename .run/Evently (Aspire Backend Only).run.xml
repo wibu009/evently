@@ -1,7 +1,7 @@
 <component name="ProjectRunConfigurationManager">
   <configuration default="false" name="Evently (Aspire Backend Only)" type="AspireHostConfiguration" factoryName="Aspire Host" activateToolWindowBeforeRun="false">
     <option name="PROJECT_FILE_PATH" value="$PROJECT_DIR$/src/Aspire/Evently.AppHost/Evently.AppHost.csproj" />
-    <option name="PROJECT_TFM" value="net9.0" />
+    <option name="PROJECT_TFM" value="net11.0" />
     <option name="LAUNCH_PROFILE_NAME" value="http-backend-only" />
     <option name="TRACK_ARGUMENTS" value="1" />
     <option name="ARGUMENTS" value="" />
