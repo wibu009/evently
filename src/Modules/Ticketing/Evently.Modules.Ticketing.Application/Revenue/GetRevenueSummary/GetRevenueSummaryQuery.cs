@@ -11,12 +11,18 @@ public sealed record GetRevenueSummaryQuery(Guid ActorId, Guid OrganizationId, i
     public OrganizationCapability RequiredCapability => OrganizationCapability.ViewSales;
 }
 
+/// <param name="FeePlan">The plan in the seller's own currency; every currency with sales carries its own.</param>
 public sealed record RevenueSummaryResponse(
     int Year,
     IReadOnlyList<CurrencyRevenueResponse> Currencies,
     FeePlanResponse FeePlan);
 
-public sealed record FeePlanResponse(decimal FreeRevenueThresholdPerYear, decimal Rate, decimal FixedPerPaidTicket, decimal CapRate);
+public sealed record FeePlanResponse(
+    string Currency,
+    decimal FreeRevenueThresholdPerYear,
+    decimal Rate,
+    decimal FixedPerPaidTicket,
+    decimal CapRate);
 
 public sealed record CurrencyRevenueResponse(
     string Currency,
@@ -26,6 +32,7 @@ public sealed record CurrencyRevenueResponse(
     decimal Refunded,
     decimal TicketsSold,
     decimal FreeAllowanceRemaining,
+    FeePlanResponse FeePlan,
     IReadOnlyList<EventRevenueResponse> Events,
     IReadOnlyList<DailyRevenueResponse> Days);
 

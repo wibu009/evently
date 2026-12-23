@@ -57,7 +57,7 @@ function ConsoleShell() {
           <span className="font-mono text-[9px] font-semibold tracking-[0.3em] text-sky uppercase">{t("console.subtitle")}</span>
         </span>
       </div>
-      <nav aria-label="Console" className="flex flex-col gap-1">
+      <nav aria-label={t("console.subtitle")} className="flex flex-col gap-1">
         {nav.map((item) => (
           <NavLink
             key={item.to}

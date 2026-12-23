@@ -35,6 +35,7 @@ internal sealed class StripeWebhookReader(IOptions<PaymentsOptions> options, ILo
             PaymentIntent intent => intent.Id,
             Charge charge => charge.PaymentIntentId,
             Refund refund => refund.PaymentIntentId,
+            Dispute dispute => dispute.PaymentIntentId,
             _ => null
         };
 

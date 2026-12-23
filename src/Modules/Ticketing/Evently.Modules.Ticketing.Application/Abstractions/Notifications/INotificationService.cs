@@ -33,8 +33,6 @@ public interface INotificationService
 
     Task SendOrderExpirationAsync(OrderNotificationRequest request, CancellationToken cancellationToken = default);
 
-    Task SendOrderRefundAsync(OrderNotificationRequest request, CancellationToken cancellationToken = default);
-
     Task SendTicketIssuedAsync(TicketNotificationRequest request, CancellationToken cancellationToken = default);
 
     Task SendWaitingListSpotAvailableAsync(WaitingListNotificationRequest request, CancellationToken cancellationToken = default);

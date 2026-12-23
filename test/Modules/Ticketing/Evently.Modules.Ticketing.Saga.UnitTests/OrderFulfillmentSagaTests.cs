@@ -181,6 +181,25 @@ public sealed class OrderFulfillmentSagaTests : IAsyncLifetime
         await ShouldBeInAsync(orderId, s => s.Refunded);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RefundedOutsideTheSaga_ShouldClose_WithoutASecondRefund(bool ticketsIssued)
+    {
+        Guid orderId = await PlaceOrderAsync(isPaid: true);
+        await ShouldBeInAsync(orderId, s => s.Paid);
+        if (ticketsIssued)
+        {
+            await PublishAsync(new OrderTicketsIssuedIntegrationEvent(Guid.CreateVersion7(), Now, orderId));
+            await ShouldBeInAsync(orderId, s => s.Fulfilled);
+        }
+
+        await PublishAsync(new OrderRefundedIntegrationEvent(Guid.CreateVersion7(), Now, orderId));
+
+        await ShouldBeInAsync(orderId, s => s.Refunded);
+        (await _harness.Published.Any<OrderRefundRequestedIntegrationEvent>(m => m.Context.Message.OrderId == orderId)).Should().BeFalse();
+    }
+
     [Fact]
     public async Task MoneyArrivingAfterExpiry_ShouldBeRefundedAutomatically()
     {

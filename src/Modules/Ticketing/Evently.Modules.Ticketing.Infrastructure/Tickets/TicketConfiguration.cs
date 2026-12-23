@@ -17,6 +17,10 @@ internal sealed class TicketConfiguration : IEntityTypeConfiguration<Ticket>
 
         builder.HasIndex(t => t.Code).IsUnique();
 
+        // A refund and a hand-over of the same ticket at the same moment: the second one fails instead of overwriting.
+        builder.Property(t => t.Archived).IsConcurrencyToken();
+        builder.Property(t => t.CustomerId).IsConcurrencyToken();
+
         builder.HasOne<Customer>().WithMany().HasForeignKey(t => t.CustomerId);
 
         builder.HasOne<Order>().WithMany().HasForeignKey(t => t.OrderId);

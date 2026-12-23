@@ -42,7 +42,8 @@ public class EventTests : BaseTest
         //Act
         @event.Value.Reschedule(
             startsAtUtc.AddDays(1),
-            startsAtUtc.AddDays(2));
+            startsAtUtc.AddDays(2),
+            startsAtUtc);
 
         //Assert
         EventRescheduledDomainEvent domainEvent =

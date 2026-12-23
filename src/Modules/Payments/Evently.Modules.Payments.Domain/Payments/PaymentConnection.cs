@@ -254,6 +254,24 @@ public sealed partial class PaymentConnection : Entity
         UpdatedAtUtc = utcNow;
     }
 
+    /// <summary>The currencies Evently may charge through this account now; other modules only hear of it when that changed.</summary>
+    public void UpdateSupportedCurrencies(IEnumerable<string> currencies, DateTime utcNow)
+    {
+        string? normalized = NormalizeCurrencies(currencies);
+        if (normalized is null || normalized == SupportedCurrencies)
+        {
+            return;
+        }
+
+        SupportedCurrencies = normalized;
+        UpdatedAtUtc = utcNow;
+
+        if (Status == PaymentConnectionStatus.Active)
+        {
+            RaiseDomainEvent(new PaymentConnectionVerifiedDomainEvent(Id, OrganizationId));
+        }
+    }
+
     public void RecordWebhookRegistration(bool registered, DateTime utcNow)
     {
         WebhookAutoRegistered = registered;

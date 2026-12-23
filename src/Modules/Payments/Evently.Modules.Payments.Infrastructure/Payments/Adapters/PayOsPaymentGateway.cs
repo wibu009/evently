@@ -111,7 +111,7 @@ internal sealed class PayOsPaymentGateway(
 
     public bool SupportsRefunds => false;
 
-    public Task RefundAsync(string transactionReference, decimal amount, string currency, Guid refundId, CancellationToken cancellationToken = default) =>
+    public Task<GatewayRefundResult> RefundAsync(string transactionReference, decimal amount, string currency, Guid refundId, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException(
             $"PayOS payment {transactionReference} cannot be refunded through the gateway (refund {refundId}); the seller refunds the buyer by bank transfer.");
 

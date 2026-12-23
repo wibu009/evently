@@ -21,11 +21,17 @@ public static class OrderErrors
         "Orders.MixedOrganizers",
         "An order can only contain tickets from one organizer. Check out the other tickets separately.");
 
+    public static readonly Error MixedCurrencies = Error.Problem(
+        "Orders.MixedCurrencies",
+        "An order can only contain tickets in one currency. Clear the cart and check the tickets out separately.");
+
     public static readonly Error PaymentNotCompleted = Error.Problem("Orders.PaymentNotCompleted", "The payment for this order has not been completed yet");
 
     public static readonly Error EventUnderReview = Error.Problem(
         "Orders.EventUnderReview",
         "This event is being reviewed by Evently and is not accepting orders yet.");
+
+    public static readonly Error EventCanceled = Error.Problem("Orders.EventCanceled", "This event was canceled and is no longer accepting orders.");
 
     public static readonly Error EventTakenDown = Error.Problem(
         "Orders.EventTakenDown",

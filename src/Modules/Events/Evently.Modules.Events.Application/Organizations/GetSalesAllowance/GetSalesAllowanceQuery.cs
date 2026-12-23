@@ -1,5 +1,6 @@
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
+using Evently.Common.Domain.Money;
 using Evently.Common.Domain.Organizations;
 using Evently.Modules.Events.Application.Abstractions.Organizations;
 using Evently.Modules.Events.Domain.Events;
@@ -55,9 +56,8 @@ internal sealed class GetSalesAllowanceQueryHandler(IOrganizationSalesSnapshotRe
                 : Result.Failure<SalesAllowanceResponse>(OrganizationErrors.NotFound(request.OrganizationId));
         }
 
-        // Vietnamese sellers think in VND; everyone else sees the USD figures unless they ask for a currency.
-        string fallback = string.Equals(snapshot.SellerCountryCode, "VN", StringComparison.OrdinalIgnoreCase) ? "VND" : "USD";
-        string currency = (snapshot.EventCurrency ?? request.Currency ?? fallback).Trim().ToUpperInvariant();
+        string currency = Currencies.Normalize(
+            snapshot.EventCurrency ?? request.Currency ?? Currencies.ForCountry(snapshot.SellerCountryCode));
         SalesLevel level = snapshot.Level;
         // With an event, this counts the other events on sale (the one being edited is not part of the limit check).
         int liveEvents = snapshot.OtherLiveEvents;

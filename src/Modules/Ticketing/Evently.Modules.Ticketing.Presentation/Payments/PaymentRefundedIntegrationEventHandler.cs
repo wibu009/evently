@@ -20,7 +20,14 @@ internal sealed class PaymentRefundedIntegrationEventHandler(ISender sender)
                 integrationEvent.RefundAmount,
                 integrationEvent.TotalAmountRefunded,
                 integrationEvent.IsFullyRefunded,
-                integrationEvent.RefundedAtUtc),
+                integrationEvent.RefundedAtUtc,
+                integrationEvent.RefundStatus == PaymentRefundState.SellerMustPay,
+                integrationEvent.RefundSource switch
+                {
+                    PaymentRefundState.FromProvider => RefundSource.Gateway,
+                    PaymentRefundState.FromDispute => RefundSource.Dispute,
+                    _ => RefundSource.Evently
+                }),
             cancellationToken);
 
         if (result.IsFailure)

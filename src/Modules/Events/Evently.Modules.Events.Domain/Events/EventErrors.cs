@@ -53,6 +53,22 @@ public static class EventErrors
 
     public static readonly Error InvalidCoordinates = Error.Problem("Events.InvalidCoordinates", "Latitude and longitude must be given together and be valid coordinates");
 
+    public static readonly Error CurrencyLocked = Error.Conflict(
+        "Events.CurrencyLocked",
+        "The currency can only be changed while the event is a draft");
+
+    public static readonly Error PaymentGatewayRequired = Error.Problem(
+        "Events.PaymentGatewayRequired",
+        "Connect a payment gateway before publishing paid tickets (Studio → Payments)");
+
+    public static Error PaymentGatewayCurrency(string currency) => Error.Problem(
+        "Events.PaymentGatewayCurrency",
+        $"None of your payment gateways accepts {currency}. Connect one that does, or change the currency of the event.");
+
+    public static readonly Error RefundPolicyLocked = Error.Conflict(
+        "Events.RefundPolicyLocked",
+        "Tickets are already on sale under this refund policy, so it can only become more generous");
+
     public static readonly Error VenueNameTooLong = Error.Problem("Events.VenueNameTooLong", "The venue name can be at most 120 characters");
 
     public static Error ImageLimitReached(int maxImages)

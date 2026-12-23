@@ -1,3 +1,4 @@
+using Evently.Common.Domain.Organizations;
 namespace Evently.Modules.Events.Domain.Events;
 
 public enum ScreeningSeverity
@@ -91,7 +92,7 @@ public static class EventContentScreener
             }
         }
 
-        if (!isOrganizationVerified && maxTicketPrice > 2_000m)
+        if (!isOrganizationVerified && maxTicketPrice > UnverifiedOrganizationLimits.MaxPaidValuePerEvent(SalesLevel.Starter, @event.Currency))
         {
             return new EventScreeningOutcome(
                 ScreeningSeverity.Flagged,

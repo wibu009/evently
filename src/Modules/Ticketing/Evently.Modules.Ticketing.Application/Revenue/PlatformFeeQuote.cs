@@ -23,7 +23,7 @@ internal static class PlatformFeeQuote
             return decimal.Zero;
         }
 
-        IReadOnlyList<decimal> nets = PlatformFeeCalculator.AllocateNet([.. items.Select(i => i.Price)], order.NetPrice);
+        IReadOnlyList<decimal> nets = PlatformFeeCalculator.AllocateNet([.. items.Select(i => i.Price)], order.NetPrice, order.Currency);
         var lines = items
             .Select((item, i) => new SaleLine(item.Id, Guid.Empty, item.TicketTypeId, item.Quantity, nets[i]))
             .ToList();

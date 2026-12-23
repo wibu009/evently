@@ -25,9 +25,9 @@ internal sealed class RevenueLedgerRepository(TicketingDbContext context) : IRev
             .SumAsync(e => e.Gross, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<RevenueEntry>> GetSaleEntriesAsync(Guid orderId, CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<RevenueEntry>> GetEntriesAsync(Guid orderId, CancellationToken cancellationToken = default) =>
         await context.RevenueLedger
-            .Where(e => e.OrderId == orderId && e.Kind == RevenueEntryKind.Sale)
+            .Where(e => e.OrderId == orderId)
             .OrderBy(e => e.OrderItemId)
             .ToListAsync(cancellationToken);
 

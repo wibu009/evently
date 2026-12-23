@@ -229,6 +229,7 @@ internal sealed class PaymentGatewayResolver(
                 Stripe.PaymentIntent intent => intent.Id,
                 Stripe.Charge charge => charge.PaymentIntentId,
                 Stripe.Refund refund => refund.PaymentIntentId,
+                Stripe.Dispute dispute => dispute.PaymentIntentId,
                 _ => null
             };
 
@@ -357,14 +358,10 @@ internal sealed class PaymentGatewayResolver(
         public Task<GatewayPaymentState> CancelAsync(string transactionReference, CancellationToken cancellationToken = default) =>
             breaker.ExecuteAsync(connectionId, ct => inner.CancelAsync(transactionReference, ct), cancellationToken);
 
-        public Task RefundAsync(string transactionReference, decimal amount, string currency, Guid refundId, CancellationToken cancellationToken = default) =>
-            breaker.ExecuteAsync(
-                connectionId,
-                async ct =>
-                {
-                    await inner.RefundAsync(transactionReference, amount, currency, refundId, ct);
-                    return true;
-                },
-                cancellationToken);
+        public Task<GatewayRefundResult> RefundAsync(string transactionReference, decimal amount, string currency, Guid refundId, CancellationToken cancellationToken = default) =>
+            breaker.ExecuteAsync(connectionId, ct => inner.RefundAsync(transactionReference, amount, currency, refundId, ct), cancellationToken);
+
+        public Task<GatewayMoneyBack> GetMoneyBackAsync(string transactionReference, CancellationToken cancellationToken = default) =>
+            breaker.ExecuteAsync(connectionId, ct => inner.GetMoneyBackAsync(transactionReference, ct), cancellationToken);
     }
 }

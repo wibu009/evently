@@ -1,4 +1,5 @@
 using Evently.Common.Domain;
+using Evently.Common.Domain.Money;
 
 namespace Evently.Modules.Ticketing.Domain.PromoCodes;
 
@@ -47,6 +48,11 @@ public sealed class PromoCode : Entity
         if (discountType == DiscountType.Percentage && discountValue > 100m)
         {
             return Result.Failure<PromoCode>(PromoCodeErrors.InvalidPercentageDiscount);
+        }
+
+        if (discountType == DiscountType.FixedAmount && !Currencies.IsExact(discountValue, currency))
+        {
+            return Result.Failure<PromoCode>(PromoCodeErrors.InvalidAmountForCurrency(currency));
         }
 
         if (validUntilUtc.HasValue && validUntilUtc.Value <= validFromUtc)
@@ -104,11 +110,20 @@ public sealed class PromoCode : Entity
         ValidUntilUtc = utcNow;
     }
 
+    /// <summary>A percentage works in every currency; a fixed amount only in the currency it was set in.</summary>
+    public bool AppliesTo(string currency) =>
+        DiscountType == DiscountType.Percentage || Currencies.AreSame(Currency, currency);
+
     /// <summary>
-    /// Calculates the discount for the given gross amount.
+    /// Calculates the discount for the given gross amount, rounded to what the order currency can express.
     /// </summary>
-    public Result<decimal> CalculateDiscount(decimal amount, DateTime utcNow)
+    public Result<decimal> CalculateDiscount(decimal amount, string currency, DateTime utcNow)
     {
+        if (!AppliesTo(currency))
+        {
+            return Result.Failure<decimal>(PromoCodeErrors.CurrencyMismatch(Currency, currency));
+        }
+
         if (!IsCurrentlyValid(utcNow))
         {
             return Result.Failure<decimal>(PromoCodeErrors.NotCurrentlyValid);
@@ -121,7 +136,7 @@ public sealed class PromoCode : Entity
 
         decimal discount = DiscountType switch
         {
-            DiscountType.Percentage => Math.Round(amount * DiscountValue / 100m, 2, MidpointRounding.AwayFromZero),
+            DiscountType.Percentage => Currencies.Round(amount * DiscountValue / 100m, currency),
             DiscountType.FixedAmount => DiscountValue,
             _ => decimal.Zero
         };

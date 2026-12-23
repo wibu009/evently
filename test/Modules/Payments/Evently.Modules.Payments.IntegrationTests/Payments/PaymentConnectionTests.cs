@@ -1,4 +1,5 @@
 using Evently.Common.Domain;
+using Evently.Common.Domain.Money;
 using Evently.Modules.Payments.Application.Payments.ApplyGatewayState;
 using Evently.Modules.Payments.Application.Payments.Connections;
 using Evently.Modules.Payments.Application.Payments.ReconcilePayment;
@@ -25,6 +26,39 @@ public class PaymentConnectionTests(IntegrationTestWebAppFactory factory) : Base
     private Task<Result<PaymentConnectionResponse>> ConnectAsync(Guid organizationId, GatewayCredentialsInput credentials) =>
         Sender.Send(new CreatePaymentConnectionCommand(
             CommandHelpers.ActorId, organizationId, PaymentConnectionProvider.Fake, PaymentConnectionMode.Test, "Gateway", ["USD"], credentials));
+
+    [Theory]
+    [InlineData("BTC")]
+    [InlineData("RUB")]
+    public async Task AGateway_CannotClaimACurrencyEventlyDoesNotSellIn(string currency)
+    {
+        await CleanDatabaseAsync();
+        var orgId = Guid.CreateVersion7();
+        await Sender.JoinOrganizationAsync(CommandHelpers.ActorId, orgId);
+        await Sender.SetSellerAsync(orgId);
+
+        Result<PaymentConnectionResponse> result = await Sender.Send(new CreatePaymentConnectionCommand(
+            CommandHelpers.ActorId, orgId, PaymentConnectionProvider.Fake, PaymentConnectionMode.Test, "Gateway", ["USD", currency], FakeCreds));
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(ErrorType.Validation);
+        (await DbContext.PaymentConnections.AnyAsync(c => c.OrganizationId == orgId)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AStripeAccount_TakesEveryCurrencyExceptDong()
+    {
+        await CleanDatabaseAsync();
+        var orgId = Guid.CreateVersion7();
+        await Sender.JoinOrganizationAsync(CommandHelpers.ActorId, orgId);
+        await Sender.SetSellerAsync(orgId);
+
+        (await Sender.Send(new StartStripeConnectCommand(CommandHelpers.ActorId, orgId))).IsSuccess.Should().BeTrue();
+
+        PaymentConnection connection = await DbContext.PaymentConnections.AsNoTracking().SingleAsync(c => c.OrganizationId == orgId);
+        connection.SupportedCurrencies.Split(',').Should().BeEquivalentTo(
+            Currencies.All.Select(c => c.Code).Where(code => code != "VND"));
+    }
 
     [Fact]
     public async Task PaymentConnection_ShouldDryRunVerify_RotateWithOverlap_AndRejectInvalidCredentials()
@@ -135,6 +169,25 @@ public class PaymentConnectionTests(IntegrationTestWebAppFactory factory) : Base
 
         PaymentConnection stored = await DbContext.Set<PaymentConnection>().AsNoTracking().SingleAsync(c => c.Id == refreshed.Value.Id);
         stored.KeyHint.Should().NotContain("sk_");
+    }
+
+    [Fact]
+    public async Task AnAccountConnectedLongAgo_LearnsTheNewCurrencies()
+    {
+        await CleanDatabaseAsync();
+        var organizationId = Guid.CreateVersion7();
+        await Sender.JoinOrganizationAsync(CommandHelpers.ActorId, organizationId);
+        Guid connectionId = (await Sender.Send(new StartStripeConnectCommand(CommandHelpers.ActorId, organizationId))).Value.ConnectionId;
+        await Sender.Send(new RefreshStripeConnectCommand(CommandHelpers.ActorId, organizationId, connectionId));
+        await DbContext.PaymentConnections.Where(c => c.Id == connectionId).ExecuteUpdateAsync(c => c.SetProperty(x => x.SupportedCurrencies, "USD"));
+        DbContext.ChangeTracker.Clear();
+
+        (await Sender.Send(new RefreshStripeConnectCommand(CommandHelpers.ActorId, organizationId, connectionId))).IsSuccess.Should().BeTrue();
+
+        PaymentConnection stored = await DbContext.PaymentConnections.AsNoTracking().SingleAsync(c => c.Id == connectionId);
+        stored.Status.Should().Be(PaymentConnectionStatus.Active);
+        stored.SupportsCurrency("EUR").Should().BeTrue();
+        stored.SupportsCurrency("VND").Should().BeFalse();
     }
 
     [Fact]

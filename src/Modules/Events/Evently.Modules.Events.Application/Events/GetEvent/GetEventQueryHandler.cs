@@ -52,6 +52,14 @@ internal sealed class GetEventQueryHandler(
              e.dark_accent_color AS {nameof(EventResponse.DarkAccentColor)},
              e.dark_background_color AS {nameof(EventResponse.DarkBackgroundColor)},
              e.dark_foreground_color AS {nameof(EventResponse.DarkForegroundColor)},
+             e.currency AS {nameof(EventResponse.Currency)},
+             CASE e.refund_policy
+                 WHEN 0 THEN 'None'
+                 WHEN 1 THEN 'OnRequest'
+                 WHEN 2 THEN 'ThirtyDays'
+                 WHEN 3 THEN 'SevenDays'
+                 ELSE 'OneDay'
+             END AS {nameof(EventResponse.RefundPolicy)},
              e.id AS PageId,
              e.takedown_public_notice AS TakedownNotice,
              e.content_blocks::text AS ContentBlocksJson,

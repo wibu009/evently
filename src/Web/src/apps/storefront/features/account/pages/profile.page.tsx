@@ -39,7 +39,7 @@ export function ProfilePage() {
   const save = useMutation({
     mutationFn: () => usersApi.updateMyProfile({ firstName: firstName.trim(), lastName: lastName.trim() }),
     onSuccess: () => {
-      toast.success("Profile saved")
+      toast.success(t("account.saved"))
       void queryClient.invalidateQueries({ queryKey: ["my-profile"] })
     },
     onError: (error) => toast.error(errorMessage(error))
@@ -54,7 +54,7 @@ export function ProfilePage() {
 
   return (
     <div>
-      <PageHeader eyebrow={t("customer.profileEyebrow")} title={t("customer.profileTitle")} description="How you appear on tickets and receipts." />
+      <PageHeader eyebrow={t("customer.profileEyebrow")} title={t("customer.profileTitle")} description={t("account.desc")} />
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <form
@@ -66,34 +66,34 @@ export function ProfilePage() {
         >
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="firstName">First name</Label>
+              <Label htmlFor="firstName">{t("account.firstName")}</Label>
               <Input id="firstName" value={firstName} maxLength={100} onChange={(e) => setFirstName(e.target.value)} required />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="lastName">Last name</Label>
+              <Label htmlFor="lastName">{t("account.lastName")}</Label>
               <Input id="lastName" value={lastName} maxLength={100} onChange={(e) => setLastName(e.target.value)} required />
             </div>
           </div>
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>
             <Input id="email" value={profile.email} disabled />
-            <p className="text-xs text-muted-foreground">Your sign-in email is managed in your security settings.</p>
+            <p className="text-xs text-muted-foreground">{t("account.emailHint")}</p>
           </div>
           <Button type="submit" disabled={!dirty || !valid || save.isPending}>
-            {save.isPending ? "Saving…" : "Save changes"}
+            {save.isPending ? t("common.saving") : t("account.saveChanges")}
           </Button>
         </form>
 
         <aside className="space-y-4">
           <div className="rounded-lg border-2 border-border-strong bg-ink p-5 text-paper">
             <p className="flex items-center gap-2 font-mono text-[10px] font-semibold tracking-[0.2em] text-volt uppercase">
-              <ShieldCheck className="size-3.5" /> Security
+              <ShieldCheck className="size-3.5" /> {t("account.security")}
             </p>
-            <p className="mt-2 font-display text-2xl leading-tight font-extrabold tracking-tight">Password, 2FA &amp; passkeys</p>
-            <p className="mt-2 text-sm text-paper/70">Managed by Evently Identity — Evently itself never sees your password.</p>
+            <p className="mt-2 font-display text-2xl leading-tight font-extrabold tracking-tight">{t("account.securityTitle")}</p>
+            <p className="mt-2 text-sm text-paper/70">{t("account.securityDesc")}</p>
             <Button asChild variant="volt" size="sm" className="mt-4">
               <a href={accountConsoleUrl} target="_blank" rel="noreferrer">
-                <KeyRound /> Open security settings
+                <KeyRound /> {t("account.openSecurity")}
               </a>
             </Button>
           </div>
@@ -101,18 +101,18 @@ export function ProfilePage() {
           <SecureAccount email={profile.email} />
 
           <div className="rounded-lg border-2 border-border p-5">
-            <p className="label-micro">Customer ID</p>
+            <p className="label-micro">{t("account.customerId")}</p>
             <p className="mt-2 font-mono text-xs break-all">{profile.id}</p>
-            <p className="mt-2 text-xs text-muted-foreground">Share it with a friend so they can transfer a ticket to you.</p>
+            <p className="mt-2 text-xs text-muted-foreground">{t("account.customerIdHint")}</p>
             <Button
               variant="ghost"
               size="sm"
               className="-ml-2 mt-2"
               onClick={() => {
-                void navigator.clipboard.writeText(profile.id).then(() => toast.success("Copied"))
+                void navigator.clipboard.writeText(profile.id).then(() => toast.success(t("account.copied")))
               }}
             >
-              <Copy /> Copy
+              <Copy /> {t("account.copy")}
             </Button>
           </div>
         </aside>

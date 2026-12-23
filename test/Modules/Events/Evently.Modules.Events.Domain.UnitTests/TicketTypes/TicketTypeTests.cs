@@ -23,15 +23,15 @@ public class TicketTypeTests : BaseTest
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
             startsAtUtc,
-            null);
+            null,
+            "USD");
 
         //Act
         Result<TicketType> result = TicketType.Create(
             eventResult.Value,
             Faker.Music.Genre(),
-            Faker.Random.Decimal(),
-            Faker.Random.String(),
-            Faker.Random.Decimal());
+            20m,
+            100m);
 
         //Assert
         result.Value.Should().NotBeNull();
@@ -51,19 +51,19 @@ public class TicketTypeTests : BaseTest
             Faker.Music.Genre(),
             Faker.Address.StreetAddress(),
             startsAtUtc,
-            null);
+            null,
+            "USD");
 
         Result<TicketType> result = TicketType.Create(
             eventResult.Value,
             Faker.Music.Genre(),
-            Faker.Random.Decimal(),
-            Faker.Random.String(),
-            Faker.Random.Decimal());
+            20m,
+            100m);
 
         TicketType ticketType = result.Value;
 
         //Act
-        ticketType.UpdatePrice(Faker.Random.Decimal());
+        ticketType.UpdatePrice(25m);
 
         //Assert
         TicketTypePriceChangedDomainEvent domainEvent =

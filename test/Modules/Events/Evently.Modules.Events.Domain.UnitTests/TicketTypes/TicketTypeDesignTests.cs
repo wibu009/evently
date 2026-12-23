@@ -20,9 +20,10 @@ public class TicketTypeDesignTests
             "Live show",
             "Berlin",
             DateTime.UtcNow.AddDays(5),
-            null).Value;
+            null,
+            "USD").Value;
 
-        return TicketType.Create(@event, "GA", 25m, "USD", 100m);
+        return TicketType.Create(@event, "GA", 25m, 100m).Value;
     }
 
     [Theory]

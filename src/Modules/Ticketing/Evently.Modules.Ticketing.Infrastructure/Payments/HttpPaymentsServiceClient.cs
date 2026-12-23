@@ -98,12 +98,14 @@ internal sealed class HttpPaymentsServiceClient(
 
     public async Task<Result> RefundOrderPaymentAsync(
         Guid orderId,
-        string? reason = null,
+        string? reason,
+        Guid refundId,
+        decimal amount,
         CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, $"internal/payments/orders/{orderId}/refund");
         request.Headers.Add(ApiKeyHeader, options.Value.InternalApiKey);
-        request.Content = JsonContent.Create(new { reason });
+        request.Content = JsonContent.Create(new { reason, refundId, amount });
 
         try
         {

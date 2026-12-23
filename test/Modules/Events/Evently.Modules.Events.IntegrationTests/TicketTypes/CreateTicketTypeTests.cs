@@ -17,9 +17,9 @@ public class CreateTicketTypeTests(IntegrationTestWebAppFactory factory) : BaseI
                 CommandHelpers.ActorId,
                 Guid.CreateVersion7(),
             Faker.Commerce.ProductName(),
-            Faker.Random.Decimal(),
+            20m,
             "USD",
-            Faker.Random.Decimal());
+            100m);
 
         // Act
         Result<Guid> result = await Sender.Send(command);
@@ -39,9 +39,9 @@ public class CreateTicketTypeTests(IntegrationTestWebAppFactory factory) : BaseI
                 CommandHelpers.ActorId,
                 eventId,
             Faker.Commerce.ProductName(),
-            Faker.Random.Decimal(),
+            20m,
             "USD",
-            Faker.Random.Decimal());
+            100m);
 
         // Act
         Result<Guid> result = await Sender.Send(command);

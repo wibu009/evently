@@ -50,12 +50,12 @@ export function TicketPass({
 
       <div className="grid grid-cols-3 gap-3 px-5 pt-4">
         <div className="col-span-3">
-          <p className="label-micro">Admit one · {ticketTypeName}</p>
+          <p className="label-micro">{t("pass.admitOne")} · {ticketTypeName}</p>
           <div className="mt-1 truncate font-display text-xl font-extrabold tracking-tight">{event?.title ?? <Skeleton className="h-6 w-40" />}</div>
         </div>
-        <Fact label="Date" value={parts ? `${parts.day} ${parts.month}` : "—"} />
-        <Fact label="Doors" value={parts?.time ?? "—"} />
-        <Fact label="Venue" value={event ? venueOf(event.location) : "—"} />
+        <Fact label={t("pass.date")} value={parts ? `${parts.day} ${parts.month}` : "—"} />
+        <Fact label={t("pass.doors")} value={parts?.time ?? "—"} />
+        <Fact label={t("pass.venue")} value={event ? venueOf(event.location) : "—"} />
       </div>
 
       <div className="relative my-4 px-3">
@@ -63,11 +63,13 @@ export function TicketPass({
       </div>
 
       <div className="flex items-center gap-4 px-5 pb-5">
-        {code ? (
+        {voided ? (
+          <p className="text-sm font-bold">{t("customer.ticketVoid")}</p>
+        ) : code ? (
           <>
             <TicketQr code={code} className="size-24 shrink-0" />
             <div className="min-w-0">
-              <p className="label-micro">Ticket code</p>
+              <p className="label-micro">{t("pass.code")}</p>
               <p className="mt-1 font-mono text-sm font-bold tracking-wider break-all">{code}</p>
             </div>
           </>
@@ -86,7 +88,7 @@ export function TicketPass({
 
       {voided && (
         <span className="animate-stamp absolute top-24 right-6 rounded-md border-[3px] border-destructive px-3 py-1 font-display text-xl font-extrabold text-destructive uppercase">
-          Void
+          {t("pass.void")}
         </span>
       )}
 

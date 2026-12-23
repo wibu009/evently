@@ -1,6 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
     <ItemGroup>
       <ProjectReference Include="..\..\..\Common\Evently.Common.Presentation\Evently.Common.Presentation.csproj" />
+      <ProjectReference Include="..\..\Attendance\Evently.Modules.Attendance.IntegrationEvents\Evently.Modules.Attendance.IntegrationEvents.csproj" />
       <ProjectReference Include="..\..\Events\Evently.Modules.Events.IntegrationEvents\Evently.Modules.Events.IntegrationEvents.csproj" />
       <ProjectReference Include="..\..\Organizations\Evently.Modules.Organizations.IntegrationEvents\Evently.Modules.Organizations.IntegrationEvents.csproj" />
       <ProjectReference Include="..\..\Payments\Evently.Modules.Payments.IntegrationEvents\Evently.Modules.Payments.IntegrationEvents.csproj" />

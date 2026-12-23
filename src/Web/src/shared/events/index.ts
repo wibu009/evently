@@ -1,5 +1,6 @@
 export * from "./types"
 export * from "./catalog"
+export * from "./refund-policy"
 export * from "./theme-palette"
 export * from "./event-theme"
 export * from "./event-media"

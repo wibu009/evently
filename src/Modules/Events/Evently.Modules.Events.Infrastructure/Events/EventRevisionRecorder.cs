@@ -39,6 +39,7 @@ internal sealed class EventRevisionRecorder(
                 @event.Location,
                 @event.StartAtUtc,
                 @event.EndAtUtc,
+                @event.Currency,
                 Status = @event.Status.ToString(),
                 @event.LegalHold,
                 @event.TakedownReasonCode,

@@ -19,7 +19,7 @@ internal sealed class TicketCreatedDomainEventHandler(
             """
             SELECT COUNT(*)
             FROM attendance.tickets t
-            WHERE t.event_id = @EventId
+            WHERE t.event_id = @EventId AND t.voided_at_utc IS NULL
             """;
         
         int ticketCount = await connection.ExecuteScalarAsync<int>(sql, domainEvent);

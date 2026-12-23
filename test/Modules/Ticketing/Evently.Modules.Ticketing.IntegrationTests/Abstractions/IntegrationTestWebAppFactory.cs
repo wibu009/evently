@@ -1,3 +1,4 @@
+using Evently.Common.Application.Email;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -60,6 +61,8 @@ public class IntegrationTestWebAppFactory : WebApplicationFactory<Program>, IAsy
                 ["Ticketing:Inbox:IntervalInSeconds"] = "3600",
                 ["Ticketing:Orders:ExpirationIntervalInSeconds"] = "3600",
                 ["SampleData:Enabled"] = "false",
+                // Written like PAYMENTS_PROVIDER in docker-compose.yml and .env.example.
+                ["Ticketing:PaymentsService:DefaultPlatformProvider"] = "Fake",
                 // No `acr` claims in the direct-grant test flow — disable step-up (unit-tested).
                 ["Authentication:StepUp:Enforced"] = "false",
                 ["Authentication:EnforceClientApps"] = "false"
@@ -70,6 +73,9 @@ public class IntegrationTestWebAppFactory : WebApplicationFactory<Program>, IAsy
         {
             services.RemoveAll<IPaymentsServiceClient>();
             services.AddSingleton<FakePaymentsServiceClient>();
+            services.RemoveAll<IEmailSender>();
+            services.AddSingleton<RecordingEmailSender>();
+            services.AddSingleton<IEmailSender>(sp => sp.GetRequiredService<RecordingEmailSender>());
             services.AddSingleton<IPaymentsServiceClient>(sp => sp.GetRequiredService<FakePaymentsServiceClient>());
         });
         

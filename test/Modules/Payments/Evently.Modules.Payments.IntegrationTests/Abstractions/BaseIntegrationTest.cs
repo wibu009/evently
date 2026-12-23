@@ -39,6 +39,7 @@ public abstract class BaseIntegrationTest : IDisposable
             DELETE FROM payments.sellers;
             DELETE FROM payments.audit_log;
             DELETE FROM payments.payment_connections;
+            DELETE FROM payments.payment_refunds;
             DELETE FROM payments.payments;
             DELETE FROM payments.customers;
             DELETE FROM payments.events;

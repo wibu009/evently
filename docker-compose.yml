@@ -234,7 +234,7 @@ services:
       - --forward-to
       - http://evently.payments.api:8080/payments/webhooks/stripe
       - --events
-      - payment_intent.succeeded,payment_intent.payment_failed,payment_intent.canceled,charge.refunded
+      - payment_intent.succeeded,payment_intent.payment_failed,payment_intent.canceled,charge.refunded,refund.created,refund.updated,refund.failed,charge.dispute.created,charge.dispute.updated,charge.dispute.closed
     depends_on:
       - evently.payments.api
 

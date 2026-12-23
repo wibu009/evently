@@ -15,6 +15,9 @@
       "IntervalInSeconds": 5,
       "BatchSize": 50
     },
+    "Refunds": {
+      "IntervalInSeconds": 60
+    },
     "Stripe": {
       "SecretKey": "",
       "PublishableKey": "",

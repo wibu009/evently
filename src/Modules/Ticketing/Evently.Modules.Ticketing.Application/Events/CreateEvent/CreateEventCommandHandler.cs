@@ -20,7 +20,8 @@ internal sealed class CreateEventCommandHandler(
             request.Description,
             request.Location,
             request.StartAtUtc,
-            request.EndAtUtc);
+            request.EndAtUtc,
+            request.RefundPolicy);
         
         if (request.SalesHeldForReview)
         {

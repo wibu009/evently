@@ -92,7 +92,7 @@ public class SafeHarborTests(IntegrationTestWebAppFactory factory) : BaseIntegra
 
         Guid categoryId = await Sender.CreateCategoryAsync("Arts");
         Result<Guid> eventResult = await Sender.Send(new CreateEventCommand(
-            ownerId, orgId, categoryId, "Banned Show", "Test description", "Venue A", DateTime.UtcNow.AddDays(8), null));
+            ownerId, orgId, categoryId, "Banned Show", "Test description", "Venue A", DateTime.UtcNow.AddDays(8), null, "USD"));
         eventResult.IsSuccess.Should().BeTrue();
         Guid eventId = eventResult.Value;
         (await Sender.Send(new CreateTicketTypeCommand(ownerId, eventId, "GA", 30m, "USD", 40m))).IsSuccess.Should().BeTrue();

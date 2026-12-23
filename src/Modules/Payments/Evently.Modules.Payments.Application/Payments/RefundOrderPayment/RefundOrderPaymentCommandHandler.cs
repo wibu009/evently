@@ -5,11 +5,13 @@ using Evently.Common.Domain;
 using Evently.Modules.Payments.Application.Abstractions.Data;
 using Evently.Modules.Payments.Domain.Payments;
 using Evently.Modules.Payments.IntegrationEvents.Payments;
+using System.Data.Common;
 
 namespace Evently.Modules.Payments.Application.Payments.RefundOrderPayment;
 
 internal sealed class RefundOrderPaymentCommandHandler(
     IPaymentRepository paymentRepository,
+    IPaymentRefundRepository refundRepository,
     IDateTimeProvider dateTimeProvider,
     IEventBus eventBus,
     IUnitOfWork unitOfWork)
@@ -23,15 +25,30 @@ internal sealed class RefundOrderPaymentCommandHandler(
             return Result.Failure(PaymentErrors.NotFoundForOrder(request.OrderId));
         }
 
+        await using DbTransaction transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        payment = (await paymentRepository.GetWithLockAsync(payment.Id, cancellationToken))!;
+
+        // Looked up while holding the lock: the same request sent twice at once must not count as "nothing left to refund".
+        if (request.RefundId is { } known && await refundRepository.GetAsync(known, cancellationToken) is not null)
+        {
+            return Result.Success();
+        }
+
         if (payment.RefundableAmount > decimal.Zero)
         {
-            Result<Guid> refunded = payment.Refund(payment.RefundableAmount, dateTimeProvider.UtcNow);
+            // The organizer may have refunded part of it in the meantime: never more than what is left.
+            decimal amount = decimal.Min(request.Amount ?? payment.RefundableAmount, payment.RefundableAmount);
+            Result<Guid> refunded = payment.Refund(amount, dateTimeProvider.UtcNow, request.RefundId);
             if (refunded.IsFailure)
             {
                 return Result.Failure(refunded.Error);
             }
 
+            refundRepository.Insert(PaymentRefund.Request(refunded.Value, payment, amount, dateTimeProvider.UtcNow));
+
             await unitOfWork.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
             return Result.Success();
         }
 
@@ -47,7 +64,7 @@ internal sealed class RefundOrderPaymentCommandHandler(
                     payment.Id,
                     payment.OrderId,
                     payment.OrganizationId,
-                    Guid.Empty,
+                    request.RefundId ?? Guid.Empty,
                     decimal.Zero,
                     payment.AmountRefunded ?? decimal.Zero,
                     payment.Amount,

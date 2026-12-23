@@ -31,6 +31,9 @@ public static class PromoCodeErrors
     public static Error CurrencyMismatch(string promoCodeCurrency, string orderCurrency) =>
         Error.Problem("PromoCodes.CurrencyMismatch", $"The promo code currency {promoCodeCurrency} does not match the order currency {orderCurrency}");
 
+    public static Error InvalidAmountForCurrency(string currency) =>
+        Error.Problem("PromoCodes.InvalidAmountForCurrency", $"The discount has more decimals than {currency} allows");
+
     public static readonly Error DiscountExceedsOrderAmount =
         Error.Problem("PromoCodes.DiscountExceedsOrderAmount", "The discount cannot exceed the order amount");
 }

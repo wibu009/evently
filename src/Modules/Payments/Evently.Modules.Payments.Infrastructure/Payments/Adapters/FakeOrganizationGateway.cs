@@ -41,8 +41,13 @@ internal sealed class FakeOrganizationGateway(
     public Task<GatewayPaymentState> CancelAsync(string transactionReference, CancellationToken cancellationToken = default) =>
         sharedFake.CancelAsync(transactionReference, cancellationToken);
 
-    public Task RefundAsync(string transactionReference, decimal amount, string currency, Guid refundId, CancellationToken cancellationToken = default) =>
-        sharedFake.RefundAsync(transactionReference, amount, currency, refundId, cancellationToken);
+    public Task<GatewayRefundResult> RefundAsync(string transactionReference, decimal amount, string currency, Guid refundId, CancellationToken cancellationToken = default) =>
+        credentials.ApiKey is not null && credentials.ApiKey.StartsWith("degrade_", StringComparison.Ordinal)
+            ? throw new GatewayAuthenticationException("Simulated revoked organization API key.")
+            : sharedFake.RefundAsync(transactionReference, amount, currency, refundId, cancellationToken);
+
+    public Task<GatewayMoneyBack> GetMoneyBackAsync(string transactionReference, CancellationToken cancellationToken = default) =>
+        sharedFake.GetMoneyBackAsync(transactionReference, cancellationToken);
 
     public static GatewayVerificationResult Verify(FakeConnectionCredentials credentials)
     {

@@ -4,6 +4,7 @@ import { LockKeyhole, ShieldX } from "lucide-react"
 
 import { useAuthContext } from "./auth-context"
 import { usePermissionState } from "./permissions"
+import { useI18n } from "@/shared/i18n"
 import { Button } from "@/shared/ui/button"
 import { Spinner } from "@/shared/ui/spinner"
 function CenteredState({ children }: { children: React.ReactNode }) {
@@ -15,6 +16,7 @@ function CenteredState({ children }: { children: React.ReactNode }) {
  * Keycloak sign-in page and comes back to the exact URL they asked for.
  */
 export function RequireAuth() {
+  const { t } = useI18n()
   const { isLoading, isAuthenticated, login } = useAuthContext()
   const location = useLocation()
   const redirected = useRef(false)
@@ -41,9 +43,9 @@ export function RequireAuth() {
         <span className="flex size-12 items-center justify-center rounded-full border-2 border-foreground">
           <LockKeyhole className="size-5" />
         </span>
-        <p className="font-display text-2xl font-extrabold tracking-tight">Taking you to sign in…</p>
-        <p className="max-w-sm text-sm text-muted-foreground">This page is for members. You’ll come right back here afterwards.</p>
-        <Button onClick={() => void login(from)}>Continue to sign in</Button>
+        <p className="font-display text-2xl font-extrabold tracking-tight">{t("auth.taking")}</p>
+        <p className="max-w-sm text-sm text-muted-foreground">{t("auth.members")}</p>
+        <Button onClick={() => void login(from)}>{t("auth.continue")}</Button>
       </CenteredState>
     )
   }
@@ -52,6 +54,7 @@ export function RequireAuth() {
 }
 
 export function RequirePermission({ permission, children }: { permission: string | string[]; children: React.ReactNode }) {
+  const { t } = useI18n()
   const { permissions, isLoading, isError } = usePermissionState()
   const required = Array.isArray(permission) ? permission : [permission]
 
@@ -72,11 +75,11 @@ export function RequirePermission({ permission, children }: { permission: string
         <p className="font-display text-5xl font-extrabold tracking-tighter">403</p>
         <p className="max-w-sm text-sm text-muted-foreground">
           {isError
-            ? "We couldn't load your permissions. Refresh the page to try again."
-            : "Your account doesn't have access to this area."}
+            ? t("auth.permissions")
+            : t("auth.noAccess")}
         </p>
         <Button asChild variant="outline">
-          <Link to="/">Back to Evently</Link>
+          <Link to="/">{t("auth.back")}</Link>
         </Button>
       </CenteredState>
     )

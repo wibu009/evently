@@ -80,7 +80,7 @@ public class CreateOrderTests(IntegrationTestWebAppFactory factory) : BaseIntegr
         payment.Should().NotBeNull();
         payment.Status.Should().Be(PaymentStatus.Pending);
         payment.TransactionReference.Should().BeNull();
-        FakePayments.GetByOrderId(result.Value).Should().NotBeNull();
+        FakePayments.GetByOrderId(result.Value)!.Provider.Should().Be("fake", "Payments knows its gateways by this exact key");
 
         TicketType? ticketType = await DbContext.Set<TicketType>()
             .SingleOrDefaultAsync(t => t.Id == ticketTypeId, CancellationToken.None);

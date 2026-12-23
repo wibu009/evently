@@ -196,6 +196,10 @@ export interface EventDetail extends PageAppearanceFields {
   latitude: number | null
   longitude: number | null
   venueMapUrl: string | null
+  /** Every tier is priced and paid in it. */
+  currency: string
+  /** Until when buyers may give paid tickets back on their own (see refund-policy.ts). */
+  refundPolicy: string
   images: EventImageResponse[]
   ticketTypes: TicketTypeResponse[]
   contentBlocks: ContentBlock[]

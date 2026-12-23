@@ -38,6 +38,13 @@ public sealed class Attendee : Entity
             return Result.Failure(TicketErrors.InvalidCheckIn);
         }
 
+        if (ticket.VoidedAtUtc.HasValue)
+        {
+            RaiseDomainEvent(new InvalidCheckInAttemptedDomainEvent(Id, ticket.EventId, ticket.Id, ticket.Code));
+
+            return Result.Failure(TicketErrors.Voided);
+        }
+
         if (ticket.UsedAtUtc.HasValue)
         {
             RaiseDomainEvent(new DuplicateCheckInAttemptedDomainEvent(Id, ticket.EventId, ticket.Id, ticket.Code));

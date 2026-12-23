@@ -1,4 +1,5 @@
 ﻿using Evently.Common.Domain;
+using Evently.Modules.Attendance.Application.Attendees.CheckInAttendee;
 using Evently.Modules.Attendance.Application.Tickets.CreateTicket;
 using Evently.Modules.Attendance.Domain.Attendees;
 using Evently.Modules.Attendance.Domain.Events;
@@ -43,6 +44,30 @@ public class CreateTicketsTests(IntegrationTestWebAppFactory factory) : BaseInte
 
         // Assert
         result.Error.Should().Be(EventErrors.NotFound(command.EventId));
+    }
+
+    /// <summary>Regression: unique indexes on the event and on the attendee let only the first ticket of each in.</summary>
+    [Fact]
+    public async Task Should_KeepEveryTicket_OfOneEventAndOneAttendee()
+    {
+        // Arrange
+        Guid buyerId = await Sender.CreateAttendeeAsync(Guid.CreateVersion7());
+        Guid friendId = await Sender.CreateAttendeeAsync(Guid.CreateVersion7());
+        Guid eventId = await Sender.CreateEventAsync(Guid.CreateVersion7());
+        Guid otherEventId = await Sender.CreateEventAsync(Guid.CreateVersion7());
+
+        // Act
+        Guid first = await Sender.CreateTicketAsync(Guid.CreateVersion7(), buyerId, eventId);
+        Guid second = await Sender.CreateTicketAsync(Guid.CreateVersion7(), buyerId, eventId);
+        Guid friends = await Sender.CreateTicketAsync(Guid.CreateVersion7(), friendId, eventId);
+        Guid elsewhere = await Sender.CreateTicketAsync(Guid.CreateVersion7(), buyerId, otherEventId);
+
+        // Assert
+        foreach ((Guid ticketId, Guid atEventId) in new[] { (first, eventId), (second, eventId), (friends, eventId), (elsewhere, otherEventId) })
+        {
+            Result checkIn = await Sender.Send(new CheckInAttendeeCommand(CommandHelpers.DoorStaffId, atEventId, ticketId));
+            checkIn.IsSuccess.Should().BeTrue();
+        }
     }
 
     [Fact]

@@ -47,7 +47,7 @@ internal static class EventCardSql
             o.slug AS OrganizerSlug,
             (o.status = 1) AS OrganizerVerified,
             p.from_price AS FromPrice,
-            p.currency AS Currency,
+            e.currency AS Currency,
             p.best_compare_at AS CompareAtPrice,
             p.capacity AS Capacity,
             COALESCE(sales.total, 0) AS TicketsSold,
@@ -60,7 +60,7 @@ internal static class EventCardSql
         JOIN events.organizations o ON o.id = e.organization_id
         JOIN events.categories c ON c.id = e.category_id
         LEFT JOIN LATERAL (
-            SELECT MIN(tt.price) AS from_price, MIN(tt.currency) AS currency, SUM(tt.quantity) AS capacity,
+            SELECT MIN(tt.price) AS from_price, SUM(tt.quantity) AS capacity,
                    -- The struck-through price must belong to the tier the card advertises ("from" = the cheapest),
                    -- otherwise a full-price tier is shown as discounted against another tier's old price.
                    (array_agg(tt.compare_at_price ORDER BY tt.price, tt.compare_at_price DESC NULLS LAST))[1] AS best_compare_at

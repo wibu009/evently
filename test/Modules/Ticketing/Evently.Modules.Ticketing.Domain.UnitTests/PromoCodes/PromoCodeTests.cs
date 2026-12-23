@@ -72,7 +72,7 @@ public class PromoCodeTests : BaseTest
         PromoCode promoCode = CreatePercentagePromoCode(10m);
 
         // Act
-        Result<decimal> result = promoCode.CalculateDiscount(199.99m, Now);
+        Result<decimal> result = promoCode.CalculateDiscount(199.99m, "USD", Now);
 
         // Assert
         result.Value.Should().Be(20.00m);
@@ -85,7 +85,7 @@ public class PromoCodeTests : BaseTest
         PromoCode promoCode = CreateFixedPromoCode(25m);
 
         // Act
-        Result<decimal> result = promoCode.CalculateDiscount(100m, Now);
+        Result<decimal> result = promoCode.CalculateDiscount(100m, "USD", Now);
 
         // Assert
         result.Value.Should().Be(25m);
@@ -98,7 +98,7 @@ public class PromoCodeTests : BaseTest
         PromoCode promoCode = CreateFixedPromoCode(25m);
 
         // Act
-        Result<decimal> result = promoCode.CalculateDiscount(10m, Now);
+        Result<decimal> result = promoCode.CalculateDiscount(10m, "USD", Now);
 
         // Assert
         result.Value.Should().Be(10m);
@@ -111,7 +111,7 @@ public class PromoCodeTests : BaseTest
         PromoCode promoCode = CreatePercentagePromoCode();
 
         // Act
-        Result<decimal> result = promoCode.CalculateDiscount(100m, ValidUntil);
+        Result<decimal> result = promoCode.CalculateDiscount(100m, "USD", ValidUntil);
 
         // Assert
         result.Error.Should().Be(PromoCodeErrors.NotCurrentlyValid);
@@ -176,5 +176,31 @@ public class PromoCodeTests : BaseTest
 
         // Assert
         promoCode.IsCurrentlyValid(Now).Should().BeFalse();
+    }
+
+    [Fact]
+    public void APercentage_WorksInEveryCurrency_RoundedToIt()
+    {
+        PromoCode promoCode = PromoCode.Create(Guid.CreateVersion7(), "TEN", DiscountType.Percentage, 10m, "USD", null, ValidFrom, ValidUntil).Value;
+
+        promoCode.CalculateDiscount(1_255m, "JPY", Now).Value.Should().Be(126m);
+        promoCode.CalculateDiscount(12.55m, "EUR", Now).Value.Should().Be(1.26m);
+    }
+
+    [Fact]
+    public void AFixedAmount_OnlyWorksInItsOwnCurrency()
+    {
+        PromoCode promoCode = PromoCode.Create(Guid.CreateVersion7(), "SAVE", DiscountType.FixedAmount, 50_000m, "VND", null, ValidFrom, ValidUntil).Value;
+
+        // 50,000 VND must not take 50,000 dollars off.
+        promoCode.CalculateDiscount(90_000m, "USD", Now).Error.Should().Be(PromoCodeErrors.CurrencyMismatch("VND", "USD"));
+        promoCode.CalculateDiscount(90_000m, "vnd", Now).Value.Should().Be(50_000m);
+    }
+
+    [Fact]
+    public void AFixedAmount_MustFitItsCurrency()
+    {
+        PromoCode.Create(Guid.CreateVersion7(), "HALF", DiscountType.FixedAmount, 100.5m, "JPY", null, ValidFrom, ValidUntil)
+            .Error.Should().Be(PromoCodeErrors.InvalidAmountForCurrency("JPY"));
     }
 }

@@ -9,6 +9,7 @@ using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Organizations;
 using Evently.Modules.Ticketing.Domain.Payments;
 using Evently.Modules.Ticketing.Domain.PromoCodes;
+using Evently.Modules.Ticketing.Domain.Refunds;
 using Evently.Modules.Ticketing.Domain.Revenue;
 using Evently.Modules.Ticketing.Domain.Tickets;
 using Evently.Modules.Ticketing.Domain.WaitingList;
@@ -19,6 +20,7 @@ using Evently.Modules.Ticketing.Infrastructure.Orders.Fulfillment;
 using Evently.Modules.Ticketing.Infrastructure.Organizations;
 using Evently.Modules.Ticketing.Infrastructure.Payments;
 using Evently.Modules.Ticketing.Infrastructure.PromoCodes;
+using Evently.Modules.Ticketing.Infrastructure.Refunds;
 using Evently.Modules.Ticketing.Infrastructure.Revenue;
 using Evently.Modules.Ticketing.Infrastructure.Tickets;
 using Evently.Modules.Ticketing.Infrastructure.WaitingList;
@@ -47,6 +49,8 @@ public sealed class TicketingDbContext(DbContextOptions<TicketingDbContext> opti
     internal DbSet<FeeSettlement> FeeSettlements { get; set; }
     internal DbSet<TicketTransfer> TicketTransfers { get; set; }
 
+    internal DbSet<OrderRefund> OrderRefunds { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schemas.Ticketing);
@@ -74,6 +78,8 @@ public sealed class TicketingDbContext(DbContextOptions<TicketingDbContext> opti
         modelBuilder.ApplyConfiguration(new SellerFeeAccountConfiguration());
         modelBuilder.ApplyConfiguration(new FeeSettlementConfiguration());
         modelBuilder.ApplyConfiguration(new TicketTransferConfiguration());
+        modelBuilder.ApplyConfiguration(new OrderRefundConfiguration());
+        modelBuilder.ApplyConfiguration(new OrderRefundTicketConfiguration());
     }
 
     public async Task<DbTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)

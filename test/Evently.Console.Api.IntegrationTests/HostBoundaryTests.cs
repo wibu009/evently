@@ -1,10 +1,12 @@
 using System.Net;
 using System.Security.Cryptography;
 using Evently.Common.Application.Authorization;
+using Evently.Common.Infrastructure.Data;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Console.Api.IntegrationTests.Abstractions;
 using FluentAssertions;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -32,6 +34,11 @@ public sealed class HostBoundaryTests(ConsoleApiFactory factory) : BaseConsoleTe
         endpoints.Should().OnlyContain(e => e.Metadata.GetOrderedMetadata<IAuthorizeData>().Any(a => a.Policy == AppPolicies.PlatformAdmin));
         endpoints.Should().OnlyContain(e => e.Metadata.GetMetadata<IAllowAnonymous>() == null);
     }
+
+    [Fact]
+    public void ALostRace_IsAnsweredBeforeTheHandlerOfLastResort() =>
+        Factory.Services.GetServices<IExceptionHandler>().Select(h => h.GetType().Name)
+            .Should().ContainInOrder(nameof(ConcurrencyExceptionHandler), "GlobalExceptionHandler");
 
     [Fact]
     public void NothingElseIsServed_ButHealthAndDevelopmentDocs()

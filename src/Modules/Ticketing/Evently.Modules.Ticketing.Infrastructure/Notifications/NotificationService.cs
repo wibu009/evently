@@ -47,20 +47,6 @@ internal sealed class NotificationService(ILogger<NotificationService> logger) :
         return Task.CompletedTask;
     }
 
-    public Task SendOrderRefundAsync(OrderNotificationRequest request, CancellationToken cancellationToken = default)
-    {
-        logger.LogInformation(
-            "Notification {NotificationType} sent to customer {CustomerId} for order {OrderId}: a refund of {Amount} {Currency} has been issued. Reason: {Reason}",
-            nameof(SendOrderRefundAsync),
-            request.CustomerId,
-            request.OrderId,
-            request.TotalPrice,
-            request.Currency,
-            request.Reason);
-
-        return Task.CompletedTask;
-    }
-
     public Task SendTicketIssuedAsync(TicketNotificationRequest request, CancellationToken cancellationToken = default)
     {
         logger.LogInformation(

@@ -46,7 +46,7 @@ What happens when the happy path breaks:
 | Gateway declines a payment               | `Pending`   | none: the customer may try again until the deadline                       |
 | Customer abandons checkout (deadline)    | `Expired`   | payment marked `Failed` + release inventory + customer notice             |
 | Customer cancels a **pending** order     | `Canceled`  | release inventory + customer notice                                       |
-| Customer cancels a **paid** order        | `Refunded`  | gateway refund + archive issued tickets + release inventory + notice      |
+| Every ticket of a **paid** order is refunded | `Refunded`  | gateway refund + void tickets + release inventory + notice (see Refunds)  |
 
 The **timeout** of the saga is enforced by `ProcessOrderExpirationsJob` (Quartz). Every
 `Ticketing:Orders:ExpirationIntervalInSeconds` it finds orders with
@@ -58,15 +58,50 @@ Inventory release (`TicketType.Restock`) is guarded in the domain: it cannot pus
 
 ## Refunds
 
-* `RefundOrderCommand` (used by canceling a paid order) refunds the remaining balance of the
-  order's payment; a full refund flips the order to `Refunded`, which fans out to
-  ticket archival (`ArchiveOrderTicketsCommand`) and restock.
-* `RefundPaymentCommand` (`PUT payments/{id}/refund`, needs a recent sign-in) supports partial refunds;
-  only a fully refunded payment transitions the order.
-* `RefundPaymentsForEventCommand` (event-cancellation saga) also transitions fully refunded
-  orders to `Refunded`, so event cancellations no longer leave orders stuck in `Pending`.
+Ticketing decides **whether** and **how much**; Payments moves the money. A refund has one id in both services, so asking
+twice for the same refund never pays twice.
 
-The gateway refund runs asynchronously in the Payments service, with an idempotency key so that a retry never refunds twice.
+### Who gets what
+
+| Case | What happens |
+|---|---|
+| Buyer, before the event's automatic deadline | Refunded at once, per ticket |
+| Buyer, after it (or rule "on request") | The organizer answers; tickets keep working until then. Possible until 14 days after the event |
+| Rule "no refunds" | Refused, except when the event is canceled or moved |
+| Free ticket | Can be given back until the event starts |
+| Ticket already used, or passed on to someone else | Only the organizer can refund it |
+| Event canceled, or taken down by Evently | Every ticket that is still valid is refunded in full |
+| Event moved to another date | Buyers from before the change may give tickets back until the refund window closes, whatever the rule |
+| Organizer, chosen tickets | The tickets are voided and go back on sale |
+| Organizer, only money (goodwill) | Tickets stay valid until everything is refunded |
+| Payment arrives after the order closed | Refunded automatically |
+| Refund made in the gateway's own dashboard | Booked when the webhook arrives |
+| Bank dispute | Refunds wait; a lost dispute counts as money returned, a won one lets waiting refunds continue |
+
+* A ticket is worth what was paid for it: discounts are spread over the tickets, in whole units of the currency.
+* The platform fee is returned pro rata.
+* The rule is fixed by publishing; afterwards it can only become more generous.
+* After three declined requests the buyer is asked to contact the organizer directly.
+
+### When the gateway does not send the money
+
+A refused refund is tried again with growing pauses, for a few days at most. After that, or at once when the gateway cannot refund at all
+(PayOS), the refund becomes **paid by the seller**: the organizer gets an email and an entry in Studio, the buyer gets the
+organizer's contact, and up to four weekly reminders follow until the organizer confirms the payment.
+
+### Entry points
+
+| Who | Endpoint |
+|---|---|
+| Buyer | `GET orders/{id}/refund-options`, `POST orders/{id}/refunds` |
+| Organizer (owner, finance; recent sign-in, audited) | `POST organizations/{id}/orders/{orderId}/refunds`, `PUT organizations/{id}/refund-requests/{refundId}/approve` or `/decline`, `PUT payments/{id}/refund` (money only), `PUT payments/{id}/refunds/{refundId}/settle` |
+
+### Not covered
+
+* An event postponed without a new date: cancel it, or move it once the date is known.
+* A change of venue opens no automatic window. Buyers can send a request.
+* A request the organizer never answers stays open. Nobody approves it automatically.
+* For refunds made in the gateway's dashboard and for disputes, a fee that Stripe already split off is not returned by Evently.
 
 ## Payment gateways
 
@@ -75,7 +110,7 @@ checkout through an authenticated internal API and learns the result from integr
 
 * **Stripe**: the customer confirms the PaymentIntent in the browser with Stripe.js. Webhooks are verified and treated as a
   hint: the state is read again from Stripe. Requests carry an idempotency key, so a retry never charges or refunds twice.
-* **PayOS**: for organizers who connect their own account; some refunds are recorded by hand.
+* **PayOS**: for organizers who connect their own account. It cannot refund, so the seller pays the buyer directly.
 * **Fake**: the default in Development, with Approve and Decline buttons. It is refused in every other environment.
 
 Configuration: `Payments:*` in the Payments service, see the README.

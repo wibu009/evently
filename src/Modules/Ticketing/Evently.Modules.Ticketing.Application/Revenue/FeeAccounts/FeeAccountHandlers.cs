@@ -4,6 +4,7 @@ using Evently.Common.Application.Clock;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
+using Evently.Common.Domain.Money;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
 using Evently.Modules.Ticketing.Application.Abstractions.Organizations;
 using Evently.Modules.Ticketing.Domain.Revenue;
@@ -17,7 +18,10 @@ internal sealed class TopUpFeeCreditsCommandValidator : AbstractValidator<TopUpF
     {
         RuleFor(x => x.OrganizationId).NotEmpty();
         RuleFor(x => x.Currency).NotEmpty().Length(3);
-        RuleFor(x => x.Amount).GreaterThan(decimal.Zero);
+        RuleFor(x => x.Amount)
+            .GreaterThan(decimal.Zero)
+            .Must((command, amount) => Currencies.IsExact(amount, command.Currency))
+            .WithMessage("The amount has more decimals than the currency allows");
         RuleFor(x => x.Reference).NotEmpty().MaximumLength(120);
     }
 }
@@ -28,7 +32,10 @@ internal sealed class RecordFeeSettlementCommandValidator : AbstractValidator<Re
     {
         RuleFor(x => x.OrganizationId).NotEmpty();
         RuleFor(x => x.Currency).NotEmpty().Length(3);
-        RuleFor(x => x.Amount).GreaterThan(decimal.Zero);
+        RuleFor(x => x.Amount)
+            .GreaterThan(decimal.Zero)
+            .Must((command, amount) => Currencies.IsExact(amount, command.Currency))
+            .WithMessage("The amount has more decimals than the currency allows");
         RuleFor(x => x.Reference).NotEmpty().MaximumLength(120);
     }
 }

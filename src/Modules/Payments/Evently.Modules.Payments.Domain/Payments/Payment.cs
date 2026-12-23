@@ -1,6 +1,7 @@
 #pragma warning disable CA1054, CA1056 // Hosted checkout URLs are EF-mapped validated strings by design.
 
 using Evently.Common.Domain;
+using Evently.Common.Domain.Money;
 
 namespace Evently.Modules.Payments.Domain.Payments;
 
@@ -69,6 +70,9 @@ public sealed class Payment : Entity
     public DateTime? CanceledAtUtc { get; private set; }
 
     public DateTime? RefundedAtUtc { get; private set; }
+
+    /// <summary>A chargeback the buyer opened with their bank, if any.</summary>
+    public PaymentDisputeStatus Dispute { get; private set; }
 
     public bool IsFullyRefunded => AmountRefunded >= Amount;
 
@@ -228,7 +232,7 @@ public sealed class Payment : Entity
     /// call uses as its idempotency key: retries of one refund never pay out twice, while two
     /// separate refunds of the same amount stay distinct.
     /// </summary>
-    public Result<Guid> Refund(decimal refundAmount, DateTime utcNow)
+    public Result<Guid> Refund(decimal refundAmount, DateTime utcNow, Guid? requestedRefundId = null)
     {
         if (Status != PaymentStatus.Succeeded)
         {
@@ -251,7 +255,13 @@ public sealed class Payment : Entity
             return Result.Failure<Guid>(PaymentErrors.NotEnoughFunds);
         }
 
-        var refundId = Guid.CreateVersion7();
+        // The gateway would round 0.5 JPY and our books would disagree with it. Giving back all that is left always works.
+        if (currentRefunded + refundAmount != Amount && !Currencies.IsExact(refundAmount, Currency))
+        {
+            return Result.Failure<Guid>(PaymentErrors.RefundHasTooManyDecimals(Currency));
+        }
+
+        Guid refundId = requestedRefundId ?? Guid.CreateVersion7();
         decimal totalRefunded = currentRefunded + refundAmount;
         AmountRefunded = totalRefunded;
 
@@ -292,5 +302,38 @@ public sealed class Payment : Entity
         }
 
         return refundId;
+    }
+
+    /// <summary>
+    /// Books money that already went back without Evently (the seller's own refund at the gateway, a lost dispute).
+    /// Returns what was still open to book: money can only go back once.
+    /// </summary>
+    public decimal RecordMoneyBack(decimal amount, DateTime utcNow)
+    {
+        decimal booked = decimal.Min(amount, RefundableAmount);
+        if (booked <= decimal.Zero)
+        {
+            return decimal.Zero;
+        }
+
+        AmountRefunded = (AmountRefunded ?? decimal.Zero) + booked;
+        if (IsFullyRefunded)
+        {
+            RefundedAtUtc = utcNow;
+        }
+
+        return booked;
+    }
+
+    /// <summary>Follows the dispute as the gateway reports it. A decided dispute is not reopened by a late message.</summary>
+    public void ApplyDispute(PaymentDisputeStatus status, DateTime utcNow)
+    {
+        if (Dispute == status || status == PaymentDisputeStatus.None || Dispute == PaymentDisputeStatus.Lost)
+        {
+            return;
+        }
+
+        Dispute = status;
+        RaiseDomainEvent(new PaymentDisputeChangedDomainEvent(Id, status, utcNow));
     }
 }

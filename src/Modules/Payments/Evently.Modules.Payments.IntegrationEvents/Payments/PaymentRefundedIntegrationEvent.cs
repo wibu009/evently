@@ -16,7 +16,9 @@ public sealed class PaymentRefundedIntegrationEvent(
     Guid? paymentConnectionId,
     decimal? platformFeeCollected,
     bool isFullyRefunded,
-    DateTime refundedAtUtc) : IntegrationEvent(id, occurredOnUtc)
+    DateTime refundedAtUtc,
+    int refundStatus = 0,
+    int refundSource = 0) : IntegrationEvent(id, occurredOnUtc)
 {
     public Guid PaymentId { get; init; } = paymentId;
 
@@ -41,4 +43,10 @@ public sealed class PaymentRefundedIntegrationEvent(
     public bool IsFullyRefunded { get; init; } = isFullyRefunded;
 
     public DateTime RefundedAtUtc { get; init; } = refundedAtUtc;
+
+    /// <summary>Where the money is: a <see cref="PaymentRefundState"/> value, 0 in messages from before it existed (sent).</summary>
+    public int RefundStatus { get; init; } = refundStatus;
+
+    /// <summary>0: refunded through Evently; otherwise a <see cref="PaymentRefundState"/> source.</summary>
+    public int RefundSource { get; init; } = refundSource;
 }

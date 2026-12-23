@@ -2,6 +2,8 @@ import { useQueries, useQuery } from "@tanstack/react-query"
 
 import { eventsApi, ticketTypesApi } from "./api"
 import type { EventDetail } from "@/shared/events"
+import { translate } from "@/shared/i18n"
+
 const LOOKUP_STALE_MS = 5 * 60_000
 
 export const eventQueryOptions = (eventId: string) => ({
@@ -59,7 +61,7 @@ export function useTicketTypeInfo(ticketTypeIds: string[], knownEventIds: Record
 
     return {
       ticketTypeId,
-      name: fromEvent?.name ?? fromQuery?.name ?? "Ticket",
+      name: fromEvent?.name ?? fromQuery?.name ?? translate("pass.ticket"),
       eventId,
       event
     }

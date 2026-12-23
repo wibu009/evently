@@ -10,6 +10,7 @@ import type {
   PageTypeface
 } from "./types"
 import { resolvePagePalette } from "./theme-palette"
+import { translate } from "@/shared/i18n"
 import { cn } from "@/shared/lib/utils"
 
 interface TypefaceSpec {
@@ -301,7 +302,7 @@ export function OrnamentCorners({ ornament, className }: { ornament: PageOrnamen
         )}
         style={{ color: "var(--page-accent, var(--foreground))" }}
       >
-        Live · Edition
+        {translate("eventDetail.stamp")}
       </div>
     )
   }

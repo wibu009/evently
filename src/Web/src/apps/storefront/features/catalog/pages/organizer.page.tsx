@@ -26,7 +26,7 @@ import { cn } from "@/shared/lib/utils"
 
 /** `onPhoto`: the hero is a dark photo in both themes, so the text cannot use the page palette. */
 function OrganizerMeta({ profile, onPhoto = false }: { profile: OrganizerProfile; onPhoto?: boolean }) {
-  const { t } = useI18n()
+  const { t, meta } = useI18n()
   const safeWebsite = safeHttpUrl(profile.websiteUrl)
   const surfaces = pageSurfaceClasses(profile.surfaceStyle, profile.cornerStyle)
 
@@ -64,7 +64,7 @@ function OrganizerMeta({ profile, onPhoto = false }: { profile: OrganizerProfile
         </div>
         <div className="bg-card px-5 py-3.5">
           <dt className="label-micro">{t("organizer.ticketsSold")}</dt>
-          <dd className="mt-1 font-display text-3xl font-extrabold tabular-nums">{Number(profile.ticketsSold).toLocaleString()}</dd>
+          <dd className="mt-1 font-display text-3xl font-extrabold tabular-nums">{Number(profile.ticketsSold).toLocaleString(meta.intlLocale)}</dd>
         </div>
       </dl>
     </div>
@@ -72,12 +72,13 @@ function OrganizerMeta({ profile, onPhoto = false }: { profile: OrganizerProfile
 }
 
 function OrganizerCrest({ profile, className }: { profile: OrganizerProfile; className?: string }) {
+  const { t } = useI18n()
   const safeLogo = safeHttpUrl(profile.logoUrl)
   if (safeLogo) {
     return (
       <img
         src={safeLogo}
-        alt={`${profile.name} crest`}
+        alt={t("organizer.crest", { name: profile.name })}
         className={cn("size-16 shrink-0 rounded-xl border-2 border-border-strong object-cover sm:size-20", className)}
       />
     )
@@ -382,7 +383,7 @@ export function OrganizerPage() {
 
       <OrganizerHero profile={profile} />
 
-      <section aria-label={`Events by ${profile.name}`} className="mx-auto mt-14 max-w-7xl px-4 sm:px-8">
+      <section aria-label={t("organizer.eventsBy", { name: profile.name })} className="mx-auto mt-14 max-w-7xl px-4 sm:px-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b-2 border-border-strong pb-4">
           <h2 className={cn(eventDisplayClass, headlineCase, "flex items-center gap-3 text-3xl sm:text-4xl")}>
             <Ticket className="size-7 text-[var(--page-accent,var(--flare))]" /> {t("organizer.upcoming")}

@@ -22,12 +22,12 @@ namespace Evently.Modules.Ticketing.IntegrationTests.Revenue;
 
 public class RevenueLedgerTests(IntegrationTestWebAppFactory factory) : BaseIntegrationTest(factory)
 {
-    private async Task<(Guid OrganizationId, Guid OrderId, Guid PaymentId)> PaidOrderAsync(decimal price, decimal quantity, Guid? organizationId = null)
+    private async Task<(Guid OrganizationId, Guid OrderId, Guid PaymentId)> PaidOrderAsync(decimal price, decimal quantity, Guid? organizationId = null, string currency = "USD")
     {
         Guid orgId = organizationId ?? Guid.CreateVersion7();
         Guid customerId = await Sender.CreateCustomerAsync(Guid.CreateVersion7());
         var tier = Guid.CreateVersion7();
-        await Sender.CreateEventWithTicketTypeAsync(Guid.CreateVersion7(), tier, 50m, orgId, price);
+        await Sender.CreateEventWithTicketTypeAsync(Guid.CreateVersion7(), tier, 50m, orgId, price, currency: currency);
         (await Sender.Send(new AddItemToCartCommand(customerId, tier, quantity))).IsSuccess.Should().BeTrue();
         Result<Guid> order = await Sender.Send(new CreateOrderCommand(customerId));
         order.IsSuccess.Should().BeTrue();
@@ -65,7 +65,7 @@ public class RevenueLedgerTests(IntegrationTestWebAppFactory factory) : BaseInte
 
         (await Sender.Send(new ApplyPaymentRefundedCommand(paymentId, orderId, refundId, 20m, 20m, IsFullyRefunded: false, DateTime.UtcNow)))
             .IsSuccess.Should().BeTrue();
-        await Sender.Send(new RecordRefundCommand(paymentId, refundId, 20m, IsFinal: false)); // replay
+        await Sender.Send(new RecordRefundCommand(paymentId, refundId, 20m)); // replay
 
         List<RevenueEntry> refunds = await DbContext.Set<RevenueEntry>()
             .Where(e => e.OrderId == orderId && e.Kind == RevenueEntryKind.Refund && e.SourceId == refundId)
@@ -92,6 +92,26 @@ public class RevenueLedgerTests(IntegrationTestWebAppFactory factory) : BaseInte
         usd.TicketsSold.Should().Be(3);
         usd.Events.Should().HaveCount(2);
         usd.FreeAllowanceRemaining.Should().Be(summary.Value.FeePlan.FreeRevenueThresholdPerYear - 60m);
+    }
+
+    [Fact]
+    public async Task TheSummary_KeepsCurrenciesApart_EachWithItsOwnFeePlan()
+    {
+        var orgId = Guid.CreateVersion7();
+        await PaidOrderAsync(25m, 2, orgId);
+        await PaidOrderAsync(500_000m, 1, orgId, "VND");
+        await Sender.JoinOrganizationAsync(CommandHelpers.ActorId, orgId, OrganizationRole.Finance);
+
+        RevenueSummaryResponse summary = (await Sender.Send(
+            new GetRevenueSummaryQuery(CommandHelpers.ActorId, orgId, DateTime.UtcNow.Year))).Value;
+
+        CurrencyRevenueResponse usd = summary.Currencies.Single(c => c.Currency == "USD");
+        CurrencyRevenueResponse vnd = summary.Currencies.Single(c => c.Currency == "VND");
+        usd.Gross.Should().Be(50m);
+        vnd.Gross.Should().Be(500_000m);
+        vnd.FeePlan.Should().Be(new FeePlanResponse("VND", 250_000_000m, 0.02m, 6_000m, 0.05m));
+        vnd.FreeAllowanceRemaining.Should().Be(249_500_000m);
+        usd.FreeAllowanceRemaining.Should().Be(9_950m);
     }
 
     [Fact]

@@ -164,6 +164,17 @@ internal sealed class OrderPaymentReplicaStore(
             cancellationToken: cancellationToken));
     }
 
+    public async Task ApplyDisputeAsync(Guid paymentId, bool isOpen, CancellationToken cancellationToken)
+    {
+        const string sql = "UPDATE ticketing.payments SET dispute_open = @IsOpen WHERE id = @PaymentId";
+
+        await using DbConnection connection = await dbConnectionFactory.OpenConnectionAsync(cancellationToken);
+        await connection.ExecuteAsync(new CommandDefinition(
+            sql,
+            new { PaymentId = paymentId, IsOpen = isOpen },
+            cancellationToken: cancellationToken));
+    }
+
     public async Task MarkCanceledAsync(
         Guid paymentId,
         Guid orderId,

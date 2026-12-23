@@ -21,7 +21,8 @@ internal sealed class TicketTypeRepository(TicketingDbContext context) : ITicket
 
         try
         {
-            return await context
+            bool known = context.TicketTypes.Local.Any(t => t.Id == id);
+            TicketType? ticketType = await context
                 .TicketTypes
                 .FromSql(
                     $"""
@@ -31,6 +32,14 @@ internal sealed class TicketTypeRepository(TicketingDbContext context) : ITicket
                      FOR UPDATE
                      """)
                 .SingleOrDefaultAsync(cancellationToken);
+
+            // Read earlier in this scope, so EF kept the old numbers: other buyers may have changed the stock since.
+            if (ticketType is not null && known && context.Entry(ticketType).State == EntityState.Unchanged)
+            {
+                await context.Entry(ticketType).ReloadAsync(cancellationToken);
+            }
+
+            return ticketType;
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.LockNotAvailable)
         {

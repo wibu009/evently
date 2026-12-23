@@ -653,7 +653,7 @@ internal static class SampleCatalog
                         Photo("photo-1597241693839-07d7fb803af1")
                     ],
                     [
-                        new Tier("Seat", 85m, 23, "Wine pairing available on the night.", null, null, 2)
+                        new Tier("Seat", 1_950_000m, 23, "Wine pairing available on the night.", null, null, 2)
                     ])
             ],
             new OrganizationLook(

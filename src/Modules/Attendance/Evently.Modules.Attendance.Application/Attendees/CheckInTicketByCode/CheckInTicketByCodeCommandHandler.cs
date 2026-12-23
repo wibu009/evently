@@ -59,7 +59,12 @@ internal sealed class CheckInTicketByCodeCommandHandler(
 
         if (result.IsFailure)
         {
-            string outcome = result.Error == TicketErrors.DuplicateCheckIn ? "Duplicate" : "Invalid";
+            string outcome = result.Error switch
+            {
+                _ when result.Error == TicketErrors.DuplicateCheckIn => "Duplicate",
+                _ when result.Error == TicketErrors.Voided => "Voided",
+                _ => "Invalid"
+            };
 
             logger.LogWarning(
                 "Check in {Outcome}: attendee {AttendeeId}, ticket {TicketId}",

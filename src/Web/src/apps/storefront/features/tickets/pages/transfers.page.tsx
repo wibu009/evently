@@ -7,7 +7,7 @@ import { useAuthContext } from "@/shared/auth"
 import { transfersApi } from "../api"
 import type { TicketTransfer } from "../types"
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "@/shared/components/states"
-import { useI18n } from "@/shared/i18n"
+import { useI18n, type TranslationKey } from "@/shared/i18n"
 import { Button } from "@/shared/ui/button"
 import { formatDateTime, formatEventDate, formatRelative } from "@/shared/lib/format"
 import { errorMessage } from "@/shared/lib/http"
@@ -22,12 +22,13 @@ const statusTone: Record<TicketTransfer["status"], string> = {
 }
 
 const doneMessage = {
-  accept: "The ticket is yours — with a fresh QR code",
-  decline: "Offer declined",
-  cancel: "Offer canceled — the ticket is still yours"
-} as const
+  accept: "transfers.accepted",
+  decline: "transfers.declined",
+  cancel: "transfers.canceled"
+} as const satisfies Record<string, TranslationKey>
 
 function TransferRow({ transfer }: { transfer: TicketTransfer }) {
+  const { t } = useI18n()
   const queryClient = useQueryClient()
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["ticket-transfers"] })
@@ -36,11 +37,11 @@ function TransferRow({ transfer }: { transfer: TicketTransfer }) {
   const act = useMutation({
     mutationFn: (action: keyof typeof doneMessage) => transfersApi[action](transfer.id),
     onSuccess: (_, action) => {
-      toast.success(doneMessage[action])
+      toast.success(t(doneMessage[action]))
       refresh()
     },
     onError: (error) => {
-      toast.error(errorMessage(error, "That did not work"))
+      toast.error(errorMessage(error, t("transfers.failed")))
       refresh()
     }
   })
@@ -58,25 +59,25 @@ function TransferRow({ transfer }: { transfer: TicketTransfer }) {
             {transfer.eventTitle}
           </Link>
           <span className={cn("rounded-full border-2 px-2 py-0.5 font-mono text-[10px] font-bold tracking-widest uppercase", statusTone[transfer.status])}>
-            {transfer.status}
+            {t(`transfers.status.${transfer.status}`)}
           </span>
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
           {transfer.ticketTypeName} · {formatEventDate(transfer.eventStartsAtUtc)} ·{" "}
           {incoming ? (
             <>
-              from <strong className="text-foreground">{transfer.fromName}</strong>
+              {t("transfers.from")} <strong className="text-foreground">{transfer.fromName}</strong>
             </>
           ) : (
             <>
-              to <strong className="text-foreground">{transfer.recipientEmail}</strong>
+              {t("transfers.to")} <strong className="text-foreground">{transfer.recipientEmail}</strong>
             </>
           )}
         </p>
         {transfer.message && <p className="mt-2 border-l-2 border-border-strong pl-3 text-sm italic">“{transfer.message}”</p>}
         {open && (
           <p className="mt-2 flex items-center gap-1 font-mono text-xs text-muted-foreground">
-            <Clock className="size-3" /> Expires {formatRelative(transfer.expiresAtUtc)} ({formatDateTime(transfer.expiresAtUtc)})
+            <Clock className="size-3" /> {t("transfers.expires", { when: formatRelative(transfer.expiresAtUtc), at: formatDateTime(transfer.expiresAtUtc) })}
           </p>
         )}
       </div>
@@ -85,15 +86,15 @@ function TransferRow({ transfer }: { transfer: TicketTransfer }) {
           {incoming ? (
             <>
               <Button variant="volt" disabled={act.isPending} onClick={() => act.mutate("accept")}>
-                <Check /> Accept
+                <Check /> {t("transfers.accept")}
               </Button>
               <Button variant="outline" disabled={act.isPending} onClick={() => act.mutate("decline")}>
-                <X /> Decline
+                <X /> {t("transfers.decline")}
               </Button>
             </>
           ) : (
             <Button variant="outline" disabled={act.isPending} onClick={() => act.mutate("cancel")}>
-              Cancel offer
+              {t("transfers.cancel")}
             </Button>
           )}
         </div>
@@ -111,11 +112,11 @@ export function TransfersPage() {
 
   return (
     <div>
-      <PageHeader title={t("customer.transfersTitle")} eyebrow={t("customer.transfersEyebrow")} description="Tickets friends sent you, and the ones you’re passing on. Nothing moves until the recipient accepts." />
+      <PageHeader title={t("customer.transfersTitle")} eyebrow={t("customer.transfersEyebrow")} description={t("transfers.desc")} />
 
       {!emailVerified && (
         <p className="mb-6 flex items-center gap-2 rounded-md border-2 border-warning/60 bg-warning/10 px-4 py-3 text-sm font-medium">
-          <MailWarning className="size-4 shrink-0 text-warning" /> Verify your email address to send or receive tickets — check your inbox for the link.
+          <MailWarning className="size-4 shrink-0 text-warning" /> {t("transfers.verifyEmail")}
         </p>
       )}
 

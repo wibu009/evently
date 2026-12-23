@@ -1,3 +1,4 @@
+using Evently.Common.Infrastructure.Data;
 using Evently.Common.Security;
 using Evently.Common.Infrastructure;
 using Evently.Common.Infrastructure.Configuration;
@@ -28,6 +29,7 @@ builder.Services.AddPaymentsModule(builder.Configuration);
 
 builder.Services.AddInfrastructure(DiagnosticsConfig.ServiceName, builder.Configuration);
 
+builder.Services.AddExceptionHandler<ConcurrencyExceptionHandler>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddCors();

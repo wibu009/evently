@@ -1,3 +1,5 @@
+import type { RefundHistoryItem } from "@/shared/components/refund-history"
+
 export type OrderStatus = "Pending" | "Paid" | "Refunded" | "Canceled" | "Expired"
 
 /** States of the server-side order fulfilment saga. */
@@ -105,4 +107,36 @@ export interface OrderReceipt {
   timeZone: string
   paymentProvider?: string | null
   directToSeller?: boolean
+}
+
+export interface RefundOptionTicket {
+  ticketId: string
+  ticketType: string
+  eventId: string
+  eventTitle: string
+  /** What was paid for it, after discounts. */
+  amount: number
+  policy: string
+  decision: "Automatic" | "OnRequest" | "No"
+  /** Error code behind a "No". */
+  why: string | null
+  automaticUntilUtc: string | null
+}
+
+export interface RefundOptions {
+  currency: string
+  refundable: number
+  /** Error code that stops every refund of this order for now. */
+  blocked: string | null
+  tickets: RefundOptionTicket[]
+  history: RefundHistoryItem[]
+  sellerName: string | null
+  sellerContact: string | null
+}
+
+export interface RefundResult {
+  id: string
+  status: "Requested" | "Processing" | string
+  amount: number
+  currency: string
 }

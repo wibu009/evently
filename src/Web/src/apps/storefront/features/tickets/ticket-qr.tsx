@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import QRCode from "qrcode"
 
+import { translate } from "@/shared/i18n"
 import { Skeleton } from "@/shared/ui/skeleton"
 import { cn } from "@/shared/lib/utils"
 const cache = new Map<string, string>()
@@ -41,7 +42,7 @@ export function TicketQr({ code, className }: { code: string; className?: string
   return (
     <img
       src={dataUrl}
-      alt={`QR code for ticket ${code}`}
+      alt={translate("pass.qrAlt", { code })}
       width={240}
       height={240}
       className={cn("size-20 rounded-md border-2 border-ink bg-white p-1", className)}

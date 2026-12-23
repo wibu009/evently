@@ -37,7 +37,7 @@ export function WaitingListPage() {
       <PageHeader
         eyebrow={t("customer.waitingListEyebrow")}
         title={t("customer.waitingListTitle")}
-        description="Sold-out tickets you’re queued for. When seats come back, the first in line hears first."
+        description={t("account.waitingDesc")}
       />
 
       {entriesQuery.isPending ? (
@@ -63,7 +63,7 @@ export function WaitingListPage() {
                 style={{ animationDelay: `${i * 50}ms` }}
               >
                 <div className="min-w-0">
-                  <p className="label-micro">Queued {formatRelative(entry.createdAtUtc)}</p>
+                  <p className="label-micro">{t("account.queued", { when: formatRelative(entry.createdAtUtc) })}</p>
                   {info.event ? (
                     <Link to={`/events/${info.event.id}`} className="mt-1 block truncate font-display text-xl font-extrabold tracking-tight hover:underline">
                       {info.event.title}
@@ -76,7 +76,7 @@ export function WaitingListPage() {
                 </div>
                 {entry.status === "Waiting" && (
                   <Button variant="outline" size="sm" disabled={leave.isPending} onClick={() => leave.mutate(entry.ticketTypeId)}>
-                    Leave
+                    {t("account.leave")}
                   </Button>
                 )}
               </li>

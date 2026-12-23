@@ -16,6 +16,7 @@ namespace Evently.Modules.Ticketing.Presentation.Orders.Fulfillment;
 ///                     │                        │
 ///                     └─PaymentSucceeded─► Paid └─PaymentSucceeded (late) ─► Refunding
 /// </code>
+/// Paid and Fulfilled also move to Refunded when every ticket was given back (see <c>OrderRefunder</c>).
 /// Every step it requests is idempotent, so redelivered or duplicated messages are harmless.
 /// </summary>
 public sealed class OrderFulfillmentSaga : MassTransitStateMachine<OrderFulfillmentState>
@@ -128,6 +129,10 @@ public sealed class OrderFulfillmentSaga : MassTransitStateMachine<OrderFulfillm
             When(TicketsIssued)
                 .Then(context => context.Saga.FulfilledAtUtc = context.SentTime ?? DateTime.UtcNow)
                 .TransitionTo(Fulfilled),
+            // Refunded outside the saga: by the buyer, the organizer or because the event was canceled.
+            When(OrderRefunded)
+                .Then(context => context.Saga.ClosedAtUtc = context.SentTime ?? DateTime.UtcNow)
+                .TransitionTo(Refunded),
             When(CancellationRequested)
                 .Then(context => context.Saga.CancellationReason = context.Message.Reason)
                 .Publish(context => Refund(context.Saga, context.Message.Reason))
@@ -137,6 +142,9 @@ public sealed class OrderFulfillmentSaga : MassTransitStateMachine<OrderFulfillm
             Ignore(PaymentAttemptFailed));
 
         During(Fulfilled,
+            When(OrderRefunded)
+                .Then(context => context.Saga.ClosedAtUtc = context.SentTime ?? DateTime.UtcNow)
+                .TransitionTo(Refunded),
             When(CancellationRequested)
                 .Then(context => context.Saga.CancellationReason = context.Message.Reason)
                 .Publish(context => Refund(context.Saga, context.Message.Reason))

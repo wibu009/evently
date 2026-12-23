@@ -13,6 +13,9 @@ public sealed class Ticket : Entity
     public Guid EventId { get; private set; }
     public string Code { get; private set; }
     public DateTime? UsedAtUtc { get; private set; }
+
+    /// <summary>When the ticket was given back; since then it opens no door.</summary>
+    public DateTime? VoidedAtUtc { get; private set; }
     
     public static Ticket Create(Guid ticketId, Attendee attendee, Event @event, string code)
     {
@@ -29,6 +32,17 @@ public sealed class Ticket : Entity
         return ticket;
     }
     
+    public void Void(DateTime utcNow)
+    {
+        if (VoidedAtUtc is not null)
+        {
+            return;
+        }
+
+        VoidedAtUtc = utcNow;
+        RaiseDomainEvent(new TicketVoidedDomainEvent(Id, EventId));
+    }
+
     internal void MarkAsUsed()
     {
         UsedAtUtc = DateTime.UtcNow;

@@ -29,6 +29,8 @@ public abstract class BaseIntegrationTest : IDisposable
 
     internal FakePaymentsServiceClient FakePayments { get; }
 
+    internal T Service<T>() where T : notnull => _scope.ServiceProvider.GetRequiredService<T>();
+
     protected Task PayOrderAsync(Guid orderId, bool approve = true) =>
         Sender.PayOrderAsync(FakePayments, _paymentReplicas, orderId, approve);
 
@@ -49,6 +51,8 @@ public abstract class BaseIntegrationTest : IDisposable
             TRUNCATE ticketing.fee_settlements;
             DELETE FROM ticketing.seller_fee_accounts;
             DELETE FROM ticketing.payment_connections;
+            DELETE FROM ticketing.order_refund_tickets;
+            DELETE FROM ticketing.order_refunds;
             DELETE FROM ticketing.ticket_transfers;
             DELETE FROM ticketing.events;
             DELETE FROM ticketing.ticket_types;

@@ -16,6 +16,7 @@ import { errorMessage } from "@/shared/lib/http"
 import { useTicketTypeInfo } from "@/apps/storefront/features/catalog"
 import { useI18n } from "@/shared/i18n"
 function TransferDialog({ ticketId, pending, onDone }: { ticketId: string; pending: boolean; onDone: () => void }) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const [email, setEmail] = useState("")
   const [message, setMessage] = useState("")
@@ -24,22 +25,22 @@ function TransferDialog({ ticketId, pending, onDone }: { ticketId: string; pendi
   const offer = useMutation({
     mutationFn: () => transfersApi.offer(ticketId, email.trim(), message.trim()),
     onSuccess: () => {
-      toast.success("Offer sent", {
-        description: "The ticket stays yours until they accept. We emailed you both — cancel any time from Transfers."
+      toast.success(t("pass.offerSent"), {
+        description: t("pass.offerSentDesc")
       })
       setOpen(false)
       setEmail("")
       setMessage("")
       onDone()
     },
-    onError: (error) => toast.error(errorMessage(error, "Could not send the ticket"))
+    onError: (error) => toast.error(errorMessage(error, t("pass.offerFailed")))
   })
 
   if (pending) {
     return (
       <Button asChild variant="ghost" size="sm">
         <Link to="/transfers">
-          <Send className="size-3.5" /> Offer pending
+          <Send className="size-3.5" /> {t("pass.offerPending")}
         </Link>
       </Button>
     )
@@ -48,32 +49,29 @@ function TransferDialog({ ticketId, pending, onDone }: { ticketId: string; pendi
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
-        <Send className="size-3.5" /> Send to a friend
+        <Send className="size-3.5" /> {t("pass.send")}
       </Button>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl font-extrabold tracking-tight">Pass it on</DialogTitle>
-          <DialogDescription className="leading-relaxed">
-            We’ll ask for your second factor, then email the offer. The ticket only moves when they sign in with this address and accept —
-            and it gets a brand-new QR code, so old screenshots stop working.
-          </DialogDescription>
+          <DialogTitle className="font-display text-2xl font-extrabold tracking-tight">{t("pass.passOn")}</DialogTitle>
+          <DialogDescription className="leading-relaxed">{t("pass.passOnDesc")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="transfer-email">Their email</Label>
+            <Label htmlFor="transfer-email">{t("pass.theirEmail")}</Label>
             <Input id="transfer-email" type="email" autoComplete="email" placeholder="friend@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="transfer-message">Message (optional)</Label>
-            <Input id="transfer-message" maxLength={280} placeholder="Have fun!" value={message} onChange={(e) => setMessage(e.target.value)} />
+            <Label htmlFor="transfer-message">{t("pass.message")}</Label>
+            <Input id="transfer-message" maxLength={280} placeholder={t("pass.messageHint")} value={message} onChange={(e) => setMessage(e.target.value)} />
           </div>
         </div>
         <DialogFooter className="flex-col gap-2 sm:flex-row">
           <Button variant="outline" onClick={() => setOpen(false)}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button disabled={offer.isPending || !valid} onClick={() => offer.mutate()}>
-            {offer.isPending ? "Sending…" : "Send offer"}
+            {offer.isPending ? t("pass.sending") : t("pass.sendOffer")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -118,7 +116,7 @@ export function TicketsPage() {
           className="mb-6 flex items-center justify-between gap-3 rounded-lg border-2 border-border-strong bg-volt px-5 py-4 font-semibold text-volt-ink shadow-hard-sm"
         >
           <span className="flex items-center gap-2">
-            <Send className="size-4" /> {waiting === 1 ? "Someone sent you a ticket" : `${waiting} tickets are waiting for you`}
+            <Send className="size-4" /> {waiting === 1 ? t("pass.waitingOne") : t("pass.waitingMany", { count: waiting })}
           </span>
           <ArrowUpRight className="size-4" />
         </Link>
@@ -154,11 +152,11 @@ export function TicketsPage() {
                   <div className="flex items-center justify-between">
                     {ticket.receivedByTransfer ? (
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground">
-                        <QrCode className="size-3" /> Received from a friend
+                        <QrCode className="size-3" /> {t("pass.received")}
                       </span>
                     ) : (
                       <Link to={`/orders/${ticket.orderId}`} className="inline-flex items-center gap-1 text-xs font-semibold underline-offset-4 hover:underline">
-                        Order #{ticket.orderId.slice(-6).toUpperCase()} <ArrowUpRight className="size-3" />
+                        {t("orders.order")} #{ticket.orderId.slice(-6).toUpperCase()} <ArrowUpRight className="size-3" />
                       </Link>
                     )}
                     {!ticket.archived && <TransferDialog ticketId={ticket.id} pending={ticket.transferPending} onDone={refresh} />}

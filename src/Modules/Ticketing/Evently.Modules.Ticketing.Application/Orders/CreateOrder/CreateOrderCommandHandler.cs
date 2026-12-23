@@ -120,6 +120,16 @@ internal sealed class CreateOrderCommandHandler(
                     return Result.Failure<Guid>(OrderErrors.EventTakenDown);
                 }
 
+                if (@event is { Canceled: true })
+                {
+                    return Result.Failure<Guid>(OrderErrors.EventCanceled);
+                }
+
+                if (@event?.HasEnded(utcNow) == true)
+                {
+                    return Result.Failure<Guid>(CartErrors.EventEnded);
+                }
+
                 if (@event is { SalesHeldForReview: true })
                 {
                     return Result.Failure<Guid>(OrderErrors.EventUnderReview);
@@ -138,17 +148,16 @@ internal sealed class CreateOrderCommandHandler(
                 return Result.Failure<Guid>(result.Error);
             }
 
-            order.AddItem(ticketType, cartItem.Quantity, ticketType.Price, ticketType.Currency);
+            Result added = order.AddItem(ticketType, cartItem.Quantity, ticketType.Price, ticketType.Currency);
+            if (added.IsFailure)
+            {
+                return Result.Failure<Guid>(added.Error);
+            }
         }
 
         if (promoCode is not null)
         {
-            if (promoCode.Currency != order.Currency)
-            {
-                return Result.Failure<Guid>(PromoCodeErrors.CurrencyMismatch(promoCode.Currency, order.Currency));
-            }
-
-            Result<decimal> discountResult = promoCode.CalculateDiscount(order.TotalPrice, dateTimeProvider.UtcNow);
+            Result<decimal> discountResult = promoCode.CalculateDiscount(order.TotalPrice, order.Currency, dateTimeProvider.UtcNow);
             if (discountResult.IsFailure)
             {
                 return Result.Failure<Guid>(discountResult.Error);
@@ -176,10 +185,10 @@ internal sealed class CreateOrderCommandHandler(
 
         string provider = isFree
             ? NoGatewayProvider
-            : connection?.Provider ?? ticketingPaymentsOptions.Value.DefaultPlatformProvider;
+            : connection?.Provider ?? ticketingPaymentsOptions.Value.PlatformProviderKey!;
 
         decimal? splitFee = connection is { SplitsPlatformFee: true }
-            ? await PlatformFeeQuote.ForOrderAsync(order, ledger, feeOptions.Value.ToPolicy(), utcNow, cancellationToken)
+            ? await PlatformFeeQuote.ForOrderAsync(order, ledger, feeOptions.Value.For(order.Currency), utcNow, cancellationToken)
             : null;
 
         Result<Guid> paymentResult = await paymentsServiceClient.CreatePaymentAsync(

@@ -6,6 +6,7 @@ using MediatR;
 
 namespace Evently.Modules.Events.Application.Events.CreateEvent;
 
+/// <param name="Currency">Null: the usual currency of the seller's country.</param>
 public sealed record CreateEventCommand(
     Guid ActorId,
     Guid OrganizationId,
@@ -14,7 +15,8 @@ public sealed record CreateEventCommand(
     string Description,
     string Location,
     DateTime StartAtUtc,
-    DateTime? EndAtUtc) : ICommand<Guid>, IOrganizationScoped
+    DateTime? EndAtUtc,
+    string? Currency = null) : ICommand<Guid>, IOrganizationScoped
 {
     public OrganizationCapability RequiredCapability => OrganizationCapability.ManageEvents;
 }

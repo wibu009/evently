@@ -72,6 +72,15 @@ public static class UnverifiedOrganizationLimits
             "THB" => 70_000m,
             "PHP" => 100_000m,
             "INR" => 150_000m,
+            "MYR" => 9_000m,
+            "HKD" => 16_000m,
+            "SEK" => 20_000m,
+            "NOK" => 20_000m,
+            "DKK" => 14_000m,
+            "CAD" => 2_800m,
+            "AUD" => 3_000m,
+            "NZD" => 3_300m,
+            "SGD" => 2_600m,
             _ => 2_000m
         };
 

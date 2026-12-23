@@ -1,4 +1,5 @@
 using System.Reflection;
+using Evently.Common.Infrastructure.Data;
 using Evently.Common.Application.Authorization;
 using Evently.Common.Infrastructure;
 using Evently.Common.Infrastructure.Configuration;
@@ -64,6 +65,8 @@ if (builder.Environment.IsDevelopment())
     builder.Services.AddHostedService<StaffAccountsSeederService>();
 }
 
+// Two people changing the same thing at once: the later one is told to look again (409), not shown an error page.
+builder.Services.AddExceptionHandler<ConcurrencyExceptionHandler>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddCors();

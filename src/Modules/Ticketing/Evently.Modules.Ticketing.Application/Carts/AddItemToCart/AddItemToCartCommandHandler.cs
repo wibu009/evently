@@ -1,5 +1,7 @@
+using Evently.Common.Application.Clock;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
+using Evently.Common.Domain.Money;
 using Evently.Modules.Ticketing.Application.Abstractions.Organizations;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
@@ -14,7 +16,8 @@ internal sealed class AddItemToCartCommandHandler(
     IOrganizationStatusStore organizationStatusStore,
     ISellerStore sellerStore,
     ISellerFeeAccountRepository sellerFeeAccountRepository,
-    ITicketTypeRepository ticketTypeRepository)
+    ITicketTypeRepository ticketTypeRepository,
+    IDateTimeProvider dateTimeProvider)
     : ICommandHandler<AddItemToCartCommand>
 {
     public async Task<Result> Handle(AddItemToCartCommand request, CancellationToken cancellationToken)
@@ -49,6 +52,16 @@ internal sealed class AddItemToCartCommandHandler(
             return Result.Failure(CartErrors.EventTakenDown);
         }
 
+        if (@event.Canceled)
+        {
+            return Result.Failure(CartErrors.EventCanceled);
+        }
+
+        if (@event.HasEnded(dateTimeProvider.UtcNow))
+        {
+            return Result.Failure(CartErrors.EventEnded);
+        }
+
         if (@event.SalesHeldForReview)
         {
             return Result.Failure(CartErrors.EventUnderReview);
@@ -75,6 +88,13 @@ internal sealed class AddItemToCartCommandHandler(
         if (cart.Items.Exists(i => i.OrganizationId != @event.OrganizationId))
         {
             return Result.Failure(CartErrors.DifferentOrganizer);
+        }
+
+        // One currency per cart: an order is charged as a single amount.
+        CartItem? otherCurrency = cart.Items.Find(i => !Currencies.AreSame(i.Currency, ticketType.Currency));
+        if (otherCurrency is not null)
+        {
+            return Result.Failure(CartErrors.DifferentCurrency(otherCurrency.Currency));
         }
 
         // A tier's per-order limit counts what is already in the cart (it becomes one order).

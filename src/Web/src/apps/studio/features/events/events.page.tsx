@@ -6,18 +6,29 @@ import { CalendarPlus, ExternalLink, ScanLine } from "lucide-react"
 import { EventPoster } from "@/shared/brand/poster"
 import { EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from "@/shared/components/states"
 import { Button } from "@/shared/ui/button"
+import { useI18n, type TranslationKey } from "@/shared/i18n"
 import { config } from "@/shared/lib/config"
 import { formatEventDate } from "@/shared/lib/format"
 import { cn } from "@/shared/lib/utils"
 import { organizationsApi } from "../../shared/api"
 import { useCurrentOrg, useOrg } from "../../shared/org-context"
 
-const filters = ["All", "Draft", "Published", "Completed", "Canceled"] as const
+const FILTERS = {
+  All: "common.all",
+  Draft: "status.Draft",
+  Published: "status.Published",
+  Completed: "status.Completed",
+  Canceled: "status.Canceled"
+} as const satisfies Record<string, TranslationKey>
+
+type Filter = keyof typeof FILTERS
+const filters = Object.keys(FILTERS) as Filter[]
 
 export function EventsPage() {
+  const { t } = useI18n()
   const org = useCurrentOrg()
   const { can } = useOrg()
-  const [filter, setFilter] = useState<(typeof filters)[number]>("All")
+  const [filter, setFilter] = useState<Filter>("All")
   const events = useQuery({ queryKey: ["org-events", org.id], queryFn: ({ signal }) => organizationsApi.events(org.id, signal) })
 
   const rows = (events.data ?? []).filter((e) => filter === "All" || e.status === filter)
@@ -26,20 +37,20 @@ export function EventsPage() {
     <div>
       <PageHeader
         eyebrow={org.name}
-        title="Events"
-        description="Drafts are private. Publishing puts an event on the storefront and opens sales."
+        title={t("studio.eventsTitle")}
+        description={t("studio.events.description")}
         actions={
           can("ManageEvents") ? (
             <Button asChild variant="volt">
               <Link to="/events/new">
-                <CalendarPlus /> New event
+                <CalendarPlus /> {t("studio.newEvent")}
               </Link>
             </Button>
           ) : undefined
         }
       />
 
-      <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Filter events">
+      <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label={t("studio.events.filter")}>
         {filters.map((f) => (
           <button
             key={f}
@@ -52,7 +63,7 @@ export function EventsPage() {
               filter === f ? "border-border-strong bg-foreground text-background" : "border-border text-muted-foreground hover:border-border-strong"
             )}
           >
-            {f}
+            {t(FILTERS[f])}
           </button>
         ))}
       </div>
@@ -62,7 +73,7 @@ export function EventsPage() {
       ) : events.isError ? (
         <ErrorState error={events.error} onRetry={() => void events.refetch()} />
       ) : rows.length === 0 ? (
-        <EmptyState title="No events here" description="Create one — it stays a draft until you publish." actionLabel={can("ManageEvents") ? "New event" : undefined} actionTo="/events/new" />
+        <EmptyState title={t("studio.events.none")} description={t("studio.events.noneDesc")} actionLabel={can("ManageEvents") ? t("studio.newEvent") : undefined} actionTo="/events/new" />
       ) : (
         <ul className="grid gap-4 lg:grid-cols-2">
           {rows.map((event) => (
@@ -79,20 +90,20 @@ export function EventsPage() {
                 <div className="mt-auto flex flex-wrap gap-2 pt-2">
                   {can("ManageEvents") && (
                     <Button asChild size="sm">
-                      <Link to={`/events/${event.id}`}>Edit</Link>
+                      <Link to={`/events/${event.id}`}>{t("common.edit")}</Link>
                     </Button>
                   )}
                   {can("CheckIn") && event.status === "Published" && (
                     <Button asChild size="sm" variant="outline">
                       <Link to={`/door?event=${event.id}`}>
-                        <ScanLine /> Door
+                        <ScanLine /> {t("studio.nav.door")}
                       </Link>
                     </Button>
                   )}
                   {event.status === "Published" && (
                     <Button asChild size="sm" variant="ghost">
                       <a href={`${config.storefrontUrl}/events/${event.id}`} target="_blank" rel="noreferrer">
-                        <ExternalLink /> View
+                        <ExternalLink /> {t("studio.events.view")}
                       </a>
                     </Button>
                   )}

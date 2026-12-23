@@ -1,6 +1,7 @@
 using Evently.Common.Domain;
 using Evently.Common.Domain.Organizations;
 using Evently.Modules.Payments.Application.Payments.ApplyGatewayState;
+using Evently.Modules.Payments.Application.Payments.CreatePayment;
 using Evently.Modules.Payments.Application.Payments.ReconcilePayment;
 using Evently.Modules.Payments.Application.Payments.RefundPayment;
 using Evently.Modules.Payments.Application.Payments.StartPayment;
@@ -27,6 +28,46 @@ public class PaymentFlowTests(IntegrationTestWebAppFactory factory) : BaseIntegr
         payment.Status.Should().Be(PaymentStatus.Pending);
         payment.TransactionReference.Should().BeNull();
         payment.Amount.Should().Be(40m);
+    }
+
+    [Theory]
+    [InlineData("fake")]
+    [InlineData("Fake")]
+    [InlineData(" FAKE ")]
+    public async Task Payment_ShouldBePayableAndRefundable_HoweverTheCallerSpellsTheProvider(string provider)
+    {
+        await CleanDatabaseAsync();
+        var organizationId = Guid.CreateVersion7();
+        await Sender.JoinOrganizationAsync(CommandHelpers.ActorId, organizationId);
+        Guid customerId = await Sender.CreateCustomerAsync(Guid.CreateVersion7());
+        var orderId = Guid.CreateVersion7();
+
+        Result<Guid> created = await Sender.Send(new CreatePaymentCommand(
+            orderId, organizationId, customerId, 25m, "USD", provider, PaymentDueUtc: DateTime.UtcNow.AddMinutes(15)));
+        PaymentStatusResponse status = await Sender.PayOrderAsync(PaymentSimulator, orderId, customerId);
+        Result refund = await Sender.Send(new RefundPaymentCommand(CommandHelpers.ActorId, created.Value, null));
+
+        status.OrderStatus.Should().Be("Paid");
+        refund.IsSuccess.Should().BeTrue();
+        Payment payment = await GetPaymentAsync(orderId);
+        payment.Provider.Should().Be("fake");
+        payment.IsFullyRefunded.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("paypal")]
+    [InlineData("unknown")]
+    [InlineData("0")]
+    public async Task CreatePayment_ShouldRefuseAProviderThatDoesNotExist(string provider)
+    {
+        await CleanDatabaseAsync();
+        var orderId = Guid.CreateVersion7();
+
+        Result<Guid> result = await Sender.Send(new CreatePaymentCommand(
+            orderId, Guid.CreateVersion7(), Guid.CreateVersion7(), 25m, "USD", provider));
+
+        result.Error.Should().Be(PaymentErrors.UnknownProvider);
+        (await DbContext.Set<Payment>().AnyAsync(p => p.OrderId == orderId, CancellationToken.None)).Should().BeFalse();
     }
 
     [Fact]

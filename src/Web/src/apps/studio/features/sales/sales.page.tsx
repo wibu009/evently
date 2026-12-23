@@ -1,32 +1,32 @@
 import { useState } from "react"
 import { Link } from "react-router"
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { CircleDollarSign, Download, Eye, FileText, Info, Undo2 } from "lucide-react"
+import { CircleDollarSign, Download, Eye, FileText, Info } from "lucide-react"
 
 import { EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from "@/shared/components/states"
 import { Button } from "@/shared/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog"
-import { Input } from "@/shared/ui/input"
-import { Label } from "@/shared/ui/label"
 import { useI18n } from "@/shared/i18n"
-import { formatDateTime, formatMoney } from "@/shared/lib/format"
+import { formatDateTime, formatMoney, formatMonth } from "@/shared/lib/format"
 import { errorMessage } from "@/shared/lib/http"
 import { cn } from "@/shared/lib/utils"
 import { organizationsApi, salesApi } from "../../shared/api"
 import { useCurrentOrg, useOrg } from "../../shared/org-context"
-import type { CurrencyRevenue, OrganizationOrder, RevenueSummary } from "../../shared/types"
+import type { CurrencyRevenue, FeePlan as FeePlanTerms, OrganizationOrder } from "../../shared/types"
+import { RefundDialog, RefundTasks } from "./refunds"
 import { lastThirtyDays, WINDOW_DAYS } from "./sales-chart"
 
 function Bars({ days, currency }: { days: CurrencyRevenue["days"]; currency: string }) {
-  if (days.length === 0) return <p className="text-sm text-muted-foreground">No sales yet this year.</p>
+  const { t } = useI18n()
+
+  if (days.length === 0) return <p className="text-sm text-muted-foreground">{t("studio.sales.noneThisYear")}</p>
 
   const series = lastThirtyDays(days)
   const max = Math.max(1, ...series.map((d) => d.gross))
 
   return (
     <figure>
-      <div className="flex h-40 items-end gap-1" role="img" aria-label={`Daily gross sales, last ${WINDOW_DAYS} days`}>
+      <div className="flex h-40 items-end gap-1" role="img" aria-label={t("studio.sales.chart", { days: WINDOW_DAYS })}>
         {series.map((d) => (
           // Each column is full height so the bar's percentage height has something to resolve against
           // (with an auto-height column every bar collapsed to nothing).
@@ -50,58 +50,18 @@ function Bars({ days, currency }: { days: CurrencyRevenue["days"]; currency: str
   )
 }
 
-function FeePlan({ plan }: { plan: RevenueSummary["feePlan"] }) {
+function FeePlan({ plan }: { plan: FeePlanTerms }) {
+  const { t } = useI18n()
   return (
     <p className="flex items-start gap-2 text-xs text-muted-foreground">
       <Info className="mt-0.5 size-3.5 shrink-0" />
-      Free until {formatMoney(plan.freeRevenueThresholdPerYear, "USD")} gross a year, then {(plan.rate * 100).toFixed(0)}% + {formatMoney(plan.fixedPerPaidTicket, "USD")} per paid ticket,
-      never more than {(plan.capRate * 100).toFixed(0)}% of a ticket. Free tickets never pay a fee; refunds return the fee too.
+      {t("studio.sales.feePlan", {
+        threshold: formatMoney(plan.freeRevenueThresholdPerYear, plan.currency),
+        rate: (plan.rate * 100).toFixed(0),
+        fixed: formatMoney(plan.fixedPerPaidTicket, plan.currency),
+        cap: (plan.capRate * 100).toFixed(0)
+      })}
     </p>
-  )
-}
-
-function RefundDialog({ order, onDone }: { order: OrganizationOrder; onDone: () => void }) {
-  const [open, setOpen] = useState(false)
-  const [amount, setAmount] = useState("")
-  const value = amount.trim() ? Number(amount) : undefined
-  const valid = value === undefined || (value > 0 && value <= order.refundable)
-
-  const refund = useMutation({
-    mutationFn: () => salesApi.refund(order.paymentId!, value),
-    onSuccess: () => {
-      toast.success("Refund sent", { description: "The buyer is notified; a full refund also voids their tickets." })
-      setOpen(false)
-      onDone()
-    },
-    onError: (error) => toast.error(errorMessage(error, "Refund failed"))
-  })
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
-        <Undo2 /> Refund
-      </Button>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Refund {order.buyerName}</DialogTitle>
-          <DialogDescription>
-            Up to {formatMoney(order.refundable, order.currency)}. Leave empty for a full refund (tickets are voided and go back on sale). You’ll confirm with your second factor.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-1.5">
-          <Label htmlFor="refund-amount">Amount ({order.currency})</Label>
-          <Input id="refund-amount" type="number" min={0.01} step="0.01" max={order.refundable} placeholder={`Full: ${order.refundable}`} value={amount} onChange={(e) => setAmount(e.target.value)} />
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)}>
-            Cancel
-          </Button>
-          <Button variant="destructive" disabled={!valid || refund.isPending} onClick={() => refund.mutate()}>
-            {refund.isPending ? "Refunding…" : value ? `Refund ${formatMoney(value, order.currency)}` : "Refund in full"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   )
 }
 
@@ -133,9 +93,9 @@ function BuyerEmail({ organizationId, order }: { organizationId: string; order: 
 }
 
 function Orders() {
+  const { t } = useI18n()
   const org = useCurrentOrg()
   const { can } = useOrg()
-  const queryClient = useQueryClient()
   const [eventId, setEventId] = useState("")
   const events = useQuery({ queryKey: ["org-events", org.id], queryFn: ({ signal }) => organizationsApi.events(org.id, signal) })
   const orders = useInfiniteQuery({
@@ -145,17 +105,13 @@ function Orders() {
     getNextPageParam: (last) => last.nextCursor
   })
   const rows = orders.data?.pages.flatMap((p) => p.items) ?? []
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ["org-orders", org.id] })
-    void queryClient.invalidateQueries({ queryKey: ["revenue", org.id] })
-  }
 
   return (
     <section className="mt-12">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <h2 className="text-display text-3xl uppercase">Orders</h2>
-        <select aria-label="Filter by event" value={eventId} onChange={(e) => setEventId(e.target.value)} className="h-10 rounded-md border-2 border-input bg-background px-3 text-sm">
-          <option value="">All events</option>
+        <h2 className="text-display text-3xl uppercase">{t("studio.sales.orders")}</h2>
+        <select aria-label={t("studio.sales.filterEvent")} value={eventId} onChange={(e) => setEventId(e.target.value)} className="h-10 rounded-md border-2 border-input bg-background px-3 text-sm">
+          <option value="">{t("studio.sales.allEvents")}</option>
           {events.data?.map((e) => (
             <option key={e.id} value={e.id}>
               {e.title}
@@ -168,18 +124,18 @@ function Orders() {
       ) : orders.isError ? (
         <ErrorState error={orders.error} onRetry={() => void orders.refetch()} />
       ) : rows.length === 0 ? (
-        <EmptyState title="No orders yet" description="They show up here the moment a fan checks out." />
+        <EmptyState title={t("studio.sales.noOrders")} description={t("studio.sales.noOrdersDesc")} />
       ) : (
         <div className="overflow-x-auto rounded-lg border-2 border-border-strong">
           <table className="w-full min-w-[46rem] text-sm">
             <thead className="bg-muted text-left font-mono text-[11px] tracking-wider uppercase">
               <tr>
-                <th className="px-4 py-3">Buyer</th>
-                <th className="px-4 py-3">When</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Tickets</th>
-                <th className="px-4 py-3 text-right">Paid</th>
-                <th className="px-4 py-3 text-right">Fee</th>
+                <th className="px-4 py-3">{t("studio.sales.buyer")}</th>
+                <th className="px-4 py-3">{t("studio.sales.when")}</th>
+                <th className="px-4 py-3">{t("studio.sales.status")}</th>
+                <th className="px-4 py-3 text-right">{t("studio.sales.tickets")}</th>
+                <th className="px-4 py-3 text-right">{t("studio.sales.paid")}</th>
+                <th className="px-4 py-3 text-right">{t("studio.sales.fee")}</th>
                 <th className="sticky right-0 bg-muted px-4 py-3 md:static" />
               </tr>
             </thead>
@@ -192,12 +148,12 @@ function Orders() {
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">{formatDateTime(o.createdAtUtc)}</td>
                   <td className="px-4 py-3">
-                    <StatusBadge status={o.paymentStatus === "PartiallyRefunded" ? "Partially refunded" : o.status} />
+                    <StatusBadge status={o.paymentStatus === "PartiallyRefunded" ? "PartiallyRefunded" : o.status} />
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">{o.tickets}</td>
                   <td className="px-4 py-3 text-right font-mono tabular-nums">{formatMoney(o.total - o.discount, o.currency)}</td>
                   <td className="px-4 py-3 text-right font-mono text-muted-foreground tabular-nums">{formatMoney(o.platformFee, o.currency)}</td>
-                  <td className="sticky right-0 bg-card shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.5)] md:static md:shadow-none px-4 py-3 text-right">{can("ManageFinance") && o.paymentId && o.refundable > 0 && <RefundDialog order={o} onDone={refresh} />}</td>
+                  <td className="sticky right-0 bg-card shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.5)] md:static md:shadow-none px-4 py-3 text-right">{can("ManageFinance") && o.status === "Paid" && o.tickets > 0 && <RefundDialog order={o} />}</td>
                 </tr>
               ))}
             </tbody>
@@ -207,7 +163,7 @@ function Orders() {
       {orders.hasNextPage && (
         <div className="mt-4 text-center">
           <Button variant="outline" disabled={orders.isFetchingNextPage} onClick={() => void orders.fetchNextPage()}>
-            {orders.isFetchingNextPage ? "Loading…" : "Older orders"}
+            {orders.isFetchingNextPage ? t("common.loading") : t("studio.sales.older")}
           </Button>
         </div>
       )}
@@ -217,6 +173,7 @@ function Orders() {
 
 /** Documents for the seller's bookkeeping: the printable annual statement and the ledger as CSV. */
 function Statements({ year }: { year: number }) {
+  const { t } = useI18n()
   const org = useCurrentOrg()
   const [month, setMonth] = useState(0)
   const exportCsv = useMutation({
@@ -229,29 +186,28 @@ function Statements({ year }: { year: number }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 max-w-xl">
           <h2 id="statements-heading" className="text-display text-2xl uppercase">
-            Statements &amp; exports
+            {t("studio.sales.statements")}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            You are the seller of your tickets. Hand these to your accountant: the annual statement summarises each month, the CSV lists every sale and
-            refund line with Evently's fee.
+            {t("studio.sales.statementsDesc")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button asChild variant="volt" size="sm">
             <Link to={`/statements/${year}`}>
-              <FileText /> {year} statement
+              <FileText /> {t("studio.sales.yearStatement", { year })}
             </Link>
           </Button>
-          <select aria-label="Export period" value={month} onChange={(e) => setMonth(Number(e.target.value))} className="h-9 rounded-md border-2 border-input bg-background px-2 text-sm">
-            <option value={0}>Whole {year}</option>
+          <select aria-label={t("studio.sales.period")} value={month} onChange={(e) => setMonth(Number(e.target.value))} className="h-9 rounded-md border-2 border-input bg-background px-2 text-sm">
+            <option value={0}>{t("studio.sales.wholeYear", { year })}</option>
             {Array.from({ length: 12 }, (_, i) => (
               <option key={i + 1} value={i + 1}>
-                {new Date(Date.UTC(year, i, 1)).toLocaleString(undefined, { month: "long", timeZone: "UTC" })}
+                {formatMonth(i + 1)}
               </option>
             ))}
           </select>
           <Button variant="outline" size="sm" onClick={() => exportCsv.mutate()} disabled={exportCsv.isPending}>
-            <Download /> {exportCsv.isPending ? "Preparing…" : "Ledger CSV"}
+            <Download /> {exportCsv.isPending ? t("studio.sales.preparing") : t("studio.sales.ledgerCsv")}
           </Button>
         </div>
       </div>
@@ -261,6 +217,7 @@ function Statements({ year }: { year: number }) {
 
 /** Detailed revenue: gross, Evently's fee, what you keep — per currency, event and day. */
 export function SalesPage() {
+  const { t } = useI18n()
   const org = useCurrentOrg()
   const thisYear = new Date().getFullYear()
   const [year, setYear] = useState(thisYear)
@@ -272,10 +229,10 @@ export function SalesPage() {
     <div>
       <PageHeader
         eyebrow={org.name}
-        title="Sales & payouts"
-        description="Every paid order is booked on your ledger with Evently’s fee beside it. Refunds book negative lines and return the fee pro rata."
+        title={t("studio.sales.title")}
+        description={t("studio.sales.description")}
         actions={
-          <select aria-label="Year" value={year} onChange={(e) => setYear(Number(e.target.value))} className="h-10 rounded-md border-2 border-input bg-background px-3 text-sm">
+          <select aria-label={t("studio.sales.year")} value={year} onChange={(e) => setYear(Number(e.target.value))} className="h-10 rounded-md border-2 border-input bg-background px-3 text-sm">
             {[thisYear, thisYear - 1, thisYear - 2].map((y) => (
               <option key={y} value={y}>
                 {y}
@@ -291,7 +248,7 @@ export function SalesPage() {
         <ErrorState error={revenue.error} onRetry={() => void revenue.refetch()} />
       ) : !current ? (
         <>
-          <EmptyState icon={<CircleDollarSign className="size-5" />} title={`No sales in ${year}`} description="Publish an event and share the link — revenue lands here in real time." />
+          <EmptyState icon={<CircleDollarSign className="size-5" />} title={t("studio.sales.noneInYear", { year })} description={t("studio.sales.noneInYearDesc")} />
           <div className="mt-4">
             <FeePlan plan={revenue.data.feePlan} />
           </div>
@@ -309,11 +266,11 @@ export function SalesPage() {
           )}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
             {[
-              ["Gross", formatMoney(current.gross, current.currency)],
-              ["Evently fee", formatMoney(current.fees, current.currency)],
-              ["You keep", formatMoney(current.net, current.currency)],
-              ["Refunded", formatMoney(current.refunded, current.currency)],
-              ["Tickets", String(current.ticketsSold)]
+              [t("studio.sales.gross"), formatMoney(current.gross, current.currency)],
+              [t("studio.sales.eventlyFee"), formatMoney(current.fees, current.currency)],
+              [t("studio.sales.youKeep"), formatMoney(current.net, current.currency)],
+              [t("status.Refunded"), formatMoney(current.refunded, current.currency)],
+              [t("studio.sales.tickets"), String(current.ticketsSold)]
             ].map(([label, value], i) => (
               <div key={label} className={cn("rounded-lg border-2 border-border-strong p-5", i === 2 ? "bg-volt text-volt-ink" : "bg-card")}>
                 <p className={cn("label-micro", i === 2 && "text-volt-ink/70")}>{label}</p>
@@ -324,43 +281,39 @@ export function SalesPage() {
 
           <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <div className="rounded-lg border-2 border-border-strong bg-card p-5">
-              <p className="label-micro mb-4">Daily gross</p>
+              <p className="label-micro mb-4">{t("studio.sales.dailyGross")}</p>
               <Bars days={current.days} currency={current.currency} />
             </div>
             <div className="space-y-4 rounded-lg border-2 border-border-strong bg-card p-5">
-              <p className="label-micro">Free allowance</p>
+              <p className="label-micro">{t("studio.sales.allowance")}</p>
               <div>
                 <div className="h-3 overflow-hidden rounded-full border-2 border-border-strong">
                   <div
                     className="h-full bg-sky"
-                    style={{ width: `${Math.min(100, (current.gross / revenue.data.feePlan.freeRevenueThresholdPerYear) * 100)}%` }}
+                    style={{ width: `${Math.min(100, (current.gross / current.feePlan.freeRevenueThresholdPerYear) * 100)}%` }}
                   />
                 </div>
                 <p className="mt-2 text-sm">
-                  {current.freeAllowanceRemaining > 0 ? (
-                    <>
-                      <strong>{formatMoney(current.freeAllowanceRemaining, current.currency)}</strong> left before fees start.
-                    </>
-                  ) : (
-                    "Threshold reached — fees apply to sales above it."
-                  )}
+                  {current.freeAllowanceRemaining > 0
+                    ? t("studio.sales.allowanceLeft", { amount: formatMoney(current.freeAllowanceRemaining, current.currency) })
+                    : t("studio.sales.allowanceUsed")}
                 </p>
               </div>
-              <FeePlan plan={revenue.data.feePlan} />
+              <FeePlan plan={current.feePlan} />
             </div>
           </div>
 
           <section className="mt-8">
-            <h2 className="text-display mb-4 text-3xl uppercase">By event</h2>
+            <h2 className="text-display mb-4 text-3xl uppercase">{t("studio.sales.byEvent")}</h2>
             <div className="overflow-x-auto rounded-lg border-2 border-border-strong">
               <table className="w-full min-w-[36rem] text-sm">
                 <thead className="bg-muted text-left font-mono text-[11px] tracking-wider uppercase">
                   <tr>
-                    <th className="px-4 py-3">Event</th>
-                    <th className="px-4 py-3 text-right">Tickets</th>
-                    <th className="px-4 py-3 text-right">Gross</th>
-                    <th className="px-4 py-3 text-right">Fee</th>
-                    <th className="px-4 py-3 text-right">Net</th>
+                    <th className="px-4 py-3">{t("studio.sales.event")}</th>
+                    <th className="px-4 py-3 text-right">{t("studio.sales.tickets")}</th>
+                    <th className="px-4 py-3 text-right">{t("studio.sales.gross")}</th>
+                    <th className="px-4 py-3 text-right">{t("studio.sales.fee")}</th>
+                    <th className="px-4 py-3 text-right">{t("studio.sales.net")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y-2 divide-border bg-card">
@@ -379,6 +332,8 @@ export function SalesPage() {
           </section>
         </>
       )}
+
+      <RefundTasks />
 
       <Statements year={year} />
 

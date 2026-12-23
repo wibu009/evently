@@ -171,7 +171,7 @@ function Browse() {
   const whenFilterItems = getWhenFilters()
 
   return (
-    <section id="browse" aria-label="All events" className="scroll-mt-24">
+    <section id="browse" aria-label={t("catalog.allEvents")} className="scroll-mt-24">
       <div className="mb-6 flex flex-col gap-4 border-b-2 border-border-strong pb-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <h2 className="text-display text-4xl uppercase sm:text-5xl">{t("catalog.allEvents")}</h2>

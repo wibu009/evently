@@ -77,7 +77,7 @@ internal sealed class SampleOrdersSeeder(
     {
         await using AsyncServiceScope scope = serviceScopeFactory.CreateAsyncScope();
         TicketingPaymentsOptions paymentOptions = scope.ServiceProvider.GetRequiredService<IOptions<TicketingPaymentsOptions>>().Value;
-        if (!string.Equals(paymentOptions.DefaultPlatformProvider, "fake", StringComparison.OrdinalIgnoreCase))
+        if (paymentOptions.PlatformProviderKey != TicketingPaymentsOptions.FakeProvider)
         {
             logger.LogInformation("Sample orders skipped: they need the fake payment gateway");
             return;
@@ -244,7 +244,7 @@ internal sealed class SampleOrdersSeeder(
         if (order.Outcome == Outcome.PaidThenRefunded)
         {
             return Succeeded(
-                await paymentsClient.RefundOrderPaymentAsync(created.Value, "Sample refunded order", cancellationToken),
+                await paymentsClient.RefundOrderPaymentAsync(created.Value, "Sample refunded order", Guid.CreateVersion7(), payment.Amount, cancellationToken),
                 "refund",
                 what);
         }

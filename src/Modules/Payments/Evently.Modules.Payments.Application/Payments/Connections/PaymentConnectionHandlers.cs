@@ -3,6 +3,7 @@ using Evently.Common.Application.Clock;
 using Evently.Common.Application.Email;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
+using Evently.Common.Domain.Money;
 using Evently.Modules.Payments.Application.Abstractions.Data;
 using Evently.Modules.Payments.Application.Abstractions.Organizations;
 using Evently.Modules.Payments.Application.Abstractions.Payments;
@@ -201,7 +202,9 @@ internal sealed class CreatePaymentConnectionCommandValidator : AbstractValidato
         RuleFor(x => x.OrganizationId).NotEmpty();
         RuleFor(x => x.DisplayLabel).NotEmpty().MaximumLength(PaymentConnection.MaxLabelLength);
         RuleFor(x => x.SupportedCurrencies).NotEmpty();
-        RuleForEach(x => x.SupportedCurrencies).NotEmpty().Length(3);
+        RuleForEach(x => x.SupportedCurrencies)
+            .Must(Currencies.IsSupported)
+            .WithMessage("The currency is not supported");
         RuleFor(x => x.Credentials).NotNull();
     }
 }

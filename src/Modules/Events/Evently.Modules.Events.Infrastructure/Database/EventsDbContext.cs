@@ -6,11 +6,13 @@ using Evently.Modules.Events.Domain.Categories;
 using Evently.Modules.Events.Domain.Events;
 using Evently.Modules.Events.Domain.Moderation;
 using Evently.Modules.Events.Domain.Organizations;
+using Evently.Modules.Events.Domain.Payments;
 using Evently.Modules.Events.Domain.TicketTypes;
 using Evently.Modules.Events.Infrastructure.Categories;
 using Evently.Modules.Events.Infrastructure.Events;
 using Evently.Modules.Events.Infrastructure.Moderation;
 using Evently.Modules.Events.Infrastructure.Organizations;
+using Evently.Modules.Events.Infrastructure.Payments;
 using Evently.Modules.Events.Infrastructure.TicketTypes;
 using Microsoft.EntityFrameworkCore;
 
@@ -27,6 +29,7 @@ public sealed class EventsDbContext(DbContextOptions<EventsDbContext> options) :
     internal DbSet<OrganizationReplica> Organizations { get; set; }
     internal DbSet<OrganizationMembershipReplica> OrganizationMembers { get; set; }
     internal DbSet<SellerAgreementReplica> SellerAgreementAcceptances { get; set; }
+    internal DbSet<PaymentConnectionReplica> PaymentConnections { get; set; }
     internal DbSet<ModerationReport> ModerationReports { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -47,6 +50,7 @@ public sealed class EventsDbContext(DbContextOptions<EventsDbContext> options) :
         modelBuilder.ApplyConfiguration(new OrganizationReplicaConfiguration());
         modelBuilder.ApplyConfiguration(new OrganizationMembershipReplicaConfiguration());
         modelBuilder.ApplyConfiguration(new SellerAgreementReplicaConfiguration());
+        modelBuilder.ApplyConfiguration(new PaymentConnectionReplicaConfiguration());
         modelBuilder.ApplyConfiguration(new ModerationReportConfiguration());
     }
 }
