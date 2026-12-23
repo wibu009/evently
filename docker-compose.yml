@@ -263,7 +263,7 @@ services:
 
   evently.read.db:
     logging: *logging
-    image: mongo:8.2
+    image: mongo:9.0
     container_name: evently.read.database
     environment:
       - MONGO_INITDB_ROOT_USERNAME=admin
