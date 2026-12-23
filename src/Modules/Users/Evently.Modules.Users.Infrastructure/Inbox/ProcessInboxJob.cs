@@ -26,12 +26,12 @@ internal sealed class ProcessInboxJob(
 {
     private const string ModuleName = "Users";
     
-    public async Task Execute(IJobExecutionContext context)
+    public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         logger.LogInformation("{Module} - Beginning to process inbox messages", ModuleName);
         
-        await using DbConnection connection = await dbConnectionFactory.OpenConnectionAsync();
-        await using DbTransaction transaction = await connection.BeginTransactionAsync();
+        await using DbConnection connection = await dbConnectionFactory.OpenConnectionAsync(cancellationToken);
+        await using DbTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
 
         IReadOnlyList<InboxMessageResponse> inboxMessages = await GetInboxMessagesAsync(connection, transaction);
 
@@ -54,7 +54,7 @@ internal sealed class ProcessInboxJob(
                 
                 foreach (IIntegrationEventHandler integrationEventHandler in integrationEventHandlers)
                 {
-                    await integrationEventHandler.Handle(integrationEvent, context.CancellationToken);
+                    await integrationEventHandler.Handle(integrationEvent, cancellationToken);
                 }
             }
             catch (Exception caughtException)
@@ -76,7 +76,7 @@ internal sealed class ProcessInboxJob(
         IDbConnection connection,
         IDbTransaction transaction)
     {
-        string sql =
+        const string sql =
             $"""
              SELECT
                 id AS {nameof(InboxMessageResponse.Id)},
@@ -84,11 +84,11 @@ internal sealed class ProcessInboxJob(
              FROM users.inbox_messages
              WHERE {MessageRetryPolicy.DueFilter}
              ORDER BY occurred_on_utc
-             LIMIT {inboxOptions.Value.BatchSize}
+             LIMIT @BatchSize
              FOR UPDATE
              """;
         
-        IEnumerable<InboxMessageResponse> inboxMessages = await connection.QueryAsync<InboxMessageResponse>(sql, transaction: transaction);
+        IEnumerable<InboxMessageResponse> inboxMessages = await connection.QueryAsync<InboxMessageResponse>(sql, new { inboxOptions.Value.BatchSize }, transaction: transaction);
 
         return inboxMessages.AsList();
     }

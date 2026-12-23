@@ -7,6 +7,7 @@ using Evently.Common.Application.Messaging;
 using Evently.Common.Application;
 using Evently.Common.Infrastructure.Configuration;
 using Evently.Common.Infrastructure.Outbox;
+using Evently.Common.Infrastructure.Scheduling;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Modules.Events.Application.Abstractions.Data;
 using Evently.Modules.Events.Application.Abstractions.Events;
@@ -34,6 +35,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 
 namespace Evently.Modules.Events.Infrastructure;
@@ -105,14 +107,14 @@ public static class EventsModule
         #region Outbox
 
         services.Configure<OutboxOptions>(configuration.GetSection("Events:Outbox"));
-        services.ConfigureOptions<ConfigureProcessOutboxJob>();
+        services.AddRecurringJob<ProcessOutboxJob>(sp => sp.GetRequiredService<IOptions<OutboxOptions>>().Value.IntervalInSeconds);
 
         #endregion
         
         #region Inbox
 
         services.Configure<InboxOptions>(configuration.GetSection("Events:Inbox"));
-        services.ConfigureOptions<ConfigureProcessInboxJob>();
+        services.AddRecurringJob<ProcessInboxJob>(sp => sp.GetRequiredService<IOptions<InboxOptions>>().Value.IntervalInSeconds);
 
         #endregion
     }

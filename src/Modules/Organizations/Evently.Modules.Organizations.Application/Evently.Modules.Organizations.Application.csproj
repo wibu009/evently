@@ -1,8 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Options" Version="9.0.4" />
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="..\..\..\Common\Evently.Common.Application\Evently.Common.Application.csproj" />
     <ProjectReference Include="..\Evently.Modules.Organizations.Domain\Evently.Modules.Organizations.Domain.csproj" />
     <ProjectReference Include="..\Evently.Modules.Organizations.IntegrationEvents\Evently.Modules.Organizations.IntegrationEvents.csproj" />

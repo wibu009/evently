@@ -115,7 +115,7 @@ public sealed class OrderFulfillmentSagaTests : IAsyncLifetime
         await ShouldBeInAsync(orderId, s => s.AwaitingPayment);
 
         OrderFulfillmentState? instance = _saga.Sagas.Contains(orderId);
-        instance!.PaymentAttempts.Should().Be(1);
+        instance.PaymentAttempts.Should().Be(1);
         instance.LastPaymentFailure.Should().Be("Card declined");
     }
 
@@ -207,7 +207,7 @@ public sealed class OrderFulfillmentSagaTests : IAsyncLifetime
         await ShouldBeInAsync(orderId, s => s.Releasing);
         await PublishAsync(new OrderPaymentDeadlineReachedIntegrationEvent(Guid.CreateVersion7(), Now, orderId));
 
-        (await _saga.Consumed.SelectAsync<OrderPaymentDeadlineReachedIntegrationEvent>().Take(2).Count()).Should().Be(2);
+        (await AsyncElementListExtensions.Take(_saga.Consumed.SelectAsync<OrderPaymentDeadlineReachedIntegrationEvent>(), 2).Count()).Should().Be(2);
         (await _harness.Published.SelectAsync<OrderReleaseRequestedIntegrationEvent>(m => m.Context.Message.OrderId == orderId).Count())
             .Should().Be(1);
         await ShouldBeInAsync(orderId, s => s.Releasing);

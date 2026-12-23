@@ -15,12 +15,16 @@ import { defineConfig } from "vite"
  * `--mode` also loads `.env.<mode>`, which sets the client id and `VITE_OIDC_ACR_VALUES`.
  */
 const apps = {
-  storefront: { root: path.resolve(__dirname, "src/apps/storefront"), port: 5173 },
-  studio: { root: path.resolve(__dirname, "src/apps/studio"), port: 5174 },
-  console: { root: path.resolve(__dirname, "src/apps/console"), port: 5175 }
+  storefront: { root: path.resolve(import.meta.dirname, "src/apps/storefront"), port: 5173 },
+  studio: { root: path.resolve(import.meta.dirname, "src/apps/studio"), port: 5174 },
+  console: { root: path.resolve(import.meta.dirname, "src/apps/console"), port: 5175 }
 } as const
 
 type AppName = keyof typeof apps
+
+/** Matches the files of the given npm packages, on Windows and POSIX paths. */
+const vendor = (...packages: string[]) =>
+  new RegExp(`[\\\\/]node_modules[\\\\/](?:${packages.map((name) => name.replace("/", "[\\\\/]")).join("|")})[\\\\/]`)
 
 export default defineConfig(({ mode }) => {
   const name: AppName = mode === "studio" || mode === "console" ? mode : "storefront"
@@ -28,12 +32,12 @@ export default defineConfig(({ mode }) => {
 
   return {
     root: app.root,
-    envDir: __dirname,
-    publicDir: path.resolve(__dirname, "public"),
+    envDir: import.meta.dirname,
+    publicDir: path.resolve(import.meta.dirname, "public"),
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {
-        "@": path.resolve(__dirname, "./src")
+        "@": path.resolve(import.meta.dirname, "./src")
       }
     },
     server: {
@@ -45,15 +49,17 @@ export default defineConfig(({ mode }) => {
       strictPort: true
     },
     build: {
-      outDir: path.resolve(__dirname, "dist", name),
+      outDir: path.resolve(import.meta.dirname, "dist", name),
       emptyOutDir: true,
-      rollupOptions: {
+      rolldownOptions: {
         output: {
-          manualChunks: {
-            react: ["react", "react-dom", "react-router"],
-            auth: ["oidc-client-ts"],
-            data: ["@tanstack/react-query"],
-            ui: ["lucide-react", "sonner"]
+          codeSplitting: {
+            groups: [
+              { name: "react", test: vendor("react", "react-dom", "scheduler", "react-router") },
+              { name: "auth", test: vendor("oidc-client-ts") },
+              { name: "data", test: vendor("@tanstack/react-query", "@tanstack/query-core") },
+              { name: "ui", test: vendor("lucide-react", "sonner") }
+            ]
           }
         }
       }

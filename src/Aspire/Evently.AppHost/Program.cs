@@ -10,6 +10,7 @@
 // AppHost never fights over ports and never depends on container hostnames.
 
 using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.Dotnet;
 
 IDistributedApplicationBuilder builder = DistributedApplication.CreateBuilder(args);
 
@@ -95,9 +96,6 @@ IResourceBuilder<ContainerResource> seq = builder
 //   dotnet user-secrets set "Parameters:stripe-publishable-key" "pk_test_..."
 //   dotnet user-secrets set "Parameters:stripe-webhook-secret" "whsec_..."   (optional locally)
 IResourceBuilder<ParameterResource> paymentsProvider = builder.AddParameter("payments-provider", "Fake");
-IResourceBuilder<ParameterResource> stripeSecretKey = builder.AddParameter("stripe-secret-key", string.Empty, secret: true);
-IResourceBuilder<ParameterResource> stripePublishableKey = builder.AddParameter("stripe-publishable-key", string.Empty);
-IResourceBuilder<ParameterResource> stripeWebhookSecret = builder.AddParameter("stripe-webhook-secret", string.Empty, secret: true);
 
 // Jaeger is intentionally not hosted here: OpenTelemetry exporters in the APIs
 // automatically target the Aspire dashboard, which replaces Jaeger for traces.
@@ -119,8 +117,8 @@ EndpointReference keycloakHttp = keycloak.GetEndpoint("http");
 EndpointReference keycloakManagement = keycloak.GetEndpoint("management");
 EndpointReference seqIngestion = seq.GetEndpoint("ingestion");
 
-IResourceBuilder<ProjectResource> api = builder
-    .AddProject<Projects.Evently_Api>("evently-api")
+IResourceBuilder<DotnetProjectResource> api = builder
+    .AddDotnetProject("evently-api", "../../API/Evently.Api/Evently.Api.csproj")
     .WithReference(writeDb)
     .WithReference(mongo)
     .WithReference(cache)
@@ -143,8 +141,8 @@ IResourceBuilder<ProjectResource> api = builder
     .WithEnvironment("SampleData__AiAgentAccounts", "true")
     .WithEnvironment("Serilog__WriteTo__1__Args__serverUrl", seqIngestion);
 
-IResourceBuilder<ProjectResource> paymentsApi = builder
-    .AddProject<Projects.Evently_Payments_Api>("evently-payments-api")
+IResourceBuilder<DotnetProjectResource> paymentsApi = builder
+    .AddDotnetProject("evently-payments-api", "../../API/Evently.Payments.Api/Evently.Payments.Api.csproj")
     .WithReference(writeDb)
     .WithReference(mongo)
     .WithReference(cache)
@@ -164,13 +162,23 @@ IResourceBuilder<ProjectResource> paymentsApi = builder
     .WithEnvironment("Email__Smtp__Port", "1025")
     .WithEnvironment("Payments__Provider", paymentsProvider)
     .WithEnvironment("Payments__StorefrontUrl", "http://localhost:5173")
-    .WithEnvironment("Payments__StudioUrl", "http://localhost:5174")
-    .WithEnvironment("Payments__Stripe__SecretKey", stripeSecretKey)
-    .WithEnvironment("Payments__Stripe__PublishableKey", stripePublishableKey)
-    .WithEnvironment("Payments__Stripe__WebhookSecret", stripeWebhookSecret);
+    .WithEnvironment("Payments__StudioUrl", "http://localhost:5174");
 
-IResourceBuilder<ProjectResource> ticketingApi = builder
-    .AddProject<Projects.Evently_Ticketing_Api>("evently-ticketing-api")
+// A resource waits for ever on a parameter without a value, so the Stripe ones exist only when they are used.
+if (string.Equals(builder.Configuration["Parameters:payments-provider"], "Stripe", StringComparison.OrdinalIgnoreCase))
+{
+    paymentsApi
+        .WithEnvironment("Payments__Stripe__SecretKey", builder.AddParameter("stripe-secret-key", secret: true))
+        .WithEnvironment("Payments__Stripe__PublishableKey", builder.AddParameter("stripe-publishable-key"));
+
+    if (!string.IsNullOrWhiteSpace(builder.Configuration["Parameters:stripe-webhook-secret"]))
+    {
+        paymentsApi.WithEnvironment("Payments__Stripe__WebhookSecret", builder.AddParameter("stripe-webhook-secret", secret: true));
+    }
+}
+
+IResourceBuilder<DotnetProjectResource> ticketingApi = builder
+    .AddDotnetProject("evently-ticketing-api", "../../API/Evently.Ticketing.Api/Evently.Ticketing.Api.csproj")
     .WithReference(writeDb)
     .WithReference(mongo)
     .WithReference(cache)
@@ -193,8 +201,8 @@ IResourceBuilder<ProjectResource> ticketingApi = builder
     .WithEnvironment("Ticketing__PaymentsService__DefaultPlatformProvider", paymentsProvider);
 
 // Staff API: only this host serves console/*, only the Console web app calls it and the gateway does not know it.
-IResourceBuilder<ProjectResource> consoleApi = builder
-    .AddProject<Projects.Evently_Console_Api>("evently-console-api")
+IResourceBuilder<DotnetProjectResource> consoleApi = builder
+    .AddDotnetProject("evently-console-api", "../../API/Evently.Console.Api/Evently.Console.Api.csproj")
     .WithReference(writeDb)
     .WaitFor(writeDb)
     .WaitFor(keycloak)
@@ -277,7 +285,7 @@ if (!skipWeb && IsCommandAvailable("npm"))
 }
 
 builder
-    .AddProject<Projects.Evently_Gateway>("evently-gateway")
+    .AddDotnetProject("evently-gateway", "../../API/Evently.Gateway/Evently.Gateway.csproj")
     .WaitFor(api)
     .WaitFor(ticketingApi)
     .WaitFor(paymentsApi)

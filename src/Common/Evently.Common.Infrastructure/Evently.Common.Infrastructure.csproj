@@ -10,27 +10,30 @@
       <PackageReference Include="AspNetCore.HealthChecks.Redis" Version="9.0.0" />
       <PackageReference Include="AspNetCore.HealthChecks.UI.Client" Version="9.0.0" />
       <PackageReference Include="AspNetCore.HealthChecks.Uris" Version="9.0.0" />
-      <PackageReference Include="EFCore.NamingConventions" Version="9.0.0" />
-      <PackageReference Include="MassTransit" Version="8.5.0" />
-      <PackageReference Include="MassTransit.RabbitMQ" Version="8.5.0" />
-      <PackageReference Include="MassTransit.Redis" Version="8.5.0" />
-      <PackageReference Include="Microsoft.EntityFrameworkCore" Version="9.0.4" />
-      <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="9.0.4" />
-      <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="9.0.5" />
-      <PackageReference Include="Microsoft.Extensions.Caching.Hybrid" Version="9.4.0" />
-      <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="9.0.5" />
-      <PackageReference Include="MongoDB.Driver" Version="3.14.1" />
-      <PackageReference Include="MongoDB.Driver.Core.Extensions.DiagnosticSources" Version="2.1.0" />
-      <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
-      <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="9.0.4" />
-      <PackageReference Include="Npgsql.OpenTelemetry" Version="9.0.3" />
-      <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.19.1" />
-      <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.19.1" />
-      <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.19.0" />
-      <PackageReference Include="OpenTelemetry.Instrumentation.EntityFrameworkCore" Version="1.12.0-beta.2" />
-      <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.19.0" />
-      <PackageReference Include="OpenTelemetry.Instrumentation.StackExchangeRedis" Version="1.12.0-beta.2" />
-      <PackageReference Include="Quartz.Extensions.Hosting" Version="3.14.0" />
-      <PackageReference Include="Scrutor" Version="6.0.1" />
+      <PackageReference Include="EFCore.NamingConventions" Version="11.0.0" />
+      <PackageReference Include="MassTransit" Version="8.5.13" />
+      <PackageReference Include="MassTransit.RabbitMQ" Version="8.5.13" />
+      <PackageReference Include="MassTransit.Redis" Version="8.5.13" />
+      <PackageReference Include="Microsoft.EntityFrameworkCore" Version="11.0.1" />
+      <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />
+      <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.1" />
+      <!-- Patched version of a package the JWT handler brings along (GHSA-jhxf-6qff-p2jg).
+           Remove it once Microsoft.AspNetCore.Authentication.JwtBearer asks for this version itself. -->
+      <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
+      <PackageReference Include="Microsoft.Extensions.Caching.Hybrid" Version="11.1.0" />
+      <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="11.0.1" />
+      <PackageReference Include="MongoDB.Driver" Version="3.14.2" />
+      <PackageReference Include="MongoDB.Driver.Core.Extensions.DiagnosticSources" Version="3.0.0" />
+      <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+      <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
+      <PackageReference Include="Npgsql.OpenTelemetry" Version="11.0.0" />
+      <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
+      <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
+      <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.22.0" />
+      <PackageReference Include="OpenTelemetry.Instrumentation.EntityFrameworkCore" Version="1.22.0-beta.1" />
+      <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.22.0" />
+      <PackageReference Include="OpenTelemetry.Instrumentation.StackExchangeRedis" Version="1.22.0-beta.1" />
+      <PackageReference Include="Quartz.Extensions.Hosting" Version="4.10.0" />
+      <PackageReference Include="Scrutor" Version="7.0.0" />
     </ItemGroup>
 </Project>

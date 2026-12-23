@@ -25,7 +25,7 @@ public static class ForwardedHeadersExtensions
         {
             options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
             options.ForwardLimit = 2;
-            options.KnownNetworks.Clear();
+            options.KnownIPNetworks.Clear();
             options.KnownProxies.Clear();
 
             foreach (string cidr in networks)
@@ -33,7 +33,7 @@ public static class ForwardedHeadersExtensions
                 string[] parts = cidr.Split('/');
                 if (parts.Length == 2 && IPAddress.TryParse(parts[0], out IPAddress? prefix) && int.TryParse(parts[1], out int length))
                 {
-                    options.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(prefix, length));
+                    options.KnownIPNetworks.Add(new System.Net.IPNetwork(prefix, length));
                 }
             }
 

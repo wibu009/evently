@@ -7,6 +7,7 @@ using Evently.Common.Application.Messaging;
 using Evently.Common.Infrastructure.Auditing;
 using Evently.Common.Infrastructure.Configuration;
 using Evently.Common.Infrastructure.Outbox;
+using Evently.Common.Infrastructure.Scheduling;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Modules.Organizations.Application.Abstractions.Data;
 using Evently.Modules.Organizations.Application.Abstractions.Organizations;
@@ -26,6 +27,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace Evently.Modules.Organizations.Infrastructure;
 
@@ -65,11 +67,11 @@ public static class OrganizationsModule
         services.AddScoped<IBlockedIdentityRepository, BlockedIdentityRepository>();
 
         services.Configure<OutboxOptions>(configuration.GetSection("Organizations:Outbox"));
-        services.ConfigureOptions<ConfigureProcessOutboxJob>();
+        services.AddRecurringJob<ProcessOutboxJob>(sp => sp.GetRequiredService<IOptions<OutboxOptions>>().Value.IntervalInSeconds);
 
         services.Configure<InboxOptions>(configuration.GetSection("Organizations:Inbox"));
-        services.ConfigureOptions<ConfigureProcessInboxJob>();
-        services.ConfigureOptions<ConfigureApplyOwnerExitsJob>();
+        services.AddRecurringJob<ProcessInboxJob>(sp => sp.GetRequiredService<IOptions<InboxOptions>>().Value.IntervalInSeconds);
+        services.AddRecurringJob<ApplyOwnerExitsJob>(_ => ApplyOwnerExitsJob.IntervalInSeconds);
 
         services.Configure<OwnerAlertOptions>(configuration.GetSection("Organizations:Alerts"));
         services.AddScoped<OwnerAlerts>();

@@ -29,9 +29,9 @@ internal sealed class ProcessOrderExpirationsJob(
     IOptions<OrdersOptions> ordersOptions,
     ILogger<ProcessOrderExpirationsJob> logger) : IJob
 {
-    public async Task Execute(IJobExecutionContext context)
+    public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
-        await using DbConnection connection = await dbConnectionFactory.OpenConnectionAsync();
+        await using DbConnection connection = await dbConnectionFactory.OpenConnectionAsync(cancellationToken);
 
         IReadOnlyList<DueOrder> dueOrders = await GetDueOrdersAsync(connection);
         if (dueOrders.Count == 0)
@@ -51,14 +51,14 @@ internal sealed class ProcessOrderExpirationsJob(
             {
                 await eventBus.PublishAsync(
                     new OrderPaymentDeadlineReachedIntegrationEvent(Guid.CreateVersion7(), dateTimeProvider.UtcNow, order.Id),
-                    context.CancellationToken);
+                    cancellationToken);
 
                 continue;
             }
 
             Result<ReleaseOutcome> result = await sender.Send(
                 new ReleaseOrderCommand(order.Id, ReleaseKind.Expire, null),
-                context.CancellationToken);
+                cancellationToken);
 
             if (result.IsFailure)
             {

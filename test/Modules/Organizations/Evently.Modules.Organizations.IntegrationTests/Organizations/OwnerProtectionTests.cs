@@ -55,7 +55,7 @@ public class OwnerProtectionTests(IntegrationTestWebAppFactory factory) : BaseIn
     private async Task RunJobAsync()
     {
         ApplyOwnerExitsJob job = ActivatorUtilities.CreateInstance<ApplyOwnerExitsJob>(Factory.Services);
-        await job.Execute(Substitute.For<IJobExecutionContext>());
+        await job.Execute(Substitute.For<IJobExecutionContext>(), CancellationToken.None);
     }
 
     [Fact]

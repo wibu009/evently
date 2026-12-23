@@ -1,7 +1,7 @@
 # Evently
 
 Evently is a ticketing marketplace. Organizers build event pages and sell tickets, fans buy and transfer them, and Evently
-staff moderate the platform. It is a .NET 9 modular monolith with separate services for ticketing, payments and the staff
+staff moderate the platform. It is a .NET 11 modular monolith with separate services for ticketing, payments and the staff
 Console, a YARP gateway, three React apps and Keycloak for identity.
 
 **This repository is public**, so security never depends on hiding how something works. See
@@ -94,13 +94,13 @@ per event (`PUT /events/{id}/content-blocks`), validated and screened on the ser
 
 | Area | Used |
 |---|---|
-| Backend | ASP.NET Core 9, EF Core, Dapper, MediatR, FluentValidation, MassTransit, Quartz.NET, YARP |
+| Backend | ASP.NET Core 11, EF Core, Dapper, MediatR, FluentValidation, MassTransit, Quartz.NET, YARP |
 | Data | PostgreSQL 17, MongoDB 8 (read models), Redis (cache and carts), RabbitMQ 4 |
 | Identity | Keycloak 26.4, Keycloakify login theme |
 | Web | React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Query; English and Vietnamese |
 | Payments | Stripe (including Connect), PayOS, a fake gateway for development |
 | Observability | OpenTelemetry, Serilog, Seq, Jaeger or the Aspire dashboard |
-| Orchestration | Docker Compose, .NET Aspire 13 |
+| Orchestration | Docker Compose, .NET Aspire 17 |
 
 ### Repository layout
 
@@ -120,7 +120,7 @@ test           unit, integration, architecture and end-to-end tests
 ### Run with .NET Aspire
 
 Best for coding and debugging. Needs [Docker](https://www.docker.com/products/docker-desktop/), the
-[.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) and [Node.js 22](https://nodejs.org/) (only for the web apps;
+[.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) and [Node.js 26](https://nodejs.org/) (only for the web apps;
 set `EVENTLY_SKIP_WEB=true` to leave them out).
 
 `Evently.AppHost` starts the infrastructure and all APIs, installs the web packages when they are missing and starts the web
@@ -339,6 +339,8 @@ check these yourself:
 - Secrets come from the environment or a secret store, for example `Users__KeyCloak__ConfidentialClientSecret`,
   `Payments__InternalApiKey` (the same value as `Ticketing__PaymentsService__InternalApiKey`),
   `Payments__Vault__MasterKeyBase64` and `Payments__Stripe__*`.
+- Mail leaves over TLS: every host with `Email__Smtp__Host` also needs `Email__Smtp__EnableSsl=true`, or it does not start.
+- `Cors:AllowedOrigins` lists only your own web addresses.
 - `ForwardedHeaders:KnownProxies` or `KnownNetworks` lists your proxies.
 - The gateway routes are in `appsettings.Development.json` only. Provide `ReverseProxy` routes for your environment, never for
   `internal/*` or `console/*`, and keep specific routes ahead of the catch-all.

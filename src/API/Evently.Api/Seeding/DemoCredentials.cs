@@ -7,7 +7,9 @@ namespace Evently.Api.Seeding;
 /// </summary>
 internal static class DemoCredentials
 {
+#pragma warning disable S2068 // Public on purpose, see the summary: sample accounts exist in Development only.
     public const string DemoPassword = "Evently123!";
+#pragma warning restore S2068
 
     public const string OrganizerEmail = "organizer@evently.local";
     public const string MemberEmail = "member@evently.local";
@@ -22,5 +24,7 @@ internal static class DemoCredentials
     // code needs no authenticator app.
     public const string AiOrganizerEmail = "ai.organizer@evently.local";
     public const string AiAdminEmail = "ai.admin@evently.local";
+#pragma warning disable S6418 // Public on purpose, see above.
     public const string AiOtpSecret = "UrlA1kjfYPkVbOLfl3T1";
+#pragma warning restore S6418
 }

@@ -65,7 +65,7 @@ internal sealed class GetRevenueSummaryQueryHandler(IDbConnectionFactory dbConne
                 t.TicketsSold,
                 decimal.Max(decimal.Zero, fees.FreeRevenueThresholdPerYear - t.Gross),
                 [.. events.Where(e => e.Currency == t.Currency).Select(e => new EventRevenueResponse(e.EventId, e.Title, e.Gross, e.Fees, e.Net, e.TicketsSold))],
-                [.. days.Where(d => d.Currency == t.Currency).Select(d => new DailyRevenueResponse(DateOnly.FromDateTime(d.Date), d.Gross, d.Net, d.TicketsSold))]))],
+                [.. days.Where(d => d.Currency == t.Currency).Select(d => new DailyRevenueResponse(d.Date, d.Gross, d.Net, d.TicketsSold))]))],
             new FeePlanResponse(fees.FreeRevenueThresholdPerYear, fees.Rate, fees.FixedPerPaidTicket, fees.CapRate));
     }
 
@@ -73,5 +73,5 @@ internal sealed class GetRevenueSummaryQueryHandler(IDbConnectionFactory dbConne
 
     private sealed record EventRow(string Currency, Guid EventId, string Title, decimal Gross, decimal Fees, decimal Net, decimal TicketsSold);
 
-    private sealed record DayRow(string Currency, DateTime Date, decimal Gross, decimal Net, decimal TicketsSold);
+    private sealed record DayRow(string Currency, DateOnly Date, decimal Gross, decimal Net, decimal TicketsSold);
 }

@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  DOTNET_VERSION: '9.x'
-  NODE_VERSION: '22'
+  DOTNET_VERSION: '11.x'
+  NODE_VERSION: '26'
   SOLUTION_PATH: 'Evently.sln'
   DOTNET_NOLOGO: 'true'
   DOTNET_CLI_TELEMETRY_OPTOUT: 'true'

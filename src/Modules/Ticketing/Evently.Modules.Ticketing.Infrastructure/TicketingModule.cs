@@ -7,6 +7,7 @@ using Evently.Common.Application.EventBus;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Infrastructure.Configuration;
 using Evently.Common.Infrastructure.Outbox;
+using Evently.Common.Infrastructure.Scheduling;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Modules.Events.IntegrationEvents.Events;
 using Evently.Modules.Events.IntegrationEvents.TicketTypes;
@@ -51,6 +52,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace Evently.Modules.Ticketing.Infrastructure;
 
@@ -111,7 +113,7 @@ public static class TicketingModule
 
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.Configure<OrdersOptions>(configuration.GetSection("Ticketing:Orders"));
-        services.ConfigureOptions<ConfigureProcessOrderExpirationsJob>();
+        services.AddRecurringJob<ProcessOrderExpirationsJob>(sp => sp.GetRequiredService<IOptions<OrdersOptions>>().Value.ExpirationIntervalInSeconds);
 
         #endregion
 
@@ -172,7 +174,7 @@ public static class TicketingModule
 
         // Evently's own legal identity on receipts and fee statements (production values come from configuration).
         services.Configure<Application.Statements.PlatformEntityOptions>(configuration.GetSection("Ticketing:Platform"));
-        services.ConfigureOptions<ConfigureProcessTransferExpirationsJob>();
+        services.AddRecurringJob<ProcessTransferExpirationsJob>(sp => sp.GetRequiredService<IOptions<TransferOptions>>().Value.ExpirationIntervalInSeconds);
 
         #endregion
 
@@ -198,14 +200,14 @@ public static class TicketingModule
         #region Outbox
 
         services.Configure<OutboxOptions>(configuration.GetSection("Ticketing:Outbox"));
-        services.ConfigureOptions<ConfigureProcessOutboxJob>();
+        services.AddRecurringJob<ProcessOutboxJob>(sp => sp.GetRequiredService<IOptions<OutboxOptions>>().Value.IntervalInSeconds);
 
         #endregion
 
         #region Inbox
 
         services.Configure<InboxOptions>(configuration.GetSection("Ticketing:Inbox"));
-        services.ConfigureOptions<ConfigureProcessInboxJob>();
+        services.AddRecurringJob<ProcessInboxJob>(sp => sp.GetRequiredService<IOptions<InboxOptions>>().Value.IntervalInSeconds);
 
         #endregion
         

@@ -5,7 +5,7 @@
       <ProjectReference Include="..\Evently.Modules.Ticketing.Presentation\Evently.Modules.Ticketing.Presentation.csproj" />
     </ItemGroup>
     <ItemGroup>
-      <PackageReference Include="MassTransit.EntityFrameworkCore" Version="8.5.0" />
+      <PackageReference Include="MassTransit.EntityFrameworkCore" Version="8.5.13" />
     </ItemGroup>
     <ItemGroup>
       <InternalsVisibleTo Include="Evently.Modules.Ticketing.IntegrationTests" />

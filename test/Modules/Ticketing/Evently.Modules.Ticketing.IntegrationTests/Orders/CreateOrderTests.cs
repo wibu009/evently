@@ -69,7 +69,7 @@ public class CreateOrderTests(IntegrationTestWebAppFactory factory) : BaseIntegr
             .SingleOrDefaultAsync(o => o.Id == result.Value, CancellationToken.None);
 
         order.Should().NotBeNull();
-        order!.Status.Should().Be(OrderStatus.Pending);
+        order.Status.Should().Be(OrderStatus.Pending);
         order.PaymentDueUtc.Should().NotBeNull();
         order.TotalPrice.Should().BeGreaterThan(decimal.Zero);
         order.OrderItems.Should().ContainSingle(oi => oi.TicketTypeId == ticketTypeId);
@@ -78,7 +78,7 @@ public class CreateOrderTests(IntegrationTestWebAppFactory factory) : BaseIntegr
             .SingleOrDefaultAsync(p => p.OrderId == result.Value, CancellationToken.None);
 
         payment.Should().NotBeNull();
-        payment!.Status.Should().Be(PaymentStatus.Pending);
+        payment.Status.Should().Be(PaymentStatus.Pending);
         payment.TransactionReference.Should().BeNull();
         FakePayments.GetByOrderId(result.Value).Should().NotBeNull();
 
