@@ -40,7 +40,7 @@ RUN case "$APP" in \
     && find "dist/$APP" -type f \( -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.json' \) -size +1k -exec gzip -9 -k {} +
 
 # Serve stage: static SPA behind nginx with an index.html fallback.
-FROM nginx:1.30-alpine
+FROM nginx:1.31-alpine
 
 ARG APP=storefront
 # The origins the app was built to call (the same build args as above) become the Content-Security-Policy connect-src,
